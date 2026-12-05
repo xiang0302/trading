@@ -1,0 +1,3962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#18181B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="交易计算" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.svg" />
+  <script src="./firebase-config.js"></script>
+  <title>交易盈亏比计算与记录</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background-color: #F7F8FA;
+      color: #18181B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .card-box {
+      background: #FFFFFF;
+      border: 1px solid #E4E4E7;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .smooth-transition {
+      transition: all 0.18s ease;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 lg:pb-8">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-zinc-900 truncate">交易盈亏比计算与记录</h1>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Cloud Sync Button -->
+        <button id="btn-cloud-sync" type="button" title="Firebase 云端同步"
+          class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 smooth-transition flex items-center gap-1.5 shrink-0">
+          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-300"></span>
+          <span class="hidden sm:inline" id="cloud-btn-label">云端同步</span>
+        </button>
+
+        <!-- Segmented Tab Switcher -->
+        <nav class="flex items-center bg-zinc-100 p-1 rounded-lg border border-zinc-200/80 shrink-0" aria-label="主导航">
+        <button id="tab-btn-calc" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>开仓计算</span>
+        </button>
+        <button id="tab-btn-journal" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
+          <i data-lucide="history" class="w-3.5 h-3.5"></i>
+          <span>历史数据</span>
+          <span id="nav-trade-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-zinc-200 text-zinc-700 font-bold tabular-nums">0</span>
+        </button>
+        <button id="tab-btn-rules" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>交易规则</span>
+        </button>
+      </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ==================== TAB 1: CALCULATOR & TRADE ENTRY ==================== -->
+    <section id="view-calc" class="space-y-5">
+
+      <!-- Daily K-Line & Auto ICT Chart Card -->
+      <div id="kline-card" class="card-box rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="text-sm font-bold text-zinc-900">日 K 线图</span>
+            <div class="flex items-center gap-1">
+              <input id="chart-symbol-input" type="text" value="NVDA" placeholder="美股代码如 NVDA"
+                class="w-24 px-2.5 py-1 rounded-md border border-zinc-200 bg-white text-xs font-bold uppercase text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <select id="kline-range-select" class="px-2 py-1 rounded-md border border-zinc-200 bg-white text-xs font-medium text-zinc-700 focus:outline-none focus:border-zinc-900">
+                <option value="250">1年</option>
+                <option value="750" selected>3年</option>
+                <option value="1250">5年</option>
+              </select>
+              <button id="btn-load-kline" type="button" class="px-2.5 py-1 rounded-md bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 smooth-transition">
+                加载日K
+              </button>
+            </div>
+            <div class="hidden sm:flex items-center gap-1">
+              <button type="button" data-quick-ticker="NVDA" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">NVDA</button>
+              <button type="button" data-quick-ticker="AAPL" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">AAPL</button>
+              <button type="button" data-quick-ticker="SPY" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">SPY</button>
+            </div>
+            <span id="chart-source-badge" class="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">模拟演示数据（非实盘价格）</span>
+            <span id="live-quote-badge" class="hidden px-2 py-0.5 rounded text-[11px] font-bold tabular-nums bg-zinc-900 text-white flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="live-quote-price">--</span>
+              <span id="live-quote-pct" class="text-[10px] font-semibold"></span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btn-toggle-td-key" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition flex items-center gap-1">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+              <span>数据源 Key</span>
+            </button>
+            <button id="btn-toggle-chart-size" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 smooth-transition flex items-center gap-1">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+              <span>宽展</span>
+            </button>
+            <button id="btn-toggle-chart-body" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 smooth-transition">
+              收起
+            </button>
+          </div>
+        </div>
+
+        <!-- Free US Stock API Keys Drawer (Twelve Data + Finnhub Real-Time) -->
+        <div id="td-key-drawer" class="hidden p-3.5 rounded-lg bg-zinc-50 border border-zinc-200 space-y-2.5">
+          <div class="text-xs text-zinc-600 leading-relaxed">
+            支持免费独立美股数据源（与券商账号完全隔离）：<a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer" class="font-semibold text-zinc-900 underline">Twelve Data</a> 拉取真实日 K 线，搭配 <a href="https://finnhub.io/" target="_blank" rel="noopener noreferrer" class="font-semibold text-zinc-900 underline">Finnhub</a> 开启美股实时报价与 WebSocket 实时跳动推送。
+          </div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input id="input-td-key" type="password" placeholder="Twelve Data Key（日K线历史）"
+              class="flex-1 px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <input id="input-fh-key" type="password" placeholder="Finnhub Key（实时报价 / 推送）"
+              class="flex-1 px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <button id="btn-save-td-key" type="button" class="px-3.5 py-1.5 rounded-md bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 shrink-0">
+              保存并连接实时数据
+            </button>
+          </div>
+        </div>
+
+        <!-- Chart Body -->
+        <div id="chart-panel-body" class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="text-[11px] text-zinc-400 mr-0.5">技术指标:</span>
+              <button type="button" data-tech-toggle="ma" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-900 text-white smooth-transition">MA 20/50</button>
+              <button type="button" data-tech-toggle="boll" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition">BOLL 布林带</button>
+              <button type="button" data-tech-toggle="rsi" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition">RSI(14)</button>
+              <button type="button" data-tech-toggle="macd" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition">MACD</button>
+            </div>
+            <div id="kline-line-tags-overlay" class="flex items-center flex-wrap gap-1.5"></div>
+          </div>
+          <div class="text-[11px] text-zinc-400">
+            双指/滚轮缩放 · 长按(或右键)设点位 · 上下拖动横线可微调
+          </div>
+
+          <!-- Lightweight Charts Canvas (Much Larger!) -->
+          <div id="kline-chart-wrapper" class="relative w-full h-[420px] sm:h-[520px] lg:h-[560px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white smooth-transition">
+            <div id="kline-chart-container" class="select-none touch-pan-x touch-pan-y w-full h-full"></div>
+          </div>
+
+          <!-- Optional Sub-Pane Chart for RSI / MACD -->
+          <div id="sub-chart-wrapper" class="hidden w-full h-28 sm:h-32 rounded-lg border border-zinc-200/80 overflow-hidden bg-white relative">
+            <div id="sub-chart-label" class="absolute left-2.5 top-1.5 z-10 text-[10px] font-semibold text-zinc-500 pointer-events-none"></div>
+            <div id="sub-chart-container" class="w-full h-full"></div>
+          </div>
+
+          <!-- Clean Chart Footer Info, Live R:R / Rec Shares & 1-Click Save -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 pt-0.5">
+            <div class="flex items-center flex-wrap gap-3 tabular-nums">
+              <span>最新收盘: <strong id="kline-last-close" class="text-zinc-900">--</strong></span>
+              <span id="kline-tech-readout" class="text-zinc-500"></span>
+              <span id="kline-footer-rr-wrap" class="hidden">盈亏比: <strong id="kline-footer-rr" class="text-zinc-900">--</strong></span>
+              <button id="btn-kline-apply-rec" type="button" class="hidden text-zinc-600 hover:text-zinc-900 underline font-medium">
+                <span id="kline-footer-rec-label">推荐(2%):</span> <strong id="kline-footer-rec" class="text-zinc-900">--</strong>
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-use-last-close" type="button" class="px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 hover:bg-zinc-200 font-medium smooth-transition">
+                用最新价填入场
+              </button>
+              <button id="btn-clear-plan-lines" type="button" class="hidden px-2.5 py-1 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium smooth-transition">
+                清除点位
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column: Input Form -->
+        <div class="lg:col-span-6 card-box rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-zinc-900">开仓参数</h2>
+            <button id="btn-reset-form" type="button" class="text-xs font-medium text-zinc-500 hover:text-zinc-900 flex items-center gap-1 px-2 py-1 rounded-md hover:bg-zinc-100 smooth-transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>清空</span>
+            </button>
+          </div>
+
+          <!-- Symbol & Direction -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="input-symbol" class="block text-xs font-medium text-zinc-600 mb-1">标的 / 品种</label>
+              <input id="input-symbol" type="text" placeholder="如：BTC/USDT、NVDA、黄金"
+                class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-medium text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+            </div>
+            <div>
+              <span class="block text-xs font-medium text-zinc-600 mb-1">方向</span>
+              <div class="grid grid-cols-2 gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70">
+                <button id="btn-dir-long" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm">
+                  做多 Long
+                </button>
+                <button id="btn-dir-short" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900">
+                  做空 Short
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Entry, Stop Loss & Take Profit -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="input-entry" class="text-xs font-medium text-zinc-600">入场价</label>
+                  <button type="button" data-clear-field="entry" class="hidden text-[11px] text-zinc-400 hover:text-rose-600">取消</button>
+                </div>
+                <input id="input-entry" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="input-sl" class="text-xs font-medium text-rose-700">止损位</label>
+                  <button type="button" data-clear-field="sl" class="hidden text-[11px] text-zinc-400 hover:text-rose-600">取消</button>
+                </div>
+                <input id="input-sl" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+                  class="w-full px-3 py-2 rounded-lg border border-rose-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-rose-500 smooth-transition" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <label for="input-tp" class="text-xs font-medium text-emerald-700">止盈位</label>
+                  <button type="button" data-clear-field="tp" class="hidden text-[11px] text-zinc-400 hover:text-rose-600">取消</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[11px] text-zinc-400">快捷推算:</span>
+                  <button type="button" data-tp-r="1.5" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">1.5R</button>
+                  <button type="button" data-tp-r="2" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">2R</button>
+                  <button type="button" data-tp-r="3" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">3R</button>
+                </div>
+              </div>
+              <input id="input-tp" type="number" inputmode="decimal" step="any" min="0" placeholder="输入目标止盈价，或先填入场/止损后点上方快捷推算"
+                class="w-full px-3 py-2 rounded-lg border border-emerald-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-emerald-600 smooth-transition" />
+            </div>
+          </div>
+
+          <!-- Position Sizing & Leverage -->
+          <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-zinc-700">仓位与股数推荐</span>
+              <div class="flex items-center bg-zinc-200/70 p-0.5 rounded-md">
+                <button id="btn-qty-manual" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm">
+                  直接填数量
+                </button>
+                <button id="btn-qty-risk" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900">
+                  按最大亏损反推
+                </button>
+              </div>
+            </div>
+
+            <!-- Total Equity (for % risk rule) + Available Cash (for affordability cap) -->
+            <div class="space-y-2 pt-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-zinc-600">资金基准 (自动记住)</span>
+                <span id="cash-max-shares" class="text-[11px] text-zinc-400 tabular-nums">填总本金与入场价可算可买上限</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="input-total-capital" class="block text-[10px] text-zinc-500 mb-1">账户总本金 (算单笔亏损%)</label>
+                  <input id="input-total-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="如：100000"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+                </div>
+                <div>
+                  <label for="input-total-cash" class="block text-[10px] text-zinc-500 mb-1">可用现金 (限最多买几股 · 留空同本金)</label>
+                  <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空默认等于总本金"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+                </div>
+              </div>
+
+              <!-- Rule Alert inside Position Box when TP/SL < minRR -->
+              <div id="pos-rule-alert" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-start gap-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600"></i>
+                <span id="pos-rule-alert-text"></span>
+              </div>
+
+              <div id="cash-rec-box" class="hidden space-y-2 pt-1">
+                <!-- Rule Max Cap Row -->
+                <div class="p-2 rounded-lg bg-white border border-zinc-200 flex items-center justify-between gap-2 text-[11px]">
+                  <div>
+                    <span class="text-zinc-500">规则最多可买:</span>
+                    <button type="button" id="btn-rec-max" class="ml-1 font-bold tabular-nums text-zinc-900 underline hover:text-zinc-700">--</button>
+                  </div>
+                  <span id="cash-rec-hint" class="text-zinc-400 tabular-nums text-right"></span>
+                </div>
+
+                <!-- Model-Inferred Win Rate + 3 Tiers -->
+                <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                  <span>按模型推算胜率推荐（均不超规则上限）：</span>
+                  <span id="model-wr-hint" class="font-medium text-zinc-700 tabular-nums">--</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" id="btn-rec-1" class="p-2 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-left smooth-transition">
+                    <span class="block text-[10px] text-zinc-500">保守推荐</span>
+                    <strong id="rec-qty-1" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                  </button>
+                  <button type="button" id="btn-rec-2" class="p-2 rounded-lg border border-zinc-900 bg-zinc-900/5 hover:bg-zinc-900/10 text-left smooth-transition">
+                    <span id="rec-label-2" class="block text-[10px] font-semibold text-zinc-800">中性推荐</span>
+                    <strong id="rec-qty-2" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                  </button>
+                  <button type="button" id="btn-rec-3" class="p-2 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-left smooth-transition">
+                    <span class="block text-[10px] text-zinc-500">积极推荐</span>
+                    <strong id="rec-qty-3" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="risk-sizing-panel" class="hidden grid grid-cols-3 gap-2 pt-1">
+              <div>
+                <label for="input-capital" class="block text-[11px] text-zinc-500 mb-1">总资金(可选)</label>
+                <input id="input-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="10000"
+                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-zinc-900" />
+              </div>
+              <div>
+                <label for="input-risk-pct" class="block text-[11px] text-zinc-500 mb-1">占总本金 %</label>
+                <input id="input-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="2"
+                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-zinc-900" />
+              </div>
+              <div>
+                <label for="input-max-loss" class="block text-[11px] text-rose-700 mb-1">最大亏损额</label>
+                <input id="input-max-loss" type="number" inputmode="decimal" step="any" min="0" placeholder="金额"
+                  class="w-full px-2.5 py-1.5 rounded-md border border-rose-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-rose-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="input-qty" class="block text-[11px] text-zinc-500 mb-1">
+                  数量 / 份数
+                  <span id="qty-auto-badge" class="hidden ml-1 text-[10px] font-semibold text-zinc-700 bg-zinc-200 px-1 rounded">已反推</span>
+                </label>
+                <input id="input-qty" type="number" inputmode="decimal" step="any" min="0" placeholder="如：1"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+              </div>
+              <div>
+                <label for="input-leverage" class="block text-[11px] text-zinc-500 mb-1">杠杆倍数 (默认 1x)</label>
+                <input id="input-leverage" type="number" inputmode="decimal" step="any" min="1" placeholder="1"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Fee Settings -->
+          <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-fee" class="text-xs font-semibold text-zinc-700">
+                手续费
+                <span id="fee-saved-hint" class="hidden text-[10px] font-normal text-zinc-400">· 已记住</span>
+              </label>
+              <div class="flex items-center bg-zinc-200/70 p-0.5 rounded-md">
+                <button id="btn-fee-fixed" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm">
+                  固定金额
+                </button>
+                <button id="btn-fee-rate" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900">
+                  单边费率 %
+                </button>
+              </div>
+            </div>
+            <div id="fee-fixed-inputs" class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="input-fee" class="block text-[11px] text-zinc-500 mb-1">下单手续费 (已知)</label>
+                <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+              </div>
+              <div>
+                <label for="input-sell-fee" class="block text-[11px] text-zinc-500 mb-1">预计卖出费 (按平时估算)</label>
+                <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+              </div>
+            </div>
+            <div id="fee-rate-inputs" class="hidden space-y-2">
+              <div class="relative">
+                <input id="input-fee-rate" type="number" inputmode="decimal" step="any" min="0" placeholder="0.05"
+                  class="w-full pl-3 pr-20 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">% / 单边</span>
+              </div>
+              <div id="fee-rate-presets" class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] text-zinc-400">常用:</span>
+                <button type="button" data-fee-preset="0.02" class="px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400">0.02%</button>
+                <button type="button" data-fee-preset="0.05" class="px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400">0.05%</button>
+                <button type="button" data-fee-preset="0.1" class="px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-400">0.1%</button>
+              </div>
+            </div>
+            <p id="fee-helper-text" class="text-[11px] text-zinc-500">双边总手续费 = 下单手续费 + 预计卖出手续费（自动记忆平时估算值）。</p>
+          </div>
+
+          <!-- Validation Warning Banner -->
+          <div id="calc-warning" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+            <span id="calc-warning-text"></span>
+          </div>
+
+          <!-- Pre-configured Trading Rules Check Banner -->
+          <div id="rule-check-banner" class="hidden p-2.5 rounded-lg border text-xs flex items-start gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div id="rule-check-text" class="space-y-0.5"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Real-Time Calculation -->
+
+        <div id="calc-results-anchor" class="lg:col-span-6 space-y-5">
+
+          <!-- Core Calculation Card -->
+          <div class="card-box rounded-xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-xs font-medium text-zinc-500">实际盈亏比（已扣手续费）</span>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="res-actual-rr" class="text-3xl font-bold tracking-tight tabular-nums text-zinc-400">--</span>
+                  <span id="res-rr-badge" class="text-xs font-medium text-zinc-400"></span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-[11px] text-zinc-400 block">未扣费名义比</span>
+                <span id="res-nominal-rr" class="text-sm font-semibold tabular-nums text-zinc-600 mt-0.5 block">--</span>
+              </div>
+            </div>
+
+            <!-- Simple Price Bar -->
+            <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70 space-y-2">
+              <div class="flex items-center justify-between text-[11px] font-medium">
+                <span class="text-rose-600">止损 <span id="ruler-sl-val" class="tabular-nums">--</span></span>
+                <span class="text-zinc-600">入场 <span id="ruler-entry-val" class="tabular-nums">--</span></span>
+                <span class="text-emerald-600">止盈 <span id="ruler-tp-val" class="tabular-nums">--</span></span>
+              </div>
+              <div class="relative h-2.5 bg-zinc-200 rounded-full overflow-hidden flex">
+                <div id="ruler-risk-bar" class="h-full bg-zinc-300 smooth-transition" style="width: 50%"></div>
+                <div id="ruler-fee-bar" class="h-full bg-amber-400 smooth-transition" style="width: 0%"></div>
+                <div id="ruler-reward-bar" class="h-full bg-zinc-300 smooth-transition" style="width: 50%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>风险 <strong id="ruler-risk-pct" class="tabular-nums text-rose-600">--</strong></span>
+                <span>保本价 <strong id="res-breakeven-price" class="tabular-nums text-zinc-800">--</strong></span>
+                <span>净收益 <strong id="ruler-reward-pct" class="tabular-nums text-emerald-600">--</strong></span>
+              </div>
+            </div>
+
+            <!-- 4 Essential Metrics -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                <span class="text-[11px] text-zinc-500 block">预计净盈利 (止盈)</span>
+                <span id="res-net-reward" class="text-lg font-bold tabular-nums text-emerald-600 mt-0.5 block">--</span>
+                <span id="res-gross-reward" class="text-[11px] text-zinc-400 tabular-nums block mt-0.5">毛利 --</span>
+              </div>
+              <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                <span class="text-[11px] text-zinc-500 block">预计净亏损 (止损)</span>
+                <span id="res-net-risk" class="text-lg font-bold tabular-nums text-rose-600 mt-0.5 block">--</span>
+                <span id="res-gross-risk" class="text-[11px] text-zinc-400 tabular-nums block mt-0.5">毛亏 --</span>
+              </div>
+              <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                <span class="text-[11px] text-zinc-500 block">最低保本胜率</span>
+                <span id="res-breakeven-wr" class="text-base font-bold tabular-nums text-zinc-900 mt-0.5 block">--</span>
+                <span class="text-[11px] text-zinc-400 block mt-0.5">胜率高于此值即盈利</span>
+              </div>
+              <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                <span class="text-[11px] text-zinc-500 block">预计双边手续费</span>
+                <span id="res-est-fee" class="text-base font-bold tabular-nums text-amber-600 mt-0.5 block">--</span>
+                <span id="res-fee-impact" class="text-[11px] text-zinc-400 tabular-nums block mt-0.5">输入参数后测算</span>
+              </div>
+            </div>
+
+            <!-- Margin & ROE Strip -->
+            <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+              <div>保证金 <strong id="res-margin" class="tabular-nums text-zinc-900">--</strong></div>
+              <div>
+                ROE <strong id="res-tp-roe" class="tabular-nums text-emerald-600">--</strong> / <strong id="res-sl-roe" class="tabular-nums text-rose-600">--</strong>
+              </div>
+              <div id="res-liq-wrap" class="hidden">
+                强平参考 <strong id="res-liq-price" class="tabular-nums text-rose-600">--</strong>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: HISTORY & ANALYTICS ==================== -->
+    <section id="view-journal" class="hidden space-y-5">
+
+      <!-- Top Toolbar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-box p-4 rounded-xl">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-zinc-900">历史交易数据</h2>
+          <p class="text-xs text-zinc-500 mt-0.5">按年/月/日查看历史成交与真实手续费（接入 moomoo API 后将自动同步）</p>
+        </div>
+        <div class="flex items-center flex-wrap gap-2">
+          <button id="btn-load-demo" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">
+            载入示例
+          </button>
+          <button id="btn-export-json" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition flex items-center gap-1">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>备份 JSON</span>
+          </button>
+          <button id="btn-import-json" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition flex items-center gap-1">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>导入</span>
+          </button>
+          <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
+          <button id="btn-export-csv" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">
+            导出 CSV
+          </button>
+          <button id="btn-clear-all" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 smooth-transition">
+            清空
+          </button>
+        </div>
+      </div>
+
+      <!-- Practical 4-Card Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="card-box p-4 rounded-xl">
+          <span class="text-xs text-zinc-500">累计净盈亏</span>
+          <div id="kpi-total-pnl" class="text-xl font-bold tabular-nums text-zinc-900 mt-1">0.00</div>
+          <span id="kpi-total-fees" class="text-[11px] text-zinc-400 tabular-nums mt-1 block">总手续费 0.00</span>
+        </div>
+        <div class="card-box p-4 rounded-xl">
+          <span class="text-xs text-zinc-500">胜率</span>
+          <div id="kpi-win-rate" class="text-xl font-bold tabular-nums text-zinc-900 mt-1">0.0%</div>
+          <span id="kpi-win-loss-count" class="text-[11px] text-zinc-400 tabular-nums mt-1 block">0 胜 / 0 负 / 0 平</span>
+        </div>
+        <div class="card-box p-4 rounded-xl">
+          <span class="text-xs text-zinc-500">平均盈亏比 / 实现 R</span>
+          <div id="kpi-avg-r" class="text-xl font-bold tabular-nums text-zinc-900 mt-1">0.00R</div>
+          <span id="kpi-planned-rr" class="text-[11px] text-zinc-400 tabular-nums mt-1 block">计划平均 0.00 : 1</span>
+        </div>
+        <div class="card-box p-4 rounded-xl">
+          <span class="text-xs text-zinc-500">做多 / 做空净盈亏</span>
+          <div id="kpi-dir-split" class="text-sm font-bold tabular-nums text-zinc-900 mt-1.5 space-y-0.5">
+            <div>多: <span id="kpi-long-pnl" class="text-zinc-700">0.00</span></div>
+            <div>空: <span id="kpi-short-pnl" class="text-zinc-700">0.00</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Equity Curve Chart -->
+      <div class="card-box p-4 sm:p-5 rounded-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-zinc-900">累计净盈亏走势</h3>
+          <span class="text-[11px] text-zinc-400">按平仓时间排序</span>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="equity-chart"></canvas>
+          <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-zinc-400 text-xs">
+            <span>暂无已平仓数据，结算一笔交易后即可看到走势曲线</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Search Bar (with Year / Month / Day) -->
+      <div class="card-box rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <button type="button" data-filter="all" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white smooth-transition shrink-0">全部</button>
+            <button type="button" data-filter="open" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50 smooth-transition shrink-0">进行中</button>
+            <button type="button" data-filter="win" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50 smooth-transition shrink-0">已盈利</button>
+            <button type="button" data-filter="loss" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50 smooth-transition shrink-0">已亏损</button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="input-search" type="text" placeholder="搜索标的、标签或备注..."
+              class="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-800 focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-zinc-100">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="text-xs font-medium text-zinc-500 flex items-center gap-1">
+              <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+              <span>按日期查看:</span>
+            </span>
+            <select id="filter-year" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="">全部年份</option>
+            </select>
+            <select id="filter-month" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="">全部月份</option>
+              <option value="1">1月</option>
+              <option value="2">2月</option>
+              <option value="3">3月</option>
+              <option value="4">4月</option>
+              <option value="5">5月</option>
+              <option value="6">6月</option>
+              <option value="7">7月</option>
+              <option value="8">8月</option>
+              <option value="9">9月</option>
+              <option value="10">10月</option>
+              <option value="11">11月</option>
+              <option value="12">12月</option>
+            </select>
+            <select id="filter-day" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="">全部日期</option>
+            </select>
+            <button id="btn-reset-date-filter" type="button" class="hidden px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 smooth-transition">
+              重置日期
+            </button>
+          </div>
+          <div id="filtered-summary" class="text-xs text-zinc-500 tabular-nums"></div>
+        </div>
+      </div>
+
+      <!-- History Records List -->
+      <div id="journal-list" class="space-y-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: TRADING RULES ==================== -->
+    <section id="view-rules" class="hidden max-w-3xl mx-auto space-y-5">
+      <div class="card-box rounded-xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-4">
+          <div>
+            <h2 class="text-base font-bold text-zinc-900">我的交易规则</h2>
+            <p class="text-xs text-zinc-500 mt-0.5">在此统一设定风控标准与纪律要求，开仓计算时会自动校验并按规则推荐仓位股数</p>
+          </div>
+          <span id="rules-summary-text" class="px-2.5 py-1 rounded-md bg-zinc-100 text-xs font-medium text-zinc-600">尚未设置限制</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="rule-min-rr" class="block text-sm font-semibold text-zinc-800 mb-1.5">最低盈亏比（如 1.5 表示 1.5 : 1）</label>
+            <input id="rule-min-rr" type="number" inputmode="decimal" step="any" min="0" placeholder="不限"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">当止盈止损算出的实际盈亏比低于此值时，开仓页会直接提醒不达标。</p>
+          </div>
+
+          <div>
+            <label for="rule-max-risk-pct" class="block text-sm font-semibold text-zinc-800 mb-1.5">每笔亏损不超过总本金的 %（如 2）</label>
+            <input id="rule-max-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="如 2"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">按「账户总本金 × 此百分比」控制每笔最大亏损，并自动填入默认买入股数。</p>
+          </div>
+
+          <div>
+            <label for="rule-max-daily" class="block text-sm font-semibold text-zinc-800 mb-1.5">每日最多开仓笔数</label>
+            <input id="rule-max-daily" type="number" inputmode="numeric" step="1" min="1" placeholder="不限"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">当天已记录笔数达到此上限时，开仓页会自动提醒停手。</p>
+          </div>
+
+          <div>
+            <label for="rule-default-fee" class="block text-sm font-semibold text-zinc-800 mb-1.5">平时预计卖出手续费（美金）</label>
+            <input id="rule-default-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="3"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">卖出平仓时的平时估算手续费，自动填入「预计卖出费」。</p>
+          </div>
+        </div>
+
+        <div>
+          <label for="rule-custom-note" class="block text-xs font-medium text-zinc-700 mb-1.5">个人交易铁律 / 进场前自检提醒（可选）</label>
+          <textarea id="rule-custom-note" rows="3" placeholder="例如：&#10;1. 只做日K关键反转信号 + 期权墙附近的机会；&#10;2. 不追涨，绝不移动止损扩大亏损。"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-xs leading-relaxed text-zinc-800 focus:outline-none focus:border-zinc-900"></textarea>
+        </div>
+
+        <!-- Capital Isolation & Long-Term Holdings Whitelist -->
+        <div class="pt-4 border-t border-zinc-100 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-zinc-900">资金隔离：长期持仓 vs 交易本金</h3>
+            <p class="text-xs text-zinc-500 mt-0.5">把长线底仓和短线交易资金彻底分开，接入 API 后系统会自动按以下配置剔除长期持仓</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="rule-fixed-capital" class="block text-sm font-semibold text-zinc-800 mb-1.5">专用于短线交易的固定本金（可选）</label>
+              <input id="rule-fixed-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="留空则按首页本金/API扣除后计算"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">填好后，首页「账户总本金」会直接锁定为此金额，不受长线底仓涨跌影响。</p>
+            </div>
+
+            <div class="flex flex-col justify-between">
+              <div>
+                <span class="block text-sm font-semibold text-zinc-800 mb-1.5">历史数据隔离</span>
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-700 cursor-pointer select-none">
+                  <input id="rule-exclude-lt-history" type="checkbox" checked class="w-4 h-4 rounded border-zinc-300 text-zinc-900" />
+                  <span>在「历史数据」统计中自动排除下方长期持仓标的</span>
+                </label>
+              </div>
+              <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">只统计短线交易的胜率、盈亏曲线与真实手续费。</p>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/80 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-zinc-800">长期持仓白名单（不计入交易本金与短线统计）</span>
+              <span id="lt-count-badge" class="text-[11px] text-zinc-500 tabular-nums">0 个标的</span>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <input id="input-lt-symbol" type="text" placeholder="股票代码，如 QQQ、BRK.B"
+                class="flex-1 min-w-[120px] px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold uppercase text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <input id="input-lt-shares" type="number" inputmode="decimal" step="any" min="0" placeholder="股数（留空=全部）"
+                class="w-36 px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <button id="btn-add-lt" type="button" class="px-3.5 py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 smooth-transition shrink-0">
+                添加
+              </button>
+            </div>
+            <div id="lt-whitelist-box" class="flex flex-wrap gap-1.5 pt-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
+          <button id="btn-reset-rules" type="button" class="px-4 py-2 rounded-lg text-xs font-medium text-zinc-600 hover:bg-zinc-100 smooth-transition">清空规则</button>
+          <button id="btn-save-rules" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 smooth-transition">保存规则</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Sticky Live Summary Bar -->
+  <div id="mobile-sticky-bar" class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-sm border-t border-zinc-200 px-4 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div>
+          <span class="text-[10px] text-zinc-400 block">净盈亏比</span>
+          <strong id="mob-rr-val" class="text-sm font-bold tabular-nums text-zinc-400">--</strong>
+        </div>
+        <div class="h-6 w-px bg-zinc-200"></div>
+        <div class="text-[11px] tabular-nums space-y-0.5">
+          <div>净赚 <strong id="mob-reward-val" class="text-emerald-600">--</strong></div>
+          <div>净亏 <strong id="mob-risk-val" class="text-rose-600">--</strong></div>
+        </div>
+      </div>
+      <button id="btn-mob-scroll-res" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shrink-0">
+        查看详情
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM DELETE MODAL ==================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-zinc-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-zinc-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-circle" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-sm font-bold text-zinc-900">确认操作</h3>
+          <p id="confirm-message" class="text-xs text-zinc-500 mt-1">此操作无法撤销。</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-600 hover:bg-zinc-100">取消</button>
+        <button id="btn-confirm-ok" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Long-Press Circular Radial Menu for K-line Price Selection -->
+  <div id="radial-price-backdrop" class="hidden fixed inset-0 z-50 bg-transparent">
+    <div id="radial-price-menu" class="fixed w-44 h-44 -translate-x-1/2 -translate-y-1/2 pointer-events-auto select-none">
+      <!-- Semi-Transparent Frosted Circular Ring -->
+      <div class="absolute inset-3 rounded-full border border-zinc-300/60 bg-white/30 backdrop-blur-sm shadow-lg"></div>
+
+      <!-- Center Hub: Captured Price + Close -->
+      <button id="radial-btn-close" type="button" title="关闭"
+        class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/55 backdrop-blur-sm border border-zinc-300/70 shadow-sm flex flex-col items-center justify-center hover:bg-white/80 smooth-transition">
+        <span id="radial-price-val" class="text-[11px] font-bold tabular-nums text-zinc-900 leading-tight">--</span>
+        <span class="text-[9px] text-zinc-500 leading-tight mt-0.5">取消</span>
+      </button>
+
+      <!-- Top: 入场 -->
+      <button id="radial-btn-entry" type="button"
+        class="absolute left-1/2 top-1 -translate-x-1/2 w-12 h-12 rounded-full bg-zinc-900/70 hover:bg-zinc-900/90 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        入场
+      </button>
+
+      <!-- Bottom-Right: 止盈 -->
+      <button id="radial-btn-tp" type="button"
+        class="absolute right-2 bottom-3 w-12 h-12 rounded-full bg-emerald-600/75 hover:bg-emerald-600/95 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        止盈
+      </button>
+
+      <!-- Bottom-Left: 止损 -->
+      <button id="radial-btn-sl" type="button"
+        class="absolute left-2 bottom-3 w-12 h-12 rounded-full bg-rose-600/75 hover:bg-rose-600/95 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        止损
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE CLOUD SYNC MODAL ==================== -->
+  <div id="modal-cloud" class="hidden fixed inset-0 z-50 bg-zinc-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-zinc-200 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-zinc-900">Firebase 云端同步</h3>
+          <p id="cloud-modal-status" class="text-xs text-zinc-500 mt-0.5">未连接 · 当前数据仅保存在本地浏览器</p>
+        </div>
+        <button id="btn-close-cloud-modal" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Signed-in Account Box -->
+      <div id="cloud-signed-in-box" class="hidden p-3.5 rounded-lg bg-zinc-50 border border-zinc-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="text-[11px] text-zinc-500 block">已登录账号</span>
+            <strong id="cloud-user-email" class="text-xs font-semibold text-zinc-900 truncate block">--</strong>
+          </div>
+          <button id="btn-cloud-signout" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-rose-600 hover:bg-rose-50">退出登录</button>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button id="btn-cloud-push" type="button" class="flex-1 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 smooth-transition">立即同步到云端</button>
+          <button id="btn-cloud-pull" type="button" class="flex-1 py-2 rounded-lg bg-white border border-zinc-200 text-zinc-800 text-xs font-semibold hover:bg-zinc-100 smooth-transition">从云端拉取</button>
+        </div>
+      </div>
+
+      <!-- Sign-in Box (when config is ready) -->
+      <div id="cloud-signin-box" class="hidden space-y-2.5">
+        <button id="btn-cloud-google-signin" type="button" class="w-full py-2.5 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-2 smooth-transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>使用 Google 账号登录并同步</span>
+        </button>
+      </div>
+
+      <!-- Firebase Config Input -->
+      <div class="space-y-2 pt-2 border-t border-zinc-100">
+        <label for="input-firebase-config" class="block text-xs font-medium text-zinc-700">Firebase 配置 JSON（粘贴 `firebaseConfig` 对象，仅需填一次）</label>
+        <textarea id="input-firebase-config" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
+          class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-[11px] font-mono text-zinc-800 focus:outline-none focus:border-zinc-900"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-clear-firebase-config" type="button" class="text-[11px] text-zinc-400 hover:text-rose-600">清除配置</button>
+          <button id="btn-save-firebase-config" type="button" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 smooth-transition">保存并连接 Firebase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 smooth-transition">
+    <div class="px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-lg flex items-center gap-2">
+      <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i>
+      <span id="toast-text">已保存</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'trade_rr_journal_v1';
+      const PREFS_KEY = 'trade_rr_prefs_v1';
+      const RULES_KEY = 'trade_rr_rules_v1';
+      const FB_CONFIG_KEY = 'trade_rr_fb_config_v1';
+
+      const state = {
+        activeTab: 'calc',
+        direction: 'long',
+        qtyMode: 'manual',
+        feeMode: 'fixed',
+        filter: 'all',
+        filterYear: '',
+        filterMonth: '',
+        filterDay: '',
+        searchQuery: '',
+        trades: [],
+        settlingTradeId: null,
+        modalExits: [],
+        pendingConfirmAction: null,
+        chartInstance: null,
+        klineChart: null,
+        candleSeries: null,
+        volumeSeries: null,
+        emaSeries: null,
+        klineData: [],
+        klinePriceLines: [],
+        planPriceLines: [],
+        ict: { fvg: false, liq: false, ote: false, ema: false },
+        tech: { ma: true, boll: false, rsi: false, macd: false },
+        ma20Series: null,
+        ma50Series: null,
+        bollUpperSeries: null,
+        bollMidSeries: null,
+        bollLowerSeries: null,
+        subChart: null,
+        subSeriesList: [],
+        radialPrice: null,
+        draggingLine: null,
+        qtyManuallyEdited: false,
+        fbUser: null,
+        fbDb: null,
+        fbAuth: null,
+        fhWs: null,
+        fhSubscribedSymbol: null,
+        fhPrevClose: null,
+        rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
+        chartExpanded: false,
+        lastClose: null,
+        lastCrosshairPrice: null
+      };
+
+      const els = {
+        tabBtnCalc: document.getElementById('tab-btn-calc'),
+        tabBtnJournal: document.getElementById('tab-btn-journal'),
+        tabBtnRules: document.getElementById('tab-btn-rules'),
+        viewCalc: document.getElementById('view-calc'),
+        viewJournal: document.getElementById('view-journal'),
+        viewRules: document.getElementById('view-rules'),
+        navTradeCount: document.getElementById('nav-trade-count'),
+        mobileStickyBar: document.getElementById('mobile-sticky-bar'),
+        mobRrVal: document.getElementById('mob-rr-val'),
+        mobRewardVal: document.getElementById('mob-reward-val'),
+        mobRiskVal: document.getElementById('mob-risk-val'),
+        btnMobScrollRes: document.getElementById('btn-mob-scroll-res'),
+        calcResultsAnchor: document.getElementById('calc-results-anchor'),
+
+        inputSymbol: document.getElementById('input-symbol'),
+        btnDirLong: document.getElementById('btn-dir-long'),
+        btnDirShort: document.getElementById('btn-dir-short'),
+        inputEntry: document.getElementById('input-entry'),
+        inputTp: document.getElementById('input-tp'),
+        inputSl: document.getElementById('input-sl'),
+
+        inputTotalCapital: document.getElementById('input-total-capital'),
+        inputTotalCash: document.getElementById('input-total-cash'),
+        posRuleAlert: document.getElementById('pos-rule-alert'),
+        posRuleAlertText: document.getElementById('pos-rule-alert-text'),
+        cashMaxShares: document.getElementById('cash-max-shares'),
+        cashRecBox: document.getElementById('cash-rec-box'),
+        cashRecHint: document.getElementById('cash-rec-hint'),
+        recQty1: document.getElementById('rec-qty-1'),
+        btnRecMax: document.getElementById('btn-rec-max'),
+        modelWrHint: document.getElementById('model-wr-hint'),
+        recLabel2: document.getElementById('rec-label-2'),
+        recQty2: document.getElementById('rec-qty-2'),
+        recQty3: document.getElementById('rec-qty-3'),
+        btnQtyManual: document.getElementById('btn-qty-manual'),
+        btnQtyRisk: document.getElementById('btn-qty-risk'),
+        riskSizingPanel: document.getElementById('risk-sizing-panel'),
+        inputCapital: document.getElementById('input-capital'),
+        inputRiskPct: document.getElementById('input-risk-pct'),
+        inputMaxLoss: document.getElementById('input-max-loss'),
+        inputQty: document.getElementById('input-qty'),
+        qtyAutoBadge: document.getElementById('qty-auto-badge'),
+        inputLeverage: document.getElementById('input-leverage'),
+
+        btnFeeFixed: document.getElementById('btn-fee-fixed'),
+        btnFeeRate: document.getElementById('btn-fee-rate'),
+        inputFee: document.getElementById('input-fee'),
+        inputSellFee: document.getElementById('input-sell-fee'),
+        feeFixedInputs: document.getElementById('fee-fixed-inputs'),
+        feeRateInputs: document.getElementById('fee-rate-inputs'),
+        inputFeeRate: document.getElementById('input-fee-rate'),
+        feeHelperText: document.getElementById('fee-helper-text'),
+        feeSavedHint: document.getElementById('fee-saved-hint'),
+
+        btnResetForm: document.getElementById('btn-reset-form'),
+        calcWarning: document.getElementById('calc-warning'),
+        calcWarningText: document.getElementById('calc-warning-text'),
+
+        resActualRr: document.getElementById('res-actual-rr'),
+        resRrBadge: document.getElementById('res-rr-badge'),
+        resNominalRr: document.getElementById('res-nominal-rr'),
+        rulerSlVal: document.getElementById('ruler-sl-val'),
+        rulerEntryVal: document.getElementById('ruler-entry-val'),
+        rulerTpVal: document.getElementById('ruler-tp-val'),
+        rulerRiskBar: document.getElementById('ruler-risk-bar'),
+        rulerFeeBar: document.getElementById('ruler-fee-bar'),
+        rulerRewardBar: document.getElementById('ruler-reward-bar'),
+        rulerRiskPct: document.getElementById('ruler-risk-pct'),
+        rulerRewardPct: document.getElementById('ruler-reward-pct'),
+        resBreakevenPrice: document.getElementById('res-breakeven-price'),
+        resNetReward: document.getElementById('res-net-reward'),
+        resGrossReward: document.getElementById('res-gross-reward'),
+        resNetRisk: document.getElementById('res-net-risk'),
+        resGrossRisk: document.getElementById('res-gross-risk'),
+        resBreakevenWr: document.getElementById('res-breakeven-wr'),
+        resEstFee: document.getElementById('res-est-fee'),
+        resFeeImpact: document.getElementById('res-fee-impact'),
+        resMargin: document.getElementById('res-margin'),
+        resTpRoe: document.getElementById('res-tp-roe'),
+        resSlRoe: document.getElementById('res-sl-roe'),
+        resLiqWrap: document.getElementById('res-liq-wrap'),
+        resLiqPrice: document.getElementById('res-liq-price'),
+
+
+        btnLoadDemo: document.getElementById('btn-load-demo'),
+        btnExportJson: document.getElementById('btn-export-json'),
+        btnImportJson: document.getElementById('btn-import-json'),
+        inputImportFile: document.getElementById('input-import-file'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+        kpiTotalPnl: document.getElementById('kpi-total-pnl'),
+        kpiTotalFees: document.getElementById('kpi-total-fees'),
+        kpiWinRate: document.getElementById('kpi-win-rate'),
+        kpiWinLossCount: document.getElementById('kpi-win-loss-count'),
+        kpiAvgR: document.getElementById('kpi-avg-r'),
+        kpiPlannedRr: document.getElementById('kpi-planned-rr'),
+        kpiLongPnl: document.getElementById('kpi-long-pnl'),
+        kpiShortPnl: document.getElementById('kpi-short-pnl'),
+        equityChartCanvas: document.getElementById('equity-chart'),
+        chartEmptyState: document.getElementById('chart-empty-state'),
+        filterYear: document.getElementById('filter-year'),
+        filterMonth: document.getElementById('filter-month'),
+        filterDay: document.getElementById('filter-day'),
+        btnResetDateFilter: document.getElementById('btn-reset-date-filter'),
+        filteredSummary: document.getElementById('filtered-summary'),
+        inputSearch: document.getElementById('input-search'),
+        journalList: document.getElementById('journal-list'),
+
+
+        modalConfirm: document.getElementById('modal-confirm'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+        btnConfirmOk: document.getElementById('btn-confirm-ok'),
+
+        chartSymbolInput: document.getElementById('chart-symbol-input'),
+        klineRangeSelect: document.getElementById('kline-range-select'),
+        btnLoadKline: document.getElementById('btn-load-kline'),
+        chartSourceBadge: document.getElementById('chart-source-badge'),
+        btnToggleTdKey: document.getElementById('btn-toggle-td-key'),
+        klineCard: document.getElementById('kline-card'),
+        btnToggleChartSize: document.getElementById('btn-toggle-chart-size'),
+        btnToggleChartBody: document.getElementById('btn-toggle-chart-body'),
+        tdKeyDrawer: document.getElementById('td-key-drawer'),
+        liveQuoteBadge: document.getElementById('live-quote-badge'),
+        liveQuotePrice: document.getElementById('live-quote-price'),
+        liveQuotePct: document.getElementById('live-quote-pct'),
+        inputTdKey: document.getElementById('input-td-key'),
+        inputFhKey: document.getElementById('input-fh-key'),
+        btnSaveTdKey: document.getElementById('btn-save-td-key'),
+        chartPanelBody: document.getElementById('chart-panel-body'),
+        klineWrapper: document.getElementById('kline-chart-wrapper'),
+        klineContainer: document.getElementById('kline-chart-container'),
+        klineTagsOverlay: document.getElementById('kline-line-tags-overlay'),
+        radialBackdrop: document.getElementById('radial-price-backdrop'),
+        radialMenu: document.getElementById('radial-price-menu'),
+        radialPriceVal: document.getElementById('radial-price-val'),
+        radialBtnEntry: document.getElementById('radial-btn-entry'),
+        radialBtnTp: document.getElementById('radial-btn-tp'),
+        radialBtnSl: document.getElementById('radial-btn-sl'),
+        radialBtnClose: document.getElementById('radial-btn-close'),
+        subChartWrapper: document.getElementById('sub-chart-wrapper'),
+        subChartContainer: document.getElementById('sub-chart-container'),
+        subChartLabel: document.getElementById('sub-chart-label'),
+        klineTechReadout: document.getElementById('kline-tech-readout'),
+        klineLastClose: document.getElementById('kline-last-close'),
+        btnUseLastClose: document.getElementById('btn-use-last-close'),
+        btnClearPlanLines: document.getElementById('btn-clear-plan-lines'),
+        klineFooterRrWrap: document.getElementById('kline-footer-rr-wrap'),
+        klineFooterRr: document.getElementById('kline-footer-rr'),
+        btnKlineApplyRec: document.getElementById('btn-kline-apply-rec'),
+        klineFooterRecLabel: document.getElementById('kline-footer-rec-label'),
+        klineFooterRec: document.getElementById('kline-footer-rec'),
+        ruleCheckBanner: document.getElementById('rule-check-banner'),
+        ruleCheckText: document.getElementById('rule-check-text'),
+        rulesSummaryText: document.getElementById('rules-summary-text'),
+        ruleMinRr: document.getElementById('rule-min-rr'),
+        ruleMaxRiskPct: document.getElementById('rule-max-risk-pct'),
+        ruleMaxDaily: document.getElementById('rule-max-daily'),
+        ruleDefaultFee: document.getElementById('rule-default-fee'),
+        ruleCustomNote: document.getElementById('rule-custom-note'),
+        btnResetRules: document.getElementById('btn-reset-rules'),
+        btnSaveRules: document.getElementById('btn-save-rules'),
+        ruleFixedCapital: document.getElementById('rule-fixed-capital'),
+        ruleExcludeLtHistory: document.getElementById('rule-exclude-lt-history'),
+        ltCountBadge: document.getElementById('lt-count-badge'),
+        inputLtSymbol: document.getElementById('input-lt-symbol'),
+        inputLtShares: document.getElementById('input-lt-shares'),
+        btnAddLt: document.getElementById('btn-add-lt'),
+        ltWhitelistBox: document.getElementById('lt-whitelist-box'),
+        btnCloudSync: document.getElementById('btn-cloud-sync'),
+        cloudStatusDot: document.getElementById('cloud-status-dot'),
+        cloudBtnLabel: document.getElementById('cloud-btn-label'),
+        modalCloud: document.getElementById('modal-cloud'),
+        btnCloseCloudModal: document.getElementById('btn-close-cloud-modal'),
+        cloudModalStatus: document.getElementById('cloud-modal-status'),
+        cloudSignedInBox: document.getElementById('cloud-signed-in-box'),
+        cloudUserEmail: document.getElementById('cloud-user-email'),
+        btnCloudSignout: document.getElementById('btn-cloud-signout'),
+        btnCloudPush: document.getElementById('btn-cloud-push'),
+        btnCloudPull: document.getElementById('btn-cloud-pull'),
+        cloudSigninBox: document.getElementById('cloud-signin-box'),
+        btnCloudGoogleSignin: document.getElementById('btn-cloud-google-signin'),
+        inputFirebaseConfig: document.getElementById('input-firebase-config'),
+        btnSaveFirebaseConfig: document.getElementById('btn-save-firebase-config'),
+        btnClearFirebaseConfig: document.getElementById('btn-clear-firebase-config'),
+        toast: document.getElementById('toast'),
+        toastText: document.getElementById('toast-text')
+      };
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.trades = parsed;
+          }
+          const prefsRaw = localStorage.getItem(PREFS_KEY);
+          const rulesRaw = localStorage.getItem(RULES_KEY);
+          if (rulesRaw) {
+            const parsedRules = JSON.parse(rulesRaw);
+            if (parsedRules && typeof parsedRules === 'object') {
+              state.rules = { ...state.rules, ...parsedRules };
+            }
+          }
+          if (els.ruleMinRr) {
+            els.ruleMinRr.value = state.rules.minRR || '';
+            els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
+            els.ruleMaxDaily.value = state.rules.maxDaily || '';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleCustomNote.value = state.rules.customNote || '';
+            if (els.ruleFixedCapital) {
+              els.ruleFixedCapital.value = state.rules.fixedCapital || '';
+              els.ruleExcludeLtHistory.checked = state.rules.excludeLtHistory !== false;
+            }
+            if (!Array.isArray(state.rules.longTermHoldings)) state.rules.longTermHoldings = [];
+          }
+          if (prefsRaw) {
+            const prefs = JSON.parse(prefsRaw);
+            if (prefs.feeMode) setFeeMode(prefs.feeMode, false);
+            if (prefs.feeValue !== undefined && prefs.feeValue !== '') {
+              els.inputFee.value = prefs.feeValue;
+              els.feeSavedHint.classList.remove('hidden');
+            }
+            if (prefs.sellFeeValue !== undefined && prefs.sellFeeValue !== '') {
+              els.inputSellFee.value = prefs.sellFeeValue;
+            } else if (state.rules.defaultFee !== undefined && state.rules.defaultFee !== '') {
+              els.inputSellFee.value = state.rules.defaultFee;
+            }
+            if (prefs.feeRateValue !== undefined && prefs.feeRateValue !== '') {
+              els.inputFeeRate.value = prefs.feeRateValue;
+            }
+            if (prefs.leverage) els.inputLeverage.value = prefs.leverage;
+            if (prefs.totalCapital !== undefined && prefs.totalCapital !== '') {
+              els.inputTotalCapital.value = prefs.totalCapital;
+            } else if (prefs.totalCash !== undefined && prefs.totalCash !== '') {
+              els.inputTotalCapital.value = prefs.totalCash;
+            }
+            if (prefs.totalCash !== undefined && prefs.totalCash !== '') {
+              els.inputTotalCash.value = prefs.totalCash;
+            }
+            if (prefs.tdApiKey) {
+              els.inputTdKey.value = prefs.tdApiKey;
+            }
+            if (prefs.fhApiKey && els.inputFhKey) {
+              els.inputFhKey.value = prefs.fhApiKey;
+            }
+          }
+        } catch (e) {
+          console.warn('localStorage unavailable', e);
+        }
+      }
+
+      function saveTrades() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades));
+        } catch (e) {}
+      }
+
+      function saveRules() {
+        try {
+          localStorage.setItem(RULES_KEY, JSON.stringify(state.rules));
+        } catch (e) {}
+        scheduleCloudPush();
+      }
+
+      function renderLongTermWhitelist() {
+        if (!els.ltWhitelistBox) return;
+        const list = Array.isArray(state.rules.longTermHoldings) ? state.rules.longTermHoldings : [];
+        if (els.ltCountBadge) els.ltCountBadge.textContent = `${list.length} 个标的`;
+        if (list.length === 0) {
+          els.ltWhitelistBox.innerHTML = '<span class="text-[11px] text-zinc-400">暂无长期持仓标记，接入 API 或添加代码后将自动隔离</span>';
+          return;
+        }
+        els.ltWhitelistBox.innerHTML = list.map((item, idx) => `
+          <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-800">
+            <span>${escapeHtml(item.symbol)}</span>
+            <span class="text-[11px] text-zinc-400">${item.shares ? `${item.shares}股` : '全部'}</span>
+            <button type="button" data-rm-lt="${idx}" class="w-4 h-4 rounded hover:bg-zinc-100 text-zinc-400 hover:text-rose-600 flex items-center justify-center leading-none">×</button>
+          </span>
+        `).join('');
+      }
+
+      function syncFixedCapitalLock() {
+        const fixedCap = parseFloat(state.rules.fixedCapital);
+        if (Number.isFinite(fixedCap) && fixedCap > 0) {
+          els.inputTotalCapital.value = fixedCap;
+          els.inputTotalCapital.readOnly = true;
+          els.inputTotalCapital.classList.add('bg-zinc-100');
+          els.inputTotalCapital.title = '已在「交易规则」中锁定短线固定本金';
+        } else {
+          els.inputTotalCapital.readOnly = false;
+          els.inputTotalCapital.classList.remove('bg-zinc-100');
+          els.inputTotalCapital.title = '';
+        }
+      }
+
+      function renderRulesSummary() {
+        renderLongTermWhitelist();
+        syncFixedCapitalLock();
+        if (!els.rulesSummaryText) return;
+        const parts = [];
+        if (state.rules.minRR) parts.push(`最低盈亏比 ${state.rules.minRR}:1`);
+        if (state.rules.maxRiskPct) parts.push(`每笔亏损 ≤ 总本金 ${state.rules.maxRiskPct}%`);
+        if (state.rules.fixedCapital) parts.push(`短线本金 $${state.rules.fixedCapital}`);
+        if (Array.isArray(state.rules.longTermHoldings) && state.rules.longTermHoldings.length > 0) {
+          parts.push(`隔离 ${state.rules.longTermHoldings.length} 个长线标的`);
+        }
+        if (state.rules.maxDaily) parts.push(`每日 ≤ ${state.rules.maxDaily} 笔`);
+        if (state.rules.defaultFee !== '' && state.rules.defaultFee !== undefined) parts.push(`默认手续费 $${state.rules.defaultFee}`);
+        els.rulesSummaryText.textContent = parts.length > 0 ? parts.join(' · ') : '尚未设置限制';
+      }
+
+      function evaluateRules(m) {
+        if (!els.ruleCheckBanner || !els.ruleCheckText) return;
+        const warnings = [];
+        const minRR = parseFloat(state.rules.minRR);
+        const maxRiskPct = parseFloat(state.rules.maxRiskPct);
+        const maxDaily = parseInt(state.rules.maxDaily, 10);
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const cash = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : rawCash;
+
+        let tpSlUnderRule = '';
+        if (m && m.valid && Number.isFinite(minRR) && minRR > 0) {
+          if (!Number.isFinite(m.actualRR) || m.actualRR < minRR) {
+            const cur = Number.isFinite(m.actualRR) ? m.actualRR.toFixed(2) : '0.00';
+            tpSlUnderRule = `止盈止损位不达标：当前盈亏比 ${cur}:1，低于你设定的最低标准 ${minRR}:1（建议拉大止盈或收紧止损）`;
+            warnings.push(tpSlUnderRule);
+          }
+        }
+        if (els.posRuleAlert && els.posRuleAlertText) {
+          if (tpSlUnderRule) {
+            els.posRuleAlertText.textContent = tpSlUnderRule;
+            els.posRuleAlert.classList.remove('hidden');
+          } else {
+            els.posRuleAlert.classList.add('hidden');
+          }
+        }
+
+        if (m && m.valid && Number.isFinite(maxRiskPct) && maxRiskPct > 0 && Number.isFinite(cash) && cash > 0) {
+          const maxAllowed = cash * (maxRiskPct / 100);
+          if (m.netRisk > maxAllowed + 0.01) {
+            warnings.push(`预计净亏损 ${fmtNum(m.netRisk, 2)} 超出总本金 ${maxRiskPct}% 上限 (${fmtNum(maxAllowed, 2)})`);
+          }
+        }
+
+        if (Number.isFinite(maxDaily) && maxDaily > 0) {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayCount = state.trades.filter(t => (t.createdAt || '').slice(0, 10) === todayStr).length;
+          if (todayCount >= maxDaily) {
+            warnings.push(`今日已记录 ${todayCount} 笔，已达每日上限 (${maxDaily} 笔)`);
+          }
+        }
+
+        const customNote = (state.rules.customNote || '').trim();
+        const hasAnyRule = warnings.length > 0 || (m && m.valid && (Number.isFinite(minRR) || Number.isFinite(maxRiskPct))) || customNote;
+
+        if (!hasAnyRule) {
+          els.ruleCheckBanner.classList.add('hidden');
+          return;
+        }
+
+        els.ruleCheckBanner.classList.remove('hidden');
+        if (warnings.length > 0) {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('') + (customNote ? `<div class="text-amber-700/80 pt-0.5">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        } else {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-800 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = (m && m.valid ? '<div>✓ 当前参数符合你设定的交易规则</div>' : '') + (customNote ? `<div class="text-emerald-700/90">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify({
+            feeMode: state.feeMode,
+            feeValue: els.inputFee.value,
+            sellFeeValue: els.inputSellFee.value,
+            feeRateValue: els.inputFeeRate.value,
+            leverage: els.inputLeverage.value,
+            totalCapital: els.inputTotalCapital.value,
+            totalCash: els.inputTotalCash.value,
+            tdApiKey: els.inputTdKey.value.trim(),
+            fhApiKey: els.inputFhKey ? els.inputFhKey.value.trim() : ''
+          }));
+        } catch (e) {}
+        scheduleCloudPush();
+      }
+
+      function fmtNum(n, decimals = 2) {
+        if (!Number.isFinite(n)) return '--';
+        return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+      }
+
+      function fmtPrice(n) {
+        if (!Number.isFinite(n)) return '--';
+        if (Math.abs(n) >= 1000) return fmtNum(n, 2);
+        if (Math.abs(n) >= 1) return fmtNum(n, 4).replace(/\.?0+$/, '');
+        return fmtNum(n, 6).replace(/\.?0+$/, '');
+      }
+
+      function fmtSigned(n) {
+        if (!Number.isFinite(n)) return '--';
+        const prefix = n > 0 ? '+' : '';
+        return prefix + fmtNum(n, 2);
+      }
+
+      function showToast(msg) {
+        els.toastText.textContent = msg;
+        els.toast.classList.remove('opacity-0', 'translate-y-3');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          els.toast.classList.add('opacity-0', 'translate-y-3');
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      function calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, pct) {
+        const maxBudget = cash * leverage;
+        const maxAffordable = entry > 0 ? maxBudget / entry : 0;
+        const maxLoss = capital * (pct / 100);
+        const slDist = Math.abs(entry - sl);
+        let rawQty = 0;
+        if (slDist > 0) {
+          if (state.feeMode === 'fixed') {
+            rawQty = Math.max(0, (maxLoss - feeInput) / slDist);
+          } else {
+            const r = feeInput / 100;
+            const unitRisk = slDist + (entry + sl) * r;
+            rawQty = unitRisk > 0 ? maxLoss / unitRisk : 0;
+          }
+        }
+        const capped = Math.min(rawQty, maxAffordable);
+        const rounded = capped >= 10 ? Math.floor(capped) : Number(capped.toFixed(2));
+        return { qty: Math.max(0, rounded), isCapped: rawQty > maxAffordable && maxAffordable > 0 };
+      }
+
+      function updateCashRecommendations() {
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const capital = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : (Number.isFinite(rawCash) && rawCash > 0 ? rawCash : NaN);
+        const cash = Number.isFinite(rawCash) && rawCash > 0 ? rawCash : capital;
+
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const leverage = Math.max(1, parseFloat(els.inputLeverage.value) || 1);
+        const feeInput = getEffectiveFeeInput();
+
+        if (!Number.isFinite(capital) || capital <= 0 || !Number.isFinite(entry) || entry <= 0) {
+          els.cashMaxShares.textContent = '填总本金与入场价可算可买上限';
+          els.cashRecBox.classList.add('hidden');
+          if (els.btnKlineApplyRec) els.btnKlineApplyRec.classList.add('hidden');
+          return;
+        }
+
+        const maxAffordable = (cash * leverage) / entry;
+        const maxLabel = maxAffordable >= 10 ? Math.floor(maxAffordable) : Number(maxAffordable.toFixed(2));
+        els.cashMaxShares.textContent = `可用现金上限 ${maxLabel} 股/份`;
+
+        if (!Number.isFinite(sl) || sl <= 0 || Math.abs(entry - sl) <= 0) {
+          els.cashRecBox.classList.add('hidden');
+          if (els.btnKlineApplyRec) els.btnKlineApplyRec.classList.add('hidden');
+          return;
+        }
+
+        els.cashRecBox.classList.remove('hidden');
+        const rulePct = parseFloat(state.rules.maxRiskPct);
+        const hasRulePct = Number.isFinite(rulePct) && rulePct > 0;
+        const activePct = hasRulePct ? rulePct : 2;
+
+        // Step 1: Calculate Rule Max Shares (ceiling)
+        const ruleMax = calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, activePct);
+        const maxQty = ruleMax.qty;
+
+        const capRiskAmt = capital * (activePct / 100);
+        const capNote = `亏损上限 ${fmtNum(capRiskAmt, 2)} (总本金${activePct}%)`;
+        els.cashRecHint.textContent = ruleMax.isCapped ? `${capNote} · 已按现金封顶` : capNote;
+        if (els.btnRecMax) {
+          els.btnRecMax.textContent = `${maxQty} 股/份`;
+          els.btnRecMax.dataset.qtyVal = maxQty;
+        }
+
+        // Step 2: Estimate setup win rate & edge from TP/SL (and history if available)
+        const tp = parseFloat(els.inputTp.value);
+        let estRR = NaN;
+        if (Number.isFinite(tp) && tp > 0) {
+          const gRew = state.direction === 'long' ? (tp - entry) : (entry - tp);
+          const gRsk = Math.abs(entry - sl);
+          if (gRsk > 0 && gRew > 0) estRR = gRew / gRsk;
+        }
+
+        let estWinRate = 0.50;
+        if (Number.isFinite(estRR) && estRR > 0) {
+          const beWR = 1 / (1 + estRR);
+          estWinRate = Math.min(0.68, Math.max(0.32, beWR + 0.12));
+        }
+
+        if (els.modelWrHint) {
+          els.modelWrHint.textContent = Number.isFinite(estRR)
+            ? `推算胜率 ${(estWinRate * 100).toFixed(0)}%`
+            : '填止盈位后推算胜率';
+        }
+
+        // Step 3: Derive Conservative / Neutral / Aggressive within maxQty
+        const roundShare = (val) => val >= 10 ? Math.floor(val) : Number(val.toFixed(2));
+        let edgeFactor = 0.85;
+        if (Number.isFinite(estRR) && estRR > 0) {
+          const ev = estWinRate * estRR - (1 - estWinRate);
+          edgeFactor = ev <= 0 ? 0 : Math.min(1.0, Math.max(0.55, 0.65 + ev * 0.5));
+        }
+
+        const qCons = roundShare(maxQty * 0.50 * edgeFactor);
+        const qNeut = roundShare(maxQty * 0.78 * edgeFactor);
+        const qAggr = maxQty;
+
+        els.recQty1.textContent = `${qCons} 股/份`;
+        els.recQty2.textContent = `${qNeut} 股/份`;
+        els.recQty3.textContent = `${qAggr} 股/份`;
+
+        els.recQty1.dataset.qtyVal = qCons;
+        els.recQty2.dataset.qtyVal = qNeut;
+        els.recQty3.dataset.qtyVal = qAggr;
+
+        if (els.btnKlineApplyRec && els.klineFooterRec) {
+          els.btnKlineApplyRec.classList.remove('hidden');
+          if (els.klineFooterRecLabel) {
+            els.klineFooterRecLabel.textContent = hasRulePct ? `中性(${activePct}%内):` : '中性推荐:';
+          }
+          els.klineFooterRec.textContent = `${qNeut} 股/份`;
+          els.btnKlineApplyRec.dataset.recQty = qNeut;
+        }
+
+        // Auto-adjust default position share count (fills Neutral recommendation within rule cap)
+        if (hasRulePct && state.qtyMode === 'manual' && !state.qtyManuallyEdited) {
+          const fillVal = qNeut > 0 ? qNeut : maxQty;
+          els.inputQty.value = fillVal > 0 ? fillVal : '';
+          els.qtyAutoBadge.textContent = `已按规则 ${activePct}% 自动填入`;
+          els.qtyAutoBadge.classList.remove('hidden');
+        } else if (state.qtyMode === 'manual') {
+          els.qtyAutoBadge.classList.add('hidden');
+        }
+      }
+
+      function updateRiskBasedQuantity() {
+        if (state.qtyMode !== 'risk') return;
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const maxLoss = parseFloat(els.inputMaxLoss.value);
+        const feeInput = getEffectiveFeeInput();
+
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0 || !Number.isFinite(maxLoss) || maxLoss <= 0) {
+          return;
+        }
+        const slDist = Math.abs(entry - sl);
+        if (slDist <= 0) return;
+
+        let suggestedQty = 0;
+        if (state.feeMode === 'fixed') {
+          suggestedQty = Math.max(0, (maxLoss - feeInput) / slDist);
+        } else {
+          const r = feeInput / 100;
+          const unitRisk = slDist + (entry + sl) * r;
+          suggestedQty = unitRisk > 0 ? maxLoss / unitRisk : 0;
+        }
+
+        if (suggestedQty > 0) {
+          els.inputQty.value = Number(suggestedQty.toFixed(4));
+        }
+      }
+
+      function applyTargetR(targetR) {
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const qty = parseFloat(els.inputQty.value) || 1;
+        const feeInput = getEffectiveFeeInput();
+
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0) {
+          showToast('请先填写有效的入场价与止损位');
+          return;
+        }
+        if (state.direction === 'long' && sl >= entry) {
+          showToast('做多模式下，止损位需低于入场价');
+          return;
+        }
+        if (state.direction === 'short' && sl <= entry) {
+          showToast('做空模式下，止损位需高于入场价');
+          return;
+        }
+
+        const grossRisk = Math.abs(entry - sl) * qty;
+        let netRisk = grossRisk;
+        let tpPrice = entry;
+
+        if (state.feeMode === 'fixed') {
+          netRisk = grossRisk + feeInput;
+          const requiredGrossReward = targetR * netRisk + feeInput;
+          tpPrice = state.direction === 'long'
+            ? entry + requiredGrossReward / qty
+            : entry - requiredGrossReward / qty;
+        } else {
+          const r = feeInput / 100;
+          const feeAtSl = (entry + sl) * qty * r;
+          netRisk = grossRisk + feeAtSl;
+          const targetNetReward = targetR * netRisk;
+          if (state.direction === 'long') {
+            tpPrice = (targetNetReward / qty + entry * (1 + r)) / Math.max(1e-6, 1 - r);
+          } else {
+            tpPrice = (entry * (1 - r) - targetNetReward / qty) / (1 + r);
+          }
+        }
+
+        if (tpPrice > 0 && Number.isFinite(tpPrice)) {
+          els.inputTp.value = Number(tpPrice.toPrecision(6));
+          renderCalculation();
+        }
+      }
+
+      function computePlanMetrics() {
+        const entry = parseFloat(els.inputEntry.value);
+        const qty = parseFloat(els.inputQty.value);
+        const tp = parseFloat(els.inputTp.value);
+        const sl = parseFloat(els.inputSl.value);
+        const feeInput = getEffectiveFeeInput();
+        const leverage = Math.max(1, parseFloat(els.inputLeverage.value) || 1);
+
+        const validBase = Number.isFinite(entry) && entry > 0 && Number.isFinite(qty) && qty > 0 && Number.isFinite(tp) && tp > 0 && Number.isFinite(sl) && sl > 0;
+        if (!validBase) {
+          return { valid: false, warning: '请输入有效的入场价、数量、止损位和止盈位。' };
+        }
+
+        let warning = '';
+        if (state.direction === 'long') {
+          if (tp <= entry) warning = '做多时，止盈位应高于入场价。';
+          else if (sl >= entry) warning = '做多时，止损位应低于入场价。';
+        } else {
+          if (tp >= entry) warning = '做空时，止盈位应低于入场价。';
+          else if (sl <= entry) warning = '做空时，止损位应高于入场价。';
+        }
+
+        const grossReward = state.direction === 'long' ? (tp - entry) * qty : (entry - tp) * qty;
+        const grossRisk = state.direction === 'long' ? (entry - sl) * qty : (sl - entry) * qty;
+
+        let feeAtTp = 0;
+        let feeAtSl = 0;
+
+        if (state.feeMode === 'fixed') {
+          feeAtTp = feeInput;
+          feeAtSl = feeInput;
+        } else {
+          const r = feeInput / 100;
+          feeAtTp = (entry + tp) * qty * r;
+          feeAtSl = (entry + sl) * qty * r;
+        }
+
+        const netReward = grossReward - feeAtTp;
+        const netRisk = grossRisk + feeAtSl;
+
+        const nominalRR = grossRisk > 0 ? grossReward / grossRisk : NaN;
+        const actualRR = netRisk > 0 ? netReward / netRisk : NaN;
+        const breakevenWR = (Number.isFinite(actualRR) && actualRR > 0) ? (1 / (1 + actualRR)) * 100 : NaN;
+
+        let breakevenPrice = entry;
+        if (state.feeMode === 'fixed') {
+          breakevenPrice = state.direction === 'long'
+            ? entry + (feeInput / qty)
+            : entry - (feeInput / qty);
+        } else {
+          const r = feeInput / 100;
+          if (state.direction === 'long' && (1 - r) > 0) {
+            breakevenPrice = entry * (1 + r) / (1 - r);
+          } else if (state.direction === 'short' && (1 + r) > 0) {
+            breakevenPrice = entry * (1 - r) / (1 + r);
+          }
+        }
+
+        const positionValue = entry * qty;
+        const margin = positionValue / leverage;
+        const tpRoe = margin > 0 ? (netReward / margin) * 100 : 0;
+        const slRoe = margin > 0 ? (-netRisk / margin) * 100 : 0;
+        const estLiqPrice = leverage > 1
+          ? (state.direction === 'long' ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage))
+          : null;
+
+        return {
+          valid: true,
+          warning,
+          entry, qty, tp, sl, leverage,
+          margin, tpRoe, slRoe, estLiqPrice,
+          grossReward, grossRisk,
+          netReward, netRisk,
+          feeAtTp, feeAtSl,
+          nominalRR, actualRR, breakevenWR, breakevenPrice
+        };
+      }
+
+      function actualRRColorClass(rr) {
+        if (!Number.isFinite(rr) || rr <= 0) return 'text-rose-600';
+        if (rr >= 1.5) return 'text-emerald-600';
+        return 'text-zinc-900';
+      }
+
+      function updateClearButtonsVisibility() {
+        const hasEntry = els.inputEntry.value.trim() !== '';
+        const hasSl = els.inputSl.value.trim() !== '';
+        const hasTp = els.inputTp.value.trim() !== '';
+        if (els.btnClearPlanLines) {
+          els.btnClearPlanLines.classList.toggle('hidden', !(hasEntry || hasSl || hasTp));
+        }
+        const map = { entry: hasEntry, sl: hasSl, tp: hasTp };
+        document.querySelectorAll('[data-clear-field]').forEach(btn => {
+          const f = btn.getAttribute('data-clear-field');
+          btn.classList.toggle('hidden', !map[f]);
+        });
+      }
+
+      function renderCalculation() {
+        updateClearButtonsVisibility();
+        updateCashRecommendations();
+        updateRiskBasedQuantity();
+        const m = computePlanMetrics();
+
+        if (!m.valid) {
+          const allEmpty = !els.inputEntry.value.trim() && !els.inputTp.value.trim() && !els.inputSl.value.trim();
+          if (allEmpty) {
+            els.calcWarning.classList.add('hidden');
+          } else {
+            els.calcWarning.classList.remove('hidden');
+            els.calcWarningText.textContent = m.warning;
+          }
+          els.resActualRr.textContent = '--';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-zinc-400';
+          els.resRrBadge.textContent = '';
+          els.resNominalRr.textContent = '--';
+          els.rulerSlVal.textContent = '--';
+          els.rulerEntryVal.textContent = '--';
+          els.rulerTpVal.textContent = '--';
+          els.rulerRiskBar.className = 'h-full bg-zinc-300 smooth-transition';
+          els.rulerFeeBar.style.width = '0%';
+          els.rulerRewardBar.className = 'h-full bg-zinc-300 smooth-transition';
+          els.rulerRiskBar.style.width = '50%';
+          els.rulerRewardBar.style.width = '50%';
+          els.rulerRiskPct.textContent = '--';
+          els.rulerRewardPct.textContent = '--';
+          els.resBreakevenPrice.textContent = '--';
+          els.resNetReward.textContent = '--';
+          els.resGrossReward.textContent = '毛利 --';
+          els.resNetRisk.textContent = '--';
+          els.resGrossRisk.textContent = '毛亏 --';
+          els.resBreakevenWr.textContent = '--';
+          els.resEstFee.textContent = '--';
+          els.resFeeImpact.textContent = '输入参数后测算';
+          els.resMargin.textContent = '--';
+          els.resTpRoe.textContent = '--';
+          els.resSlRoe.textContent = '--';
+          els.resLiqWrap.classList.add('hidden');
+
+          if (els.klineFooterRrWrap) els.klineFooterRrWrap.classList.add('hidden');
+          els.mobRrVal.textContent = '--';
+          els.mobRrVal.className = 'text-sm font-bold tabular-nums text-zinc-400';
+          els.mobRewardVal.textContent = '--';
+          els.mobRiskVal.textContent = '--';
+          evaluateRules(null);
+          syncPlanLinesOnChart(null);
+          return;
+        }
+
+        els.rulerRiskBar.className = 'h-full bg-rose-400 smooth-transition';
+        els.rulerRewardBar.className = 'h-full bg-emerald-500 smooth-transition';
+
+        if (m.warning) {
+          els.calcWarning.classList.remove('hidden');
+          els.calcWarningText.textContent = m.warning;
+        } else {
+          els.calcWarning.classList.add('hidden');
+        }
+
+        const rrText = Number.isFinite(m.actualRR) ? `${m.actualRR.toFixed(2)} : 1` : '--';
+        els.resActualRr.textContent = rrText;
+        els.resNominalRr.textContent = Number.isFinite(m.nominalRR) ? `${m.nominalRR.toFixed(2)} : 1` : '--';
+        if (els.klineFooterRrWrap && els.klineFooterRr) {
+          els.klineFooterRrWrap.classList.remove('hidden');
+          els.klineFooterRr.textContent = rrText;
+          els.klineFooterRr.className = actualRRColorClass(m.actualRR);
+        }
+        els.mobRrVal.textContent = rrText;
+
+        if (!Number.isFinite(m.actualRR) || m.actualRR <= 0) {
+          els.resRrBadge.textContent = '负期望';
+          els.resRrBadge.className = 'text-xs font-medium text-rose-600';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-rose-600';
+          els.mobRrVal.className = 'text-sm font-bold tabular-nums text-rose-600';
+        } else if (m.actualRR >= 1.5) {
+          els.resRrBadge.textContent = '可行';
+          els.resRrBadge.className = 'text-xs font-medium text-emerald-600';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-emerald-600';
+          els.mobRrVal.className = 'text-sm font-bold tabular-nums text-emerald-600';
+        } else {
+          els.resRrBadge.textContent = '偏低';
+          els.resRrBadge.className = 'text-xs font-medium text-amber-600';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-zinc-900';
+          els.mobRrVal.className = 'text-sm font-bold tabular-nums text-zinc-900';
+        }
+
+        els.rulerSlVal.textContent = fmtPrice(m.sl);
+        els.rulerEntryVal.textContent = fmtPrice(m.entry);
+        els.rulerTpVal.textContent = fmtPrice(m.tp);
+
+        const posRisk = Math.max(0, m.grossRisk);
+        const posFeeDrag = Math.min(Math.max(0, m.grossReward), Math.max(0, m.feeAtTp));
+        const posNetReward = Math.max(0, m.grossReward - posFeeDrag);
+        const totalSpan = posRisk + posFeeDrag + posNetReward;
+
+        const riskPct = totalSpan > 0 ? (posRisk / totalSpan) * 100 : 50;
+        const feePct = totalSpan > 0 ? (posFeeDrag / totalSpan) * 100 : 0;
+        const rewardPct = totalSpan > 0 ? (posNetReward / totalSpan) * 100 : 50;
+
+        els.rulerRiskBar.style.width = `${riskPct.toFixed(1)}%`;
+        els.rulerFeeBar.style.width = `${feePct.toFixed(1)}%`;
+        els.rulerRewardBar.style.width = `${rewardPct.toFixed(1)}%`;
+        els.rulerRiskPct.textContent = `${riskPct.toFixed(1)}%`;
+        els.rulerRewardPct.textContent = `${rewardPct.toFixed(1)}%`;
+        els.resBreakevenPrice.textContent = fmtPrice(m.breakevenPrice);
+
+        els.resNetReward.textContent = fmtSigned(m.netReward);
+        els.resGrossReward.textContent = `毛利 ${fmtSigned(m.grossReward)}`;
+        els.resNetRisk.textContent = fmtSigned(-m.netRisk);
+        els.resGrossRisk.textContent = `毛亏 ${fmtSigned(-m.grossRisk)}`;
+        els.mobRewardVal.textContent = fmtSigned(m.netReward);
+        els.mobRiskVal.textContent = fmtSigned(-m.netRisk);
+
+        els.resBreakevenWr.textContent = Number.isFinite(m.breakevenWR) ? `${m.breakevenWR.toFixed(1)}%` : '--';
+
+        const avgFee = (m.feeAtTp + m.feeAtSl) / 2;
+        els.resEstFee.textContent = fmtNum(avgFee, 2);
+        if (Number.isFinite(m.nominalRR) && m.nominalRR > 0 && Number.isFinite(m.actualRR)) {
+          const dropPct = Math.max(0, ((m.nominalRR - m.actualRR) / m.nominalRR) * 100);
+          els.resFeeImpact.textContent = `拉低盈亏比 ${dropPct.toFixed(1)}%`;
+        } else {
+          els.resFeeImpact.textContent = '已计入净盈亏';
+        }
+
+        els.resMargin.textContent = `${fmtNum(m.margin, 2)} (${m.leverage}x)`;
+        els.resTpRoe.textContent = `${m.tpRoe >= 0 ? '+' : ''}${m.tpRoe.toFixed(1)}%`;
+        els.resSlRoe.textContent = `${m.slRoe.toFixed(1)}%`;
+
+        if (m.estLiqPrice !== null) {
+          els.resLiqWrap.classList.remove('hidden');
+          els.resLiqPrice.textContent = fmtPrice(m.estLiqPrice);
+        } else {
+          els.resLiqWrap.classList.add('hidden');
+        }
+
+        evaluateRules(m);
+        syncPlanLinesOnChart(m);
+
+      }
+
+      function setDirection(dir) {
+        state.direction = dir;
+        if (dir === 'long') {
+          els.btnDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm';
+          els.btnDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+        } else {
+          els.btnDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-rose-600 text-white shadow-sm';
+          els.btnDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+        }
+        renderCalculation();
+      }
+
+      function setQtyMode(mode) {
+        state.qtyMode = mode;
+        if (mode === 'manual') {
+          els.btnQtyManual.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm';
+          els.btnQtyRisk.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+          els.riskSizingPanel.classList.add('hidden');
+          els.qtyAutoBadge.classList.add('hidden');
+          els.inputQty.readOnly = false;
+          els.inputQty.classList.remove('bg-zinc-100');
+        } else {
+          els.btnQtyRisk.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm';
+          els.btnQtyManual.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+          els.riskSizingPanel.classList.remove('hidden');
+          els.qtyAutoBadge.classList.remove('hidden');
+          els.inputQty.readOnly = true;
+          els.inputQty.classList.add('bg-zinc-100');
+        }
+        renderCalculation();
+      }
+
+      function getEffectiveFeeInput() {
+        if (state.feeMode === 'fixed') {
+          const buyFee = parseFloat(els.inputFee.value) || 0;
+          const sellFee = parseFloat(els.inputSellFee.value) || 0;
+          return buyFee + sellFee;
+        }
+        return parseFloat(els.inputFeeRate.value) || 0;
+      }
+
+      function setFeeMode(mode, persist = true) {
+        state.feeMode = mode;
+        if (mode === 'fixed') {
+          els.btnFeeFixed.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm';
+          els.btnFeeRate.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+          els.feeFixedInputs.classList.remove('hidden');
+          els.feeRateInputs.classList.add('hidden');
+          els.feeHelperText.textContent = '双边总手续费 = 下单手续费 + 预计卖出手续费（自动记忆平时估算值）。';
+        } else {
+          els.btnFeeRate.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-white text-zinc-900 shadow-sm';
+          els.btnFeeFixed.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+          els.feeFixedInputs.classList.add('hidden');
+          els.feeRateInputs.classList.remove('hidden');
+          els.feeHelperText.textContent = '按成交额自动计算买入+卖出手续费（例如 0.05 代表万分之五）。';
+        }
+        if (persist) savePrefs();
+        renderCalculation();
+      }
+
+      function getVerdictLabel(verdict) {
+        const map = {
+          correct_plan: '按计划执行',
+          correct_early: '提前出场',
+          wrong_sl: '触发止损',
+          wrong_discipline: '偏离计划'
+        };
+        return map[verdict] || '已平仓';
+      }
+
+      function renderJournal() {
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const activeTrades = ltSet.size > 0
+          ? state.trades.filter(t => !ltSet.has(String(t.symbol || '').trim().toUpperCase()))
+          : state.trades;
+        const closed = activeTrades.filter(t => t.status === 'closed');
+        const sortedClosed = [...closed].sort((a, b) => new Date(a.closedAt || a.createdAt) - new Date(b.closedAt || b.createdAt));
+
+        const totalPnl = closed.reduce((acc, t) => acc + (t.realNetPnl || 0), 0);
+        const totalFees = closed.reduce((acc, t) => acc + (t.actualFee || 0), 0);
+        const wins = closed.filter(t => (t.realNetPnl || 0) > 0).length;
+        const losses = closed.filter(t => (t.realNetPnl || 0) < 0).length;
+        const flats = closed.length - wins - losses;
+        const winRate = closed.length > 0 ? (wins / closed.length) * 100 : 0;
+
+        const avgR = closed.length > 0 ? closed.reduce((a, t) => a + (t.realizedR || 0), 0) / closed.length : 0;
+        const avgPlannedRR = activeTrades.length > 0 ? activeTrades.reduce((a, t) => a + (Number(t.plannedRR) || 0), 0) / activeTrades.length : 0;
+
+        const longPnl = closed.filter(t => t.direction === 'long').reduce((s, t) => s + (t.realNetPnl || 0), 0);
+        const shortPnl = closed.filter(t => t.direction === 'short').reduce((s, t) => s + (t.realNetPnl || 0), 0);
+
+        els.kpiTotalPnl.textContent = fmtSigned(totalPnl);
+        els.kpiTotalPnl.className = `text-xl font-bold tabular-nums mt-1 ${totalPnl > 0 ? 'text-emerald-600' : totalPnl < 0 ? 'text-rose-600' : 'text-zinc-900'}`;
+        els.kpiTotalFees.textContent = `总手续费 ${fmtNum(totalFees, 2)}`;
+        els.kpiWinRate.textContent = `${winRate.toFixed(1)}%`;
+        els.kpiWinLossCount.textContent = `${wins} 胜 / ${losses} 负 / ${flats} 平`;
+        els.kpiAvgR.textContent = `${avgR >= 0 ? '+' : ''}${avgR.toFixed(2)}R`;
+        els.kpiAvgR.className = `text-xl font-bold tabular-nums mt-1 ${avgR > 0 ? 'text-emerald-600' : avgR < 0 ? 'text-rose-600' : 'text-zinc-900'}`;
+        els.kpiPlannedRr.textContent = `计划平均 ${avgPlannedRR.toFixed(2)} : 1`;
+
+        els.kpiLongPnl.textContent = fmtSigned(longPnl);
+        els.kpiLongPnl.className = longPnl > 0 ? 'text-emerald-600' : longPnl < 0 ? 'text-rose-600' : 'text-zinc-700';
+        els.kpiShortPnl.textContent = fmtSigned(shortPnl);
+        els.kpiShortPnl.className = shortPnl > 0 ? 'text-emerald-600' : shortPnl < 0 ? 'text-rose-600' : 'text-zinc-700';
+
+        renderEquityChart(sortedClosed);
+        renderJournalList();
+      }
+
+      function renderEquityChart(sorted) {
+        if (sorted.length === 0) {
+          els.chartEmptyState.classList.remove('hidden');
+          if (state.chartInstance) {
+            state.chartInstance.destroy();
+            state.chartInstance = null;
+          }
+          return;
+        }
+        els.chartEmptyState.classList.add('hidden');
+
+        if (state.chartInstance) {
+          state.chartInstance.destroy();
+          state.chartInstance = null;
+        }
+
+        let cumulative = 0;
+        const labels = ['起点'];
+        const data = [0];
+        sorted.forEach((t, idx) => {
+          cumulative += (t.realNetPnl || 0);
+          labels.push(`#${idx + 1} ${t.symbol}`);
+          data.push(Number(cumulative.toFixed(2)));
+        });
+
+        const lineColor = cumulative >= 0 ? '#059669' : '#E11D48';
+        const fillColor = cumulative >= 0 ? 'rgba(5, 150, 105, 0.08)' : 'rgba(225, 29, 72, 0.08)';
+
+        const ctx = els.equityChartCanvas.getContext('2d');
+        state.chartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: '累计净盈亏',
+              data,
+              borderColor: lineColor,
+              backgroundColor: fillColor,
+              borderWidth: 2,
+              pointRadius: 3.5,
+              pointHoverRadius: 5,
+              fill: true,
+              tension: 0.2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (c) => `累计净盈亏: ${fmtSigned(c.parsed.y)}`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: { grid: { color: '#F4F4F5' }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      function populateDateFilters() {
+        // Populate days 1..31 once
+        if (els.filterDay.options.length <= 1) {
+          for (let d = 1; d <= 31; d++) {
+            const opt = document.createElement('option');
+            opt.value = String(d);
+            opt.textContent = `${d}日`;
+            els.filterDay.appendChild(opt);
+          }
+        }
+        // Populate years dynamically from trades + current year
+        const years = new Set([new Date().getFullYear()]);
+        state.trades.forEach(t => {
+          const dt = new Date(t.closedAt || t.createdAt);
+          if (!isNaN(dt.getTime())) years.add(dt.getFullYear());
+        });
+        const sortedYears = Array.from(years).sort((a, b) => b - a);
+        const currentVal = state.filterYear;
+        els.filterYear.innerHTML = '<option value="">全部年份</option>';
+        sortedYears.forEach(y => {
+          const opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = `${y}年`;
+          els.filterYear.appendChild(opt);
+        });
+        els.filterYear.value = currentVal;
+      }
+
+      function renderJournalList() {
+        populateDateFilters();
+        const hasDateFilter = Boolean(state.filterYear || state.filterMonth || state.filterDay);
+        els.btnResetDateFilter.classList.toggle('hidden', !hasDateFilter);
+
+        const q = state.searchQuery.trim().toLowerCase();
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const baseList = ltSet.size > 0
+          ? state.trades.filter(t => !ltSet.has(String(t.symbol || '').trim().toUpperCase()))
+          : state.trades;
+        const filtered = baseList.filter(t => {
+          if (state.filter === 'open' && t.status !== 'open') return false;
+          if (state.filter === 'win' && (t.status !== 'closed' || (t.realNetPnl || 0) <= 0)) return false;
+          if (state.filter === 'loss' && (t.status !== 'closed' || (t.realNetPnl || 0) >= 0)) return false;
+
+          if (hasDateFilter) {
+            const dt = new Date(t.closedAt || t.createdAt);
+            if (isNaN(dt.getTime())) return false;
+            if (state.filterYear && String(dt.getFullYear()) !== state.filterYear) return false;
+            if (state.filterMonth && String(dt.getMonth() + 1) !== state.filterMonth) return false;
+            if (state.filterDay && String(dt.getDate()) !== state.filterDay) return false;
+          }
+
+          if (q) {
+            const hay = `${t.symbol} ${t.strategy || ''} ${t.note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const closedFiltered = filtered.filter(t => t.status === 'closed');
+        const filteredPnl = closedFiltered.reduce((s, t) => s + (t.realNetPnl || 0), 0);
+        const pnlCls = filteredPnl > 0 ? 'text-emerald-600' : filteredPnl < 0 ? 'text-rose-600' : 'text-zinc-700';
+        els.filteredSummary.innerHTML = `共 <strong class="text-zinc-900">${filtered.length}</strong> 笔${closedFiltered.length > 0 ? ` · 已平仓净盈亏 <strong class="${pnlCls}">${fmtSigned(filteredPnl)}</strong>` : ''}`;
+
+        if (filtered.length === 0) {
+          els.journalList.innerHTML = `
+            <div class="card-box rounded-xl p-8 text-center text-xs text-zinc-400">
+              暂无符合条件的交易记录。
+            </div>`;
+          return;
+        }
+
+        els.journalList.innerHTML = filtered.map(t => {
+          const isClosed = t.status === 'closed';
+          const pnl = t.realNetPnl || 0;
+          const dateStr = new Date(t.closedAt || t.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+          const batchCount = Array.isArray(t.exits) ? t.exits.length : 0;
+          const exitDisplay = isClosed
+            ? (batchCount > 1 ? `均价 ${fmtPrice(t.exitPrice)} (${batchCount}批)` : fmtPrice(t.exitPrice))
+            : (batchCount > 0 ? `已平部分 (${batchCount}批)` : '持仓中');
+
+          return `
+            <article class="card-box rounded-xl p-4 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="text-sm font-bold text-zinc-900">${escapeHtml(t.symbol)}</span>
+                  <span class="text-xs font-semibold ${t.direction === 'long' ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${t.direction === 'long' ? '做多' : '做空'}
+                  </span>
+                  ${t.strategy ? `<span class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600">${escapeHtml(t.strategy)}</span>` : ''}
+                  ${isClosed
+                    ? `<span class="text-[11px] text-zinc-500">${getVerdictLabel(t.verdict)}</span>`
+                    : `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-900 text-white">进行中</span>`
+                  }
+                  <span class="text-[11px] text-zinc-400 tabular-nums">${dateStr}</span>
+                </div>
+                <div class="text-right">
+                  ${isClosed
+                    ? `<div class="text-base font-bold tabular-nums ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSigned(pnl)}</div>
+                       <div class="text-[11px] text-zinc-400 tabular-nums">${(t.realizedR || 0) >= 0 ? '+' : ''}${(t.realizedR || 0).toFixed(2)}R</div>`
+                    : `<div class="text-xs font-medium text-zinc-500 tabular-nums">计划 ${(Number(t.plannedRR) || 0).toFixed(2)} : 1</div>`
+                  }
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-zinc-50 p-2.5 rounded-lg border border-zinc-100 tabular-nums">
+                <div><span class="text-zinc-400 block text-[10px]">入场价</span><strong class="text-zinc-800">${fmtPrice(t.entry)}</strong></div>
+                <div><span class="text-zinc-400 block text-[10px]">止盈 / 止损</span><strong class="text-zinc-800">${fmtPrice(t.tp)} / ${fmtPrice(t.sl)}</strong></div>
+                <div><span class="text-zinc-400 block text-[10px]">出场价</span><strong class="text-zinc-900">${exitDisplay}</strong></div>
+                <div><span class="text-zinc-400 block text-[10px]">手续费</span><strong class="text-amber-700">${fmtNum(isClosed ? t.actualFee : t.estFee, 2)}</strong></div>
+                <div><span class="text-zinc-400 block text-[10px]">数量</span><strong class="text-zinc-800">${t.qty}</strong></div>
+              </div>
+
+              ${t.note ? `<p class="text-xs text-zinc-500 pt-0.5">${escapeHtml(t.note)}</p>` : ''}
+            </article>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderAllViews() {
+        els.navTradeCount.textContent = state.trades.length;
+        renderRulesSummary();
+        renderJournal();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        const activeCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5';
+        const idleCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5';
+
+        els.viewCalc.classList.toggle('hidden', tab !== 'calc');
+        els.viewJournal.classList.toggle('hidden', tab !== 'journal');
+        els.viewRules.classList.toggle('hidden', tab !== 'rules');
+        els.mobileStickyBar.classList.toggle('hidden', tab !== 'calc');
+
+        els.tabBtnCalc.className = tab === 'calc' ? activeCls : idleCls;
+        els.tabBtnJournal.className = tab === 'journal' ? activeCls : idleCls;
+        els.tabBtnRules.className = tab === 'rules' ? activeCls : idleCls;
+
+        if (tab === 'journal') renderJournal();
+      }
+
+      function loadDemoData() {
+        const now = Date.now();
+        const demos = [
+          {
+            id: 'demo_1', symbol: 'BTC/USDT', strategy: '突破回踩', direction: 'long', entry: 62000, qty: 0.4, leverage: 1, tp: 66500, sl: 60500,
+            feeMode: 'fixed', feeInput: 50, estFee: 50, plannedRR: 2.69, plannedNetRisk: 650, plannedNetReward: 1750,
+            status: 'closed', exits: [{ price: 65500, qty: 0.2, fee: 25 }, { price: 67000, qty: 0.2, fee: 25 }],
+            exitPrice: 66250, actualFee: 50, realNetPnl: 1650, realizedR: 2.54,
+            verdict: 'correct_plan', note: '突破前高回踩确认后入场，分两批止盈。',
+            createdAt: new Date(now - 86400000 * 6).toISOString(), closedAt: new Date(now - 86400000 * 5).toISOString()
+          },
+          {
+            id: 'demo_2', symbol: 'NVDA', strategy: '趋势跟随', direction: 'long', entry: 135, qty: 40, leverage: 1, tp: 148, sl: 130,
+            feeMode: 'fixed', feeInput: 12, estFee: 12, plannedRR: 2.40, plannedNetRisk: 212, plannedNetReward: 508,
+            status: 'closed', exits: [{ price: 130, qty: 40, fee: 12 }],
+            exitPrice: 130, actualFee: 12, realNetPnl: -212, realizedR: -1.0,
+            verdict: 'wrong_sl', note: '大盘回调触发止损，按计划离场。',
+            createdAt: new Date(now - 86400000 * 4).toISOString(), closedAt: new Date(now - 86400000 * 3).toISOString()
+          },
+          {
+            id: 'demo_3', symbol: 'ETH/USDT', strategy: '左侧抄底', direction: 'short', entry: 3400, qty: 3, leverage: 2, tp: 3150, sl: 3500,
+            feeMode: 'fixed', feeInput: 20, estFee: 20, plannedRR: 2.28, plannedNetRisk: 320, plannedNetReward: 730,
+            status: 'closed', exits: [{ price: 3240, qty: 3, fee: 20 }],
+            exitPrice: 3240, actualFee: 20, realNetPnl: 460, realizedR: 1.44,
+            verdict: 'correct_early', note: '支撑位买盘较强，提前平仓。',
+            createdAt: new Date(now - 86400000 * 2).toISOString(), closedAt: new Date(now - 86400000 * 1).toISOString()
+          }
+        ];
+        state.trades = [...demos, ...state.trades.filter(t => !t.id.startsWith('demo_'))];
+        saveTrades();
+        renderAllViews();
+        showToast('已载入 3 条示例数据');
+      }
+
+      function exportJson() {
+        const payload = { version: 1, exportedAt: new Date().toISOString(), trades: state.trades };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `trade_history_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已导出 JSON 备份');
+      }
+
+      function handleImportJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            const incoming = Array.isArray(data) ? data : (Array.isArray(data.trades) ? data.trades : null);
+            if (!incoming) {
+              showToast('备份文件格式无效');
+              return;
+            }
+            const existingIds = new Set(state.trades.map(t => t.id));
+            let added = 0;
+            incoming.forEach(item => {
+              if (item && item.id && !existingIds.has(item.id)) {
+                state.trades.push(item);
+                added++;
+              }
+            });
+            saveTrades();
+            renderAllViews();
+            showToast(`导入成功，新增 ${added} 条记录`);
+          } catch (err) {
+            showToast('解析文件失败');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function exportCsv() {
+        if (state.trades.length === 0) {
+          showToast('暂无可导出的记录');
+          return;
+        }
+        const headers = ['标的', '标签', '方向', '状态', '入场价', '数量', '杠杆', '止盈位', '止损位', '计划盈亏比', '出场均价', '手续费', '净盈亏', '实现R', '执行情况', '备注', '时间'];
+        const rows = state.trades.map(t => [
+          t.symbol, t.strategy || '', t.direction === 'long' ? '做多' : '做空', t.status === 'closed' ? '已平仓' : '进行中',
+          t.entry, t.qty, t.leverage || 1, t.tp, t.sl, (Number(t.plannedRR) || 0).toFixed(2),
+          t.exitPrice ?? '', t.status === 'closed' ? t.actualFee : t.estFee,
+          t.realNetPnl !== null ? t.realNetPnl.toFixed(2) : '',
+          t.realizedR !== null ? t.realizedR.toFixed(2) : '',
+          t.verdict ? getVerdictLabel(t.verdict) : '',
+          `"${(t.note || '').replace(/"/g, '""')}"`,
+          t.closedAt || t.createdAt
+        ].join(','));
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `trade_history_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('已导出 CSV');
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        state.pendingConfirmAction = onConfirm;
+        els.modalConfirm.classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        state.pendingConfirmAction = null;
+        els.modalConfirm.classList.add('hidden');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+      }
+
+      // Event Listeners
+      function applyAndSaveRulesFromInputs(showMsg = false) {
+        state.rules = {
+          ...state.rules,
+          minRR: els.ruleMinRr.value.trim(),
+          maxRiskPct: els.ruleMaxRiskPct.value.trim(),
+          maxDaily: els.ruleMaxDaily.value.trim(),
+          defaultFee: els.ruleDefaultFee.value.trim(),
+          customNote: els.ruleCustomNote.value.trim(),
+          fixedCapital: els.ruleFixedCapital ? els.ruleFixedCapital.value.trim() : '',
+          excludeLtHistory: els.ruleExcludeLtHistory ? els.ruleExcludeLtHistory.checked : true
+        };
+        if (state.rules.defaultFee !== '') {
+          els.inputSellFee.value = state.rules.defaultFee;
+          savePrefs();
+        }
+        state.qtyManuallyEdited = false;
+        saveRules();
+        renderRulesSummary();
+        renderCalculation();
+        if (showMsg) showToast('交易规则已保存并生效');
+      }
+
+      [els.ruleMinRr, els.ruleMaxRiskPct, els.ruleMaxDaily, els.ruleDefaultFee, els.ruleCustomNote, els.ruleFixedCapital, els.ruleExcludeLtHistory].forEach(inp => {
+        if (inp) inp.addEventListener('input', () => applyAndSaveRulesFromInputs(false));
+      });
+
+      els.btnSaveRules.addEventListener('click', () => applyAndSaveRulesFromInputs(true));
+
+      els.btnResetRules.addEventListener('click', () => {
+        state.rules = { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
+        els.ruleMinRr.value = '';
+        els.ruleMaxRiskPct.value = '';
+        els.ruleMaxDaily.value = '';
+        els.ruleDefaultFee.value = '3';
+        els.ruleCustomNote.value = '';
+        if (els.ruleFixedCapital) els.ruleFixedCapital.value = '';
+        if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = true;
+        saveRules();
+        renderRulesSummary();
+        renderCalculation();
+        renderJournal();
+        showToast('已清空交易规则');
+      });
+
+      els.btnAddLt.addEventListener('click', () => {
+        const sym = (els.inputLtSymbol.value || '').trim().toUpperCase();
+        if (!sym) {
+          showToast('请输入要隔离的股票代码');
+          return;
+        }
+        const sharesVal = els.inputLtShares.value.trim();
+        const shares = sharesVal ? parseFloat(sharesVal) : null;
+        const list = Array.isArray(state.rules.longTermHoldings) ? state.rules.longTermHoldings : [];
+        const existing = list.find(x => x.symbol === sym);
+        if (existing) {
+          existing.shares = Number.isFinite(shares) && shares > 0 ? shares : null;
+        } else {
+          list.push({ symbol: sym, shares: Number.isFinite(shares) && shares > 0 ? shares : null });
+        }
+        state.rules.longTermHoldings = list;
+        els.inputLtSymbol.value = '';
+        els.inputLtShares.value = '';
+        saveRules();
+        renderRulesSummary();
+        renderJournal();
+        showToast(`已将 ${sym} 加入长期持仓白名单`);
+      });
+
+      els.ltWhitelistBox.addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('[data-rm-lt]');
+        if (!rmBtn) return;
+        const idx = Number(rmBtn.getAttribute('data-rm-lt'));
+        state.rules.longTermHoldings.splice(idx, 1);
+        saveRules();
+        renderRulesSummary();
+        renderJournal();
+      });
+
+      els.tabBtnCalc.addEventListener('click', () => switchTab('calc'));
+      els.tabBtnJournal.addEventListener('click', () => switchTab('journal'));
+      els.tabBtnRules.addEventListener('click', () => switchTab('rules'));
+
+      els.btnMobScrollRes.addEventListener('click', () => {
+        els.calcResultsAnchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      els.btnDirLong.addEventListener('click', () => setDirection('long'));
+      els.btnDirShort.addEventListener('click', () => setDirection('short'));
+      els.btnQtyManual.addEventListener('click', () => setQtyMode('manual'));
+      els.btnQtyRisk.addEventListener('click', () => setQtyMode('risk'));
+      els.btnFeeFixed.addEventListener('click', () => setFeeMode('fixed'));
+      els.btnFeeRate.addEventListener('click', () => setFeeMode('rate'));
+
+      document.querySelectorAll('[data-tp-r]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyTargetR(parseFloat(btn.getAttribute('data-tp-r')));
+        });
+      });
+
+      [els.inputCapital, els.inputRiskPct].forEach(inp => {
+        inp.addEventListener('input', () => {
+          const cap = parseFloat(els.inputCapital.value);
+          const pct = parseFloat(els.inputRiskPct.value);
+          if (Number.isFinite(cap) && cap > 0 && Number.isFinite(pct) && pct > 0) {
+            els.inputMaxLoss.value = Number((cap * (pct / 100)).toFixed(2));
+          }
+          renderCalculation();
+        });
+      });
+
+      [els.inputEntry, els.inputSl].forEach(inp => {
+        inp.addEventListener('change', autoDetectDirectionFromEntrySl);
+      });
+      els.inputQty.addEventListener('input', () => {
+        state.qtyManuallyEdited = els.inputQty.value.trim() !== '';
+        if (state.qtyManuallyEdited && state.qtyMode === 'manual') {
+          els.qtyAutoBadge.classList.add('hidden');
+        }
+      });
+      [els.inputEntry, els.inputQty, els.inputTp, els.inputSl, els.inputMaxLoss].forEach(inp => {
+        inp.addEventListener('input', renderCalculation);
+      });
+
+      [els.inputFee, els.inputSellFee, els.inputFeeRate, els.inputLeverage, els.inputTotalCapital, els.inputTotalCash].forEach(inp => {
+        inp.addEventListener('input', () => {
+          if (inp === els.inputTotalCapital && els.inputCapital) {
+            els.inputCapital.value = els.inputTotalCapital.value;
+          }
+          savePrefs();
+          renderCalculation();
+        });
+      });
+
+      if (els.btnRecMax) {
+        els.btnRecMax.addEventListener('click', () => {
+          const val = parseFloat(els.btnRecMax.dataset.qtyVal);
+          if (Number.isFinite(val) && val > 0) {
+            if (state.qtyMode !== 'manual') setQtyMode('manual');
+            state.qtyManuallyEdited = true;
+            els.inputQty.value = val;
+            renderCalculation();
+            showToast(`已填入规则上限股数：${val}`);
+          }
+        });
+      }
+
+      [
+        { id: 1, name: '保守推荐' },
+        { id: 2, name: '中性推荐' },
+        { id: 3, name: '积极推荐' }
+      ].forEach(tier => {
+        const btn = document.getElementById(`btn-rec-${tier.id}`);
+        const qtyEl = document.getElementById(`rec-qty-${tier.id}`);
+        if (btn && qtyEl) {
+          btn.addEventListener('click', () => {
+            const val = parseFloat(qtyEl.dataset.qtyVal);
+            if (Number.isFinite(val) && val > 0) {
+              if (state.qtyMode !== 'manual') setQtyMode('manual');
+              state.qtyManuallyEdited = true;
+              els.inputQty.value = val;
+              renderCalculation();
+              showToast(`已填入${tier.name}：${val} 股/份`);
+            } else {
+              showToast('当前参数下推荐股数为 0，请检查止损或总本金');
+            }
+          });
+        }
+      });
+
+      document.querySelectorAll('[data-fee-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          els.inputFeeRate.value = btn.getAttribute('data-fee-preset');
+          savePrefs();
+          renderCalculation();
+        });
+      });
+
+      els.btnResetForm.addEventListener('click', () => {
+        state.qtyManuallyEdited = false;
+        els.inputSymbol.value = '';
+        els.inputEntry.value = '';
+        els.inputQty.value = '';
+        els.inputTp.value = '';
+        els.inputSl.value = '';
+        els.inputCapital.value = '';
+        els.inputRiskPct.value = '';
+        els.inputMaxLoss.value = '';
+        renderCalculation();
+      });
+
+      els.btnConfirmCancel.addEventListener('click', closeConfirmModal);
+      els.btnConfirmOk.addEventListener('click', () => {
+        if (state.pendingConfirmAction) state.pendingConfirmAction();
+        closeConfirmModal();
+      });
+
+      els.btnLoadDemo.addEventListener('click', loadDemoData);
+      els.btnExportJson.addEventListener('click', exportJson);
+      els.btnImportJson.addEventListener('click', () => els.inputImportFile.click());
+      els.inputImportFile.addEventListener('change', (e) => {
+        handleImportJson(e.target.files[0]);
+        e.target.value = '';
+      });
+      els.btnExportCsv.addEventListener('click', exportCsv);
+      els.btnClearAll.addEventListener('click', () => {
+        if (state.trades.length === 0) {
+          showToast('当前没有记录');
+          return;
+        }
+        openConfirmModal('清空所有记录', '确定要清空全部历史数据吗？建议先点击「备份 JSON」。', () => {
+          state.trades = [];
+          saveTrades();
+          renderAllViews();
+          showToast('已清空');
+        });
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-chip').forEach(b => {
+            if (b === btn) {
+              b.className = 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white smooth-transition shrink-0';
+            } else {
+              b.className = 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50 smooth-transition shrink-0';
+            }
+          });
+          renderJournalList();
+        });
+      });
+
+      els.inputSearch.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderJournalList();
+      });
+
+      els.filterYear.addEventListener('change', (e) => {
+        state.filterYear = e.target.value;
+        renderJournalList();
+      });
+      els.filterMonth.addEventListener('change', (e) => {
+        state.filterMonth = e.target.value;
+        renderJournalList();
+      });
+      els.filterDay.addEventListener('change', (e) => {
+        state.filterDay = e.target.value;
+        renderJournalList();
+      });
+      els.btnResetDateFilter.addEventListener('click', () => {
+        state.filterYear = '';
+        state.filterMonth = '';
+        state.filterDay = '';
+        els.filterYear.value = '';
+        els.filterMonth.value = '';
+        els.filterDay.value = '';
+        renderJournalList();
+      });
+
+      // ==================== DAILY K-LINE & AUTO ICT ENGINE ====================
+      function generateSampleDailyCandles(symbol, count = 750) {
+        const seedMap = { NVDA: 85, AAPL: 185, SPY: 480 };
+        let price = seedMap[symbol] || 100;
+        const candles = [];
+        const total = Math.max(90, Math.min(2000, count || 750));
+        const now = new Date();
+        const dates = [];
+        let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        while (dates.length < total) {
+          if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
+            const yyyy = cursor.getFullYear();
+            const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+            const dd = String(cursor.getDate()).padStart(2, '0');
+            dates.push(`${yyyy}-${mm}-${dd}`);
+          }
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        dates.reverse();
+
+        // Deterministic pseudo-random per symbol
+        let seed = symbol.split('').reduce((a, c) => a + c.charCodeAt(0), 17);
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+
+        for (let i = 0; i < total; i++) {
+
+          const drift = (i > 35 && i < 65) ? 0.004 : (rand() - 0.47) * 0.025;
+          const vol = price * (0.012 + rand() * 0.018);
+          const open = price;
+          const close = Math.max(1, open * (1 + drift) + (rand() - 0.48) * vol * 0.6);
+          const high = Math.max(open, close) + rand() * vol * 0.7;
+          const low = Math.min(open, close) - rand() * vol * 0.7;
+          const volume = Math.round(25000000 + rand() * 45000000);
+
+          candles.push({
+            time: dates[i],
+            open: Number(open.toFixed(2)),
+            high: Number(high.toFixed(2)),
+            low: Number(low.toFixed(2)),
+            close: Number(close.toFixed(2)),
+            volume
+          });
+          price = close;
+        }
+        return candles;
+      }
+
+      function computeEMA(candles, period = 20) {
+        if (candles.length === 0) return [];
+        const k = 2 / (period + 1);
+        let ema = candles[0].close;
+        return candles.map((c, idx) => {
+          ema = idx === 0 ? c.close : c.close * k + ema * (1 - k);
+          return { time: c.time, value: Number(ema.toFixed(2)) };
+        });
+      }
+
+      function computeSMA(candles, period) {
+        const res = [];
+        for (let i = period - 1; i < candles.length; i++) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
+          res.push({ time: candles[i].time, value: Number((sum / period).toFixed(2)) });
+        }
+        return res;
+      }
+
+      function computeBOLL(candles, period = 20, mult = 2) {
+        const upper = [], mid = [], lower = [];
+        for (let i = period - 1; i < candles.length; i++) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
+          const mean = sum / period;
+          let sq = 0;
+          for (let j = i - period + 1; j <= i; j++) sq += Math.pow(candles[j].close - mean, 2);
+          const std = Math.sqrt(sq / period);
+          const t = candles[i].time;
+          mid.push({ time: t, value: Number(mean.toFixed(2)) });
+          upper.push({ time: t, value: Number((mean + mult * std).toFixed(2)) });
+          lower.push({ time: t, value: Number((mean - mult * std).toFixed(2)) });
+        }
+        return { upper, mid, lower };
+      }
+
+      function computeRSI(candles, period = 14) {
+        if (candles.length <= period) return [];
+        const res = [];
+        let gainSum = 0, lossSum = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          if (diff >= 0) gainSum += diff; else lossSum -= diff;
+        }
+        let avgGain = gainSum / period;
+        let avgLoss = lossSum / period;
+        const firstRsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        res.push({ time: candles[period].time, value: Number(firstRsi.toFixed(2)) });
+
+        for (let i = period + 1; i < candles.length; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          const g = diff > 0 ? diff : 0;
+          const l = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + g) / period;
+          avgLoss = (avgLoss * (period - 1) + l) / period;
+          const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+          res.push({ time: candles[i].time, value: Number(rsi.toFixed(2)) });
+        }
+        return res;
+      }
+
+      function computeMACD(candles, fast = 12, slow = 26, signal = 9) {
+        if (candles.length < slow) return { dif: [], dea: [], hist: [] };
+        const emaVal = (arr, p) => {
+          const k = 2 / (p + 1);
+          let prev = arr[0].close;
+          return arr.map((c, idx) => {
+            prev = idx === 0 ? c.close : c.close * k + prev * (1 - k);
+            return prev;
+          });
+        };
+        const emaFast = emaVal(candles, fast);
+        const emaSlow = emaVal(candles, slow);
+        const difRaw = candles.map((c, i) => ({ time: c.time, value: emaFast[i] - emaSlow[i] }));
+        const kSig = 2 / (signal + 1);
+        let prevDea = difRaw[0].value;
+        const dif = [], dea = [], hist = [];
+        difRaw.forEach((d, i) => {
+          prevDea = i === 0 ? d.value : d.value * kSig + prevDea * (1 - kSig);
+          const hVal = (d.value - prevDea) * 2;
+          if (i >= slow - 1) {
+            dif.push({ time: d.time, value: Number(d.value.toFixed(3)) });
+            dea.push({ time: d.time, value: Number(prevDea.toFixed(3)) });
+            hist.push({ time: d.time, value: Number(hVal.toFixed(3)), color: hVal >= 0 ? 'rgba(5, 150, 105, 0.65)' : 'rgba(225, 29, 72, 0.65)' });
+          }
+        });
+        return { dif, dea, hist };
+      }
+
+      function detectICT(candles) {
+        const fvgs = [];
+        for (let i = 2; i < candles.length; i++) {
+          const c1 = candles[i - 2];
+          const c2 = candles[i - 1];
+          const c3 = candles[i];
+          if (c1.high < c3.low) {
+            const top = c3.low;
+            const bottom = c1.high;
+            let filledIdx = candles.length - 1;
+            let filled = false;
+            for (let j = i + 1; j < candles.length; j++) {
+              if (candles[j].low <= bottom) { filled = true; filledIdx = j; break; }
+            }
+            if (!filled) fvgs.push({ type: 'bull', idx: i - 1, endIdx: candles.length - 1, time: c2.time, endTime: candles[candles.length - 1].time, top, bottom });
+          }
+          if (c1.low > c3.high) {
+            const top = c1.low;
+            const bottom = c3.high;
+            let filled = false;
+            for (let j = i + 1; j < candles.length; j++) {
+              if (candles[j].high >= top) { filled = true; break; }
+            }
+            if (!filled) fvgs.push({ type: 'bear', idx: i - 1, endIdx: candles.length - 1, time: c2.time, endTime: candles[candles.length - 1].time, top, bottom });
+          }
+        }
+
+        let lastSwingHigh = null;
+        let lastSwingLow = null;
+        for (let i = 2; i < candles.length - 2; i++) {
+          const h = candles[i].high;
+          if (h > candles[i - 1].high && h > candles[i - 2].high && h > candles[i + 1].high && h > candles[i + 2].high) {
+            lastSwingHigh = { price: h, idx: i, time: candles[i].time };
+          }
+          const l = candles[i].low;
+          if (l < candles[i - 1].low && l < candles[i - 2].low && l < candles[i + 1].low && l < candles[i + 2].low) {
+            lastSwingLow = { price: l, idx: i, time: candles[i].time };
+          }
+        }
+
+        const startIdx = Math.max(0, candles.length - 40);
+        const recent = candles.slice(startIdx);
+        let rangeHigh = -Infinity;
+        let rangeLow = Infinity;
+        recent.forEach(c => {
+          if (c.high > rangeHigh) rangeHigh = c.high;
+          if (c.low < rangeLow) rangeLow = c.low;
+        });
+        const span = rangeHigh - rangeLow;
+        const eq50 = rangeLow + span * 0.5;
+        const ote618 = rangeHigh - span * 0.618;
+        const ote705 = rangeHigh - span * 0.705;
+
+        return {
+          fvgs: fvgs.slice(-3),
+          lastSwingHigh,
+          lastSwingLow,
+          rangeStartIdx: startIdx,
+          rangeEndIdx: candles.length - 1,
+          rangeStartTime: candles[startIdx].time,
+          rangeEndTime: candles[candles.length - 1].time,
+          eq50,
+          ote618,
+          ote705
+        };
+      }
+
+      function updateTechReadout(candles) {
+        if (!els.klineTechReadout) return;
+        const parts = [];
+        if (state.tech.ma) {
+          const ma20 = computeSMA(candles, 20);
+          const ma50 = computeSMA(candles, 50);
+          if (ma20.length) parts.push(`MA20: ${ma20[ma20.length - 1].value}`);
+          if (ma50.length) parts.push(`MA50: ${ma50[ma50.length - 1].value}`);
+        }
+        if (state.tech.rsi) {
+          const rsi = computeRSI(candles, 14);
+          if (rsi.length) {
+            const v = rsi[rsi.length - 1].value;
+            const tag = v >= 70 ? '超买' : (v <= 30 ? '超卖' : '中性');
+            parts.push(`RSI(14): ${v} (${tag})`);
+          }
+        }
+        if (state.tech.macd) {
+          const macd = computeMACD(candles);
+          if (macd.dif.length) {
+            const d = macd.dif[macd.dif.length - 1].value;
+            const dea = macd.dea[macd.dea.length - 1].value;
+            parts.push(`MACD: ${d >= dea ? '多头' : '空头'} (DIF ${d})`);
+          }
+        }
+        els.klineTechReadout.textContent = parts.join(' · ');
+      }
+
+      function renderSubIndicatorChart(candles) {
+        if (!els.subChartWrapper || !els.subChartContainer) return;
+        const showRsi = state.tech.rsi;
+        const showMacd = state.tech.macd;
+        if (!showRsi && !showMacd) {
+          els.subChartWrapper.classList.add('hidden');
+          return;
+        }
+        els.subChartWrapper.classList.remove('hidden');
+        if (!window.LightweightCharts) return;
+
+        if (!state.subChart) {
+          state.subChart = window.LightweightCharts.createChart(els.subChartContainer, {
+            width: els.subChartContainer.clientWidth || 600,
+            height: els.subChartContainer.clientHeight || 120,
+            layout: { background: { color: '#FFFFFF' }, textColor: '#71717A', fontSize: 10 },
+            grid: { vertLines: { color: '#F4F4F5' }, horzLines: { color: '#F4F4F5' } },
+            rightPriceScale: { borderColor: '#E4E4E7' },
+            timeScale: { borderColor: '#E4E4E7', visible: false },
+            handleScroll: false,
+            handleScale: false
+          });
+          if (window.ResizeObserver) {
+            new ResizeObserver(() => {
+              if (state.subChart && els.subChartContainer) {
+                state.subChart.applyOptions({
+                  width: els.subChartContainer.clientWidth,
+                  height: els.subChartContainer.clientHeight
+                });
+              }
+            }).observe(els.subChartContainer);
+          }
+        }
+
+        state.subSeriesList.forEach(sr => {
+          try { state.subChart.removeSeries(sr); } catch (e) {}
+        });
+        state.subSeriesList = [];
+
+        if (showMacd) {
+          els.subChartLabel.textContent = showRsi ? 'MACD(12,26,9) & RSI(14)' : 'MACD(12,26,9)';
+          const macd = computeMACD(candles);
+          const histS = state.subChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+          const difS = state.subChart.addLineSeries({ color: '#2563EB', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+          const deaS = state.subChart.addLineSeries({ color: '#D97706', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+          histS.setData(macd.hist);
+          difS.setData(macd.dif);
+          deaS.setData(macd.dea);
+          state.subSeriesList.push(histS, difS, deaS);
+        } else if (showRsi) {
+          els.subChartLabel.textContent = 'RSI(14)';
+          const rsi = computeRSI(candles, 14);
+          const rsiS = state.subChart.addLineSeries({ color: '#7C3AED', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+          rsiS.setData(rsi);
+          rsiS.createPriceLine({ price: 70, color: 'rgba(225, 29, 72, 0.4)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+          rsiS.createPriceLine({ price: 30, color: 'rgba(5, 150, 105, 0.4)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+          state.subSeriesList.push(rsiS);
+        }
+
+        state.subChart.timeScale().fitContent();
+      }
+
+      function initKlineChart() {
+        if (!window.LightweightCharts || !els.klineContainer) return;
+        if (state.klineChart) return;
+
+        const chart = window.LightweightCharts.createChart(els.klineContainer, {
+          width: els.klineContainer.clientWidth || 600,
+          height: els.klineContainer.clientHeight || 300,
+          layout: {
+            background: { color: '#FFFFFF' },
+            textColor: '#52525B',
+            fontFamily: 'Inter, -apple-system, sans-serif',
+            fontSize: 11
+          },
+          grid: {
+            vertLines: { color: '#F4F4F5' },
+            horzLines: { color: '#F4F4F5' }
+          },
+          crosshair: {
+            mode: window.LightweightCharts.CrosshairMode.Normal
+          },
+          rightPriceScale: {
+            borderColor: '#E4E4E7'
+          },
+          timeScale: {
+            borderColor: '#E4E4E7',
+            timeVisible: false
+          }
+        });
+
+        const candleSeries = chart.addCandlestickSeries({
+          upColor: '#059669',
+          downColor: '#E11D48',
+          borderUpColor: '#059669',
+          borderDownColor: '#E11D48',
+          wickUpColor: '#059669',
+          wickDownColor: '#E11D48'
+        });
+
+        const volumeSeries = chart.addHistogramSeries({
+          priceFormat: { type: 'volume' },
+          priceScaleId: '',
+          color: '#E4E4E7'
+        });
+        volumeSeries.priceScale().applyOptions({
+          scaleMargins: { top: 0.82, bottom: 0 }
+        });
+
+        const emaSeries = chart.addLineSeries({ color: '#2563EB', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma20Series = chart.addLineSeries({ color: '#2563EB', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const ma50Series = chart.addLineSeries({ color: '#D97706', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const bollUpperSeries = chart.addLineSeries({ color: 'rgba(100, 116, 139, 0.65)', lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+        const bollMidSeries = chart.addLineSeries({ color: 'rgba(100, 116, 139, 0.45)', lineWidth: 1, lineStyle: 0, priceLineVisible: false, lastValueVisible: false });
+        const bollLowerSeries = chart.addLineSeries({ color: 'rgba(100, 116, 139, 0.65)', lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+
+        chart.subscribeCrosshairMove((param) => {
+          if (param && param.point && candleSeries) {
+            const p = candleSeries.coordinateToPrice(param.point.y);
+            if (Number.isFinite(p) && p > 0) state.lastCrosshairPrice = p;
+          }
+        });
+
+
+
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(() => {
+            if (state.klineChart && els.klineContainer) {
+              state.klineChart.applyOptions({
+                width: els.klineContainer.clientWidth,
+                height: els.klineContainer.clientHeight
+              });
+            }
+          });
+          ro.observe(els.klineContainer);
+        }
+
+        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+          renderChartLineTagOverlay();
+          if (state.subChart && range) {
+            try { state.subChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
+          }
+        });
+
+        state.klineChart = chart;
+        state.candleSeries = candleSeries;
+        state.volumeSeries = volumeSeries;
+        state.emaSeries = emaSeries;
+        state.ma20Series = ma20Series;
+        state.ma50Series = ma50Series;
+        state.bollUpperSeries = bollUpperSeries;
+        state.bollMidSeries = bollMidSeries;
+        state.bollLowerSeries = bollLowerSeries;
+      }
+
+      function clearPriceLines(list) {
+        if (!state.candleSeries) return;
+        list.forEach(line => {
+          try { state.candleSeries.removePriceLine(line); } catch (e) {}
+        });
+        list.length = 0;
+      }
+
+      function drawFallbackCanvasKline(candles, ictData) {
+        if (!els.klineContainer) return;
+        let canvas = document.getElementById('kline-fallback-canvas');
+        if (!canvas) {
+          els.klineContainer.innerHTML = '';
+          canvas = document.createElement('canvas');
+          canvas.id = 'kline-fallback-canvas';
+          canvas.className = 'w-full h-full block';
+          els.klineContainer.appendChild(canvas);
+        }
+        const dpr = window.devicePixelRatio || 1;
+        const w = els.klineContainer.clientWidth || 600;
+        const h = els.klineContainer.clientHeight || 300;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 12, padR = 54, padT = 16, padB = 24;
+        const plotW = Math.max(40, w - padL - padR);
+        const plotH = Math.max(40, h - padT - padB);
+
+        let minP = Infinity, maxP = -Infinity;
+        candles.forEach(c => {
+          if (c.low < minP) minP = c.low;
+          if (c.high > maxP) maxP = c.high;
+        });
+        const span = Math.max(1e-6, maxP - minP);
+        minP -= span * 0.06;
+        maxP += span * 0.06;
+        const yOf = (p) => padT + ((maxP - p) / (maxP - minP)) * plotH;
+
+        // Grid & right price labels
+        ctx.strokeStyle = '#F4F4F5';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#71717A';
+        ctx.font = '10px Inter, sans-serif';
+        for (let i = 0; i <= 4; i++) {
+          const p = minP + ((maxP - minP) * i) / 4;
+          const y = yOf(p);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillText(p.toFixed(2), w - padR + 4, y + 3);
+        }
+
+        const step = plotW / candles.length;
+        const xOf = (idx) => padL + idx * step + step / 2;
+
+        // Draw ICT structures directly inside the K-line region (no full-width dashed lines or axis clutter)
+        if (state.ict.fvg) {
+          ictData.fvgs.forEach(f => {
+            const fill = f.type === 'bull' ? 'rgba(5, 150, 105, 0.16)' : 'rgba(225, 29, 72, 0.16)';
+            const stroke = f.type === 'bull' ? 'rgba(5, 150, 105, 0.45)' : 'rgba(225, 29, 72, 0.45)';
+            const x1 = xOf(f.idx);
+            const x2 = w - padR;
+            const yTop = yOf(f.top), yBot = yOf(f.bottom);
+            const rectH = Math.max(3, Math.abs(yBot - yTop));
+            const rectY = Math.min(yTop, yBot);
+            ctx.fillStyle = fill;
+            ctx.fillRect(x1, rectY, Math.max(10, x2 - x1), rectH);
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(x1, rectY, Math.max(10, x2 - x1), rectH);
+            ctx.fillStyle = f.type === 'bull' ? '#047857' : '#BE123C';
+            ctx.font = '9px Inter, sans-serif';
+            ctx.fillText('FVG', x1 + 3, rectY + Math.min(10, rectH - 2));
+          });
+        }
+
+        if (state.ict.ote) {
+          const x1 = xOf(ictData.rangeStartIdx);
+          const x2 = w - padR;
+          const yTop = yOf(ictData.ote618), yBot = yOf(ictData.ote705);
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.10)';
+          ctx.fillRect(x1, Math.min(yTop, yBot), x2 - x1, Math.max(3, Math.abs(yBot - yTop)));
+          const y50 = yOf(ictData.eq50);
+          ctx.strokeStyle = 'rgba(82, 82, 91, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x1, y50); ctx.lineTo(x2, y50); ctx.stroke();
+          ctx.fillStyle = '#52525B';
+          ctx.font = '9px Inter, sans-serif';
+          ctx.fillText('50%', x1 + 3, y50 - 3);
+        }
+
+        if (state.ict.liq) {
+          const drawLocalPivot = (pivot, label) => {
+            if (!pivot) return;
+            const x1 = xOf(pivot.idx);
+            const x2 = Math.min(w - padR, x1 + step * 14);
+            const y = yOf(pivot.price);
+            ctx.strokeStyle = '#D97706';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+            ctx.fillStyle = '#B45309';
+            ctx.font = '9px Inter, sans-serif';
+            ctx.fillText(label, x1 + 2, y - 3);
+          };
+          drawLocalPivot(ictData.lastSwingHigh, 'BSL');
+          drawLocalPivot(ictData.lastSwingLow, 'SSL');
+        }
+
+        const drawHLine = (price, color, label) => {
+          if (!Number.isFinite(price)) return;
+          const y = yOf(price);
+          if (y < padT || y > padT + plotH) return;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.font = '10px Inter, sans-serif';
+          ctx.fillText(label, padL + 4, y - 4);
+          ctx.restore();
+        };
+
+        // Candles
+        const bodyW = Math.max(2, Math.min(8, step * 0.65));
+        candles.forEach((c, idx) => {
+          const x = padL + idx * step + step / 2;
+          const isUp = c.close >= c.open;
+          const col = isUp ? '#059669' : '#E11D48';
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(c.high));
+          ctx.lineTo(x, yOf(c.low));
+          ctx.stroke();
+          const yO = yOf(c.open), yC = yOf(c.close);
+          ctx.fillRect(x - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.5, Math.abs(yC - yO)));
+        });
+
+        // Plan lines (Entry / SL / TP) on fallback canvas
+        const pEntry = parseFloat(els.inputEntry.value);
+        const pSl = parseFloat(els.inputSl.value);
+        const pTp = parseFloat(els.inputTp.value);
+        if (Number.isFinite(pEntry) && pEntry > 0) drawHLine(pEntry, '#18181B', `入场 ${pEntry}`, false);
+        if (Number.isFinite(pSl) && pSl > 0) drawHLine(pSl, '#E11D48', `止损 ${pSl}`, false);
+        if (Number.isFinite(pTp) && pTp > 0) drawHLine(pTp, '#059669', `止盈 ${pTp}`, false);
+
+        // Save price mapping for long-press radial menu
+        canvas._priceMap = { padT, plotH, minP, maxP };
+
+        // MA20 / MA50 & BOLL on fallback canvas
+        if (state.tech.ma) {
+          const drawLineArr = (arr, color) => {
+            if (arr.length < 2) return;
+            const map = new Map(arr.map(p => [p.time, p.value]));
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            let started = false;
+            candles.forEach((c, idx) => {
+              const v = map.get(c.time);
+              if (v === undefined) return;
+              const x = padL + idx * step + step / 2;
+              const y = yOf(v);
+              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          };
+          drawLineArr(computeSMA(candles, 20), '#2563EB');
+          drawLineArr(computeSMA(candles, 50), '#D97706');
+        }
+        if (state.tech.boll) {
+          const boll = computeBOLL(candles, 20, 2);
+          const drawBoll = (arr, color) => {
+            const map = new Map(arr.map(p => [p.time, p.value]));
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            let started = false;
+            candles.forEach((c, idx) => {
+              const v = map.get(c.time);
+              if (v === undefined) return;
+              const x = padL + idx * step + step / 2;
+              const y = yOf(v);
+              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          };
+          drawBoll(boll.upper, 'rgba(100, 116, 139, 0.7)');
+          drawBoll(boll.mid, 'rgba(100, 116, 139, 0.45)');
+          drawBoll(boll.lower, 'rgba(100, 116, 139, 0.7)');
+        }
+        // EMA20
+        if (state.ict.ema) {
+          const ema = computeEMA(candles, 20);
+          ctx.strokeStyle = '#2563EB';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ema.forEach((pt, idx) => {
+            const x = padL + idx * step + step / 2;
+            const y = yOf(pt.value);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+      }
+
+      function renderKlineWithICT() {
+        const candles = state.klineData;
+        if (!candles || candles.length === 0) return;
+
+        const ictData = detectICT(candles);
+        const last = candles[candles.length - 1];
+        state.lastClose = last ? last.close : null;
+
+        els.klineLastClose.textContent = last ? fmtPrice(last.close) : '--';
+        updateTechReadout(candles);
+
+        initKlineChart();
+        if (!state.candleSeries) {
+          drawFallbackCanvasKline(candles, ictData);
+          return;
+        }
+
+        state.candleSeries.setData(candles.map(c => ({
+          time: c.time, open: c.open, high: c.high, low: c.low, close: c.close
+        })));
+        state.volumeSeries.setData(candles.map(c => ({
+          time: c.time,
+          value: c.volume || 0,
+          color: c.close >= c.open ? 'rgba(5, 150, 105, 0.22)' : 'rgba(225, 29, 72, 0.22)'
+        })));
+
+        if (state.ict.ema) {
+          state.emaSeries.setData(computeEMA(candles, 20));
+        } else {
+          state.emaSeries.setData([]);
+        }
+
+        if (state.tech.ma) {
+          state.ma20Series.setData(computeSMA(candles, 20));
+          state.ma50Series.setData(computeSMA(candles, 50));
+        } else {
+          state.ma20Series.setData([]);
+          state.ma50Series.setData([]);
+        }
+
+        if (state.tech.boll) {
+          const boll = computeBOLL(candles, 20, 2);
+          state.bollUpperSeries.setData(boll.upper);
+          state.bollMidSeries.setData(boll.mid);
+          state.bollLowerSeries.setData(boll.lower);
+        } else {
+          state.bollUpperSeries.setData([]);
+          state.bollMidSeries.setData([]);
+          state.bollLowerSeries.setData([]);
+        }
+
+        renderSubIndicatorChart(candles);
+
+        clearPriceLines(state.klinePriceLines);
+        const markers = [];
+
+        // Custom Lightweight Charts v4 Primitive to draw FVG boxes & local BSL/SSL directly on the K-lines
+        if (state.ictPrimitive && typeof state.candleSeries.detachPrimitive === 'function') {
+          try { state.candleSeries.detachPrimitive(state.ictPrimitive); } catch (e) {}
+          state.ictPrimitive = null;
+        }
+
+        if (typeof state.candleSeries.attachPrimitive === 'function') {
+          const chartRef = state.klineChart;
+          const seriesRef = state.candleSeries;
+          const primitive = {
+            paneViews() {
+              return [{
+                zOrder() { return 'bottom'; },
+                renderer() {
+                  return {
+                    draw(target) {
+                      target.useMediaCoordinateSpace(scope => {
+                        const ctx = scope.context;
+                        const ts = chartRef.timeScale();
+                        const rightX = scope.mediaSize.width;
+
+                        if (state.ict.fvg) {
+                          ictData.fvgs.forEach(f => {
+                            const x1 = ts.timeToCoordinate(f.time);
+                            const y1 = seriesRef.priceToCoordinate(f.top);
+                            const y2 = seriesRef.priceToCoordinate(f.bottom);
+                            if (x1 === null || y1 === null || y2 === null) return;
+                            const rectY = Math.min(y1, y2);
+                            const rectH = Math.max(3, Math.abs(y2 - y1));
+                            ctx.fillStyle = f.type === 'bull' ? 'rgba(5, 150, 105, 0.16)' : 'rgba(225, 29, 72, 0.16)';
+                            ctx.fillRect(x1, rectY, Math.max(12, rightX - x1), rectH);
+                            ctx.strokeStyle = f.type === 'bull' ? 'rgba(5, 150, 105, 0.45)' : 'rgba(225, 29, 72, 0.45)';
+                            ctx.lineWidth = 0.8;
+                            ctx.strokeRect(x1, rectY, Math.max(12, rightX - x1), rectH);
+                            ctx.fillStyle = f.type === 'bull' ? '#047857' : '#BE123C';
+                            ctx.font = '10px Inter, sans-serif';
+                            ctx.fillText('FVG', x1 + 4, rectY + Math.min(11, rectH - 2));
+                          });
+                        }
+
+                        if (state.ict.ote) {
+                          const x1 = ts.timeToCoordinate(ictData.rangeStartTime);
+                          const y618 = seriesRef.priceToCoordinate(ictData.ote618);
+                          const y705 = seriesRef.priceToCoordinate(ictData.ote705);
+                          const y50 = seriesRef.priceToCoordinate(ictData.eq50);
+                          if (x1 !== null && y618 !== null && y705 !== null) {
+                            ctx.fillStyle = 'rgba(2, 132, 199, 0.10)';
+                            ctx.fillRect(x1, Math.min(y618, y705), rightX - x1, Math.max(3, Math.abs(y705 - y618)));
+                          }
+                          if (x1 !== null && y50 !== null) {
+                            ctx.strokeStyle = 'rgba(82, 82, 91, 0.45)';
+                            ctx.lineWidth = 1;
+                            ctx.beginPath(); ctx.moveTo(x1, y50); ctx.lineTo(rightX, y50); ctx.stroke();
+                            ctx.fillStyle = '#52525B';
+                            ctx.font = '10px Inter, sans-serif';
+                            ctx.fillText('50%', x1 + 4, y50 - 3);
+                          }
+                        }
+
+                        if (state.ict.liq) {
+                          const drawPivot = (p, text) => {
+                            if (!p) return;
+                            const x1 = ts.timeToCoordinate(p.time);
+                            const y = seriesRef.priceToCoordinate(p.price);
+                            if (x1 === null || y === null) return;
+                            const x2 = Math.min(rightX, x1 + 90);
+                            ctx.strokeStyle = '#D97706';
+                            ctx.lineWidth = 1.2;
+                            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+                            ctx.fillStyle = '#B45309';
+                            ctx.font = '10px Inter, sans-serif';
+                            ctx.fillText(text, x1 + 2, y - 4);
+                          };
+                          drawPivot(ictData.lastSwingHigh, 'BSL');
+                          drawPivot(ictData.lastSwingLow, 'SSL');
+                        }
+                      });
+                    }
+                  };
+                }
+              }];
+            }
+          };
+          state.candleSeries.attachPrimitive(primitive);
+          state.ictPrimitive = primitive;
+        }
+
+        if (state.ict.liq) {
+          if (ictData.lastSwingHigh) {
+            markers.push({ time: ictData.lastSwingHigh.time, position: 'aboveBar', color: '#D97706', shape: 'circle', text: 'BSL' });
+          }
+          if (ictData.lastSwingLow) {
+            markers.push({ time: ictData.lastSwingLow.time, position: 'belowBar', color: '#D97706', shape: 'circle', text: 'SSL' });
+          }
+        }
+
+        markers.sort((a, b) => (a.time > b.time ? 1 : -1));
+        state.candleSeries.setMarkers(markers);
+
+        if (candles.length > 140) {
+          state.klineChart.timeScale().setVisibleLogicalRange({
+            from: candles.length - 120,
+            to: candles.length + 3
+          });
+        } else {
+          state.klineChart.timeScale().fitContent();
+        }
+        syncPlanLinesOnChart(computePlanMetrics());
+      }
+
+      function getPriceCoordinateY(price) {
+        if (!Number.isFinite(price) || price <= 0) return null;
+        if (state.candleSeries) {
+          const y = state.candleSeries.priceToCoordinate(price);
+          if (Number.isFinite(y)) return y;
+        }
+        const fbCanvas = document.getElementById('kline-fallback-canvas');
+        if (fbCanvas && fbCanvas._priceMap) {
+          const { padT, plotH, minP, maxP } = fbCanvas._priceMap;
+          const y = padT + ((maxP - price) / (maxP - minP)) * plotH;
+          if (Number.isFinite(y)) return y;
+        }
+        return null;
+      }
+
+      function renderChartLineTagOverlay() {
+        if (!els.klineTagsOverlay) return;
+        const items = [
+          { key: 'entry', label: '入场', val: parseFloat(els.inputEntry.value), cls: 'bg-zinc-900 text-white border-zinc-800' },
+          { key: 'tp', label: '止盈', val: parseFloat(els.inputTp.value), cls: 'bg-emerald-600 text-white border-emerald-700' },
+          { key: 'sl', label: '止损', val: parseFloat(els.inputSl.value), cls: 'bg-rose-600 text-white border-rose-700' }
+        ];
+
+        const html = items.map(item => {
+          if (!Number.isFinite(item.val) || item.val <= 0) return '';
+          return `
+            <span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums ${item.cls}">
+              <span>${item.label} ${fmtPrice(item.val)}</span>
+              <button type="button" data-chart-cancel="${item.key}" title="取消${item.label}"
+                class="w-4 h-4 rounded hover:bg-black/20 flex items-center justify-center text-white/90 hover:text-white leading-none">
+                ×
+              </button>
+            </span>
+          `;
+        }).join('');
+
+        els.klineTagsOverlay.innerHTML = html;
+      }
+
+      function syncPlanLinesOnChart(m) {
+        if (!state.candleSeries) {
+          if (state.klineData && state.klineData.length > 0) {
+            drawFallbackCanvasKline(state.klineData, detectICT(state.klineData));
+          }
+          renderChartLineTagOverlay();
+          return;
+        }
+        clearPriceLines(state.planPriceLines);
+        const entry = m && m.valid ? m.entry : parseFloat(els.inputEntry.value);
+        const sl = m && m.valid ? m.sl : parseFloat(els.inputSl.value);
+        const tp = m && m.valid ? m.tp : parseFloat(els.inputTp.value);
+
+        if (Number.isFinite(entry) && entry > 0) {
+          state.planPriceLines.push(state.candleSeries.createPriceLine({
+            price: entry, color: '#18181B', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '入场'
+          }));
+        }
+        if (Number.isFinite(sl) && sl > 0) {
+          state.planPriceLines.push(state.candleSeries.createPriceLine({
+            price: sl, color: '#E11D48', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '止损'
+          }));
+        }
+        if (Number.isFinite(tp) && tp > 0) {
+          state.planPriceLines.push(state.candleSeries.createPriceLine({
+            price: tp, color: '#059669', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '止盈'
+          }));
+        }
+        renderChartLineTagOverlay();
+      }
+
+      function applyRealtimePriceTick(price) {
+        if (!Number.isFinite(price) || price <= 0) return;
+        state.lastClose = Number(price.toFixed(2));
+        els.klineLastClose.textContent = fmtPrice(state.lastClose);
+        if (els.liveQuoteBadge && els.liveQuotePrice) {
+          els.liveQuoteBadge.classList.remove('hidden');
+          els.liveQuotePrice.textContent = `$${fmtPrice(state.lastClose)}`;
+          if (Number.isFinite(state.fhPrevClose) && state.fhPrevClose > 0 && els.liveQuotePct) {
+            const dp = ((state.lastClose - state.fhPrevClose) / state.fhPrevClose) * 100;
+            els.liveQuotePct.textContent = `${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%`;
+            els.liveQuotePct.className = `text-[10px] font-semibold ${dp >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+          }
+        }
+        if (state.klineData && state.klineData.length > 0 && state.candleSeries) {
+          const lastBar = state.klineData[state.klineData.length - 1];
+          lastBar.close = state.lastClose;
+          if (state.lastClose > lastBar.high) lastBar.high = state.lastClose;
+          if (state.lastClose < lastBar.low) lastBar.low = state.lastClose;
+          try {
+            state.candleSeries.update({
+              time: lastBar.time,
+              open: lastBar.open,
+              high: lastBar.high,
+              low: lastBar.low,
+              close: lastBar.close
+            });
+          } catch (e) {}
+        }
+      }
+
+      let fhPollTimer = null;
+      async function fetchFinnhubQuoteOnce(sym, fhKey) {
+        try {
+          const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(fhKey)}`);
+          const q = await res.json();
+          if (q && Number.isFinite(q.pc) && q.pc > 0) state.fhPrevClose = q.pc;
+          if (q && Number.isFinite(q.c) && q.c > 0) {
+            applyRealtimePriceTick(q.c);
+          }
+        } catch (err) {}
+      }
+
+      async function connectFinnhubRealtime(sym) {
+        if (fhPollTimer) {
+          clearInterval(fhPollTimer);
+          fhPollTimer = null;
+        }
+        const fhKey = els.inputFhKey ? els.inputFhKey.value.trim() : '';
+        if (!fhKey) {
+          if (els.liveQuoteBadge) els.liveQuoteBadge.classList.add('hidden');
+          return;
+        }
+        await fetchFinnhubQuoteOnce(sym, fhKey);
+        fhPollTimer = setInterval(() => {
+          fetchFinnhubQuoteOnce(sym, fhKey);
+        }, 4000);
+      }
+
+      async function loadKlineForSymbol(symbolInput) {
+        const sym = (symbolInput || els.chartSymbolInput.value || 'NVDA').trim().toUpperCase();
+        els.chartSymbolInput.value = sym;
+        if (!els.inputSymbol.value.trim()) els.inputSymbol.value = sym;
+
+        const barCount = parseInt(els.klineRangeSelect ? els.klineRangeSelect.value : '750', 10) || 750;
+        const tdKey = els.inputTdKey.value.trim();
+        if (!tdKey) {
+          state.klineData = generateSampleDailyCandles(sym, barCount);
+          els.chartSourceBadge.textContent = `${sym} · 模拟演示（非实盘，点右侧「数据源 Key」接入）`;
+          els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200';
+          renderKlineWithICT();
+          connectFinnhubRealtime(sym);
+          return;
+        }
+
+        els.chartSourceBadge.textContent = `正在拉取 ${sym} 真实日K...`;
+        try {
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=${barCount}&apikey=${encodeURIComponent(tdKey)}`;
+          const resp = await fetch(url);
+          const json = await resp.json();
+          if (json && Array.isArray(json.values) && json.values.length > 0) {
+            state.klineData = json.values
+              .slice()
+              .reverse()
+              .map(v => ({
+                time: v.datetime.slice(0, 10),
+                open: parseFloat(v.open),
+                high: parseFloat(v.high),
+                low: parseFloat(v.low),
+                close: parseFloat(v.close),
+                volume: parseFloat(v.volume) || 0
+              }));
+            els.chartSourceBadge.textContent = `${sym} · 实盘日K (Twelve Data)`;
+            els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+            renderKlineWithICT();
+            connectFinnhubRealtime(sym);
+            showToast(`已加载 ${sym} 真实日K数据`);
+          } else {
+            const msg = (json && json.message) ? json.message : '未获取到数据';
+            els.chartSourceBadge.textContent = `拉取失败，已切回示例 (${msg})`;
+            state.klineData = generateSampleDailyCandles(sym, barCount);
+            renderKlineWithICT();
+            showToast(`接口提示: ${msg}`);
+          }
+        } catch (err) {
+          els.chartSourceBadge.textContent = '网络或跨域受限，已切回示例日K';
+          state.klineData = generateSampleDailyCandles(sym, barCount);
+          renderKlineWithICT();
+          showToast('直连受限，已显示示例日K');
+        }
+      }
+
+      // K-line Event Listeners
+      els.btnLoadKline.addEventListener('click', () => loadKlineForSymbol(els.chartSymbolInput.value));
+      els.klineRangeSelect.addEventListener('change', () => loadKlineForSymbol(els.chartSymbolInput.value));
+      els.chartSymbolInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadKlineForSymbol(els.chartSymbolInput.value);
+      });
+      document.querySelectorAll('[data-quick-ticker]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sym = btn.getAttribute('data-quick-ticker');
+          els.inputSymbol.value = sym;
+          loadKlineForSymbol(sym);
+        });
+      });
+      els.btnToggleTdKey.addEventListener('click', () => {
+        els.tdKeyDrawer.classList.toggle('hidden');
+      });
+      els.btnSaveTdKey.addEventListener('click', () => {
+        savePrefs();
+        els.tdKeyDrawer.classList.add('hidden');
+        loadKlineForSymbol(els.chartSymbolInput.value);
+      });
+      function setChartFullscreen(expand) {
+        state.chartExpanded = expand;
+        if (expand) {
+          els.chartPanelBody.classList.remove('hidden');
+          els.btnToggleChartBody.textContent = '收起';
+          els.klineCard.className = 'fixed inset-0 z-40 bg-white p-3 sm:p-4 flex flex-col gap-3 overflow-hidden';
+          els.chartPanelBody.className = 'flex-1 flex flex-col gap-2.5 min-h-0';
+          els.klineWrapper.className = 'relative w-full flex-1 min-h-[300px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white';
+          els.btnToggleChartSize.innerHTML = '<i data-lucide="minimize-2" class="w-3.5 h-3.5"></i><span>退出宽展</span>';
+          document.body.style.overflow = 'hidden';
+        } else {
+          els.klineCard.className = 'card-box rounded-xl p-4 space-y-3';
+          els.chartPanelBody.className = 'space-y-2.5';
+          els.klineWrapper.className = 'relative w-full h-[420px] sm:h-[520px] lg:h-[560px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white smooth-transition';
+          els.btnToggleChartSize.innerHTML = '<i data-lucide="maximize-2" class="w-3.5 h-3.5"></i><span>宽展</span>';
+          document.body.style.overflow = '';
+        }
+        if (window.lucide) lucide.createIcons();
+        setTimeout(() => {
+          if (state.klineChart && els.klineContainer) {
+            state.klineChart.applyOptions({
+              width: els.klineContainer.clientWidth,
+              height: els.klineContainer.clientHeight
+            });
+          }
+          renderKlineWithICT();
+        }, 60);
+      }
+
+      els.btnToggleChartSize.addEventListener('click', () => {
+        setChartFullscreen(!state.chartExpanded);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.chartExpanded) {
+          setChartFullscreen(false);
+        }
+      });
+
+      els.btnToggleChartBody.addEventListener('click', () => {
+        const isHidden = els.chartPanelBody.classList.toggle('hidden');
+        els.btnToggleChartBody.textContent = isHidden ? '展开' : '收起';
+      });
+      document.querySelectorAll('.tech-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-tech-toggle');
+          state.tech[key] = !state.tech[key];
+          if (state.tech[key]) {
+            btn.className = 'tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-900 text-white smooth-transition';
+          } else {
+            btn.className = 'tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition';
+          }
+          renderKlineWithICT();
+        });
+      });
+
+      document.querySelectorAll('.ict-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-ict-toggle');
+          state.ict[key] = !state.ict[key];
+          if (state.ict[key]) {
+            btn.className = 'ict-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-900 text-white smooth-transition';
+          } else {
+            btn.className = 'ict-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 smooth-transition';
+          }
+          renderKlineWithICT();
+        });
+      });
+      // Long-Press Circular Radial Menu on K-line Chart
+      function getChartPriceAtClientY(clientY) {
+        if (!els.klineContainer) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const localY = clientY - rect.top;
+        if (state.candleSeries) {
+          const p = state.candleSeries.coordinateToPrice(localY);
+          if (Number.isFinite(p) && p > 0) return Number(p.toFixed(2));
+        }
+        const fbCanvas = document.getElementById('kline-fallback-canvas');
+        if (fbCanvas && fbCanvas._priceMap) {
+          const { padT: pt, plotH: ph, minP: mn, maxP: mx } = fbCanvas._priceMap;
+          const clampedY = Math.min(pt + ph, Math.max(pt, localY));
+          const p = mx - ((clampedY - pt) / ph) * (mx - mn);
+          if (Number.isFinite(p) && p > 0) return Number(p.toFixed(2));
+        }
+        return null;
+      }
+
+      function openRadialMenu(clientX, clientY) {
+        const price = getChartPriceAtClientY(clientY);
+        if (!Number.isFinite(price) || price <= 0) return;
+        state.radialPrice = price;
+        els.radialPriceVal.textContent = fmtPrice(price);
+
+        const pad = 96;
+        const cx = Math.min(window.innerWidth - pad, Math.max(pad, clientX));
+        const cy = Math.min(window.innerHeight - pad, Math.max(pad, clientY));
+        els.radialMenu.style.left = `${cx}px`;
+        els.radialMenu.style.top = `${cy}px`;
+        els.radialBackdrop.classList.remove('hidden');
+      }
+
+      function closeRadialMenu() {
+        state.radialPrice = null;
+        els.radialBackdrop.classList.add('hidden');
+      }
+
+      let lpTimer = null;
+      let lpStartX = 0;
+      let lpStartY = 0;
+
+      const cancelLongPress = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+      };
+
+      function autoDetectDirectionFromEntrySl() {
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0 || entry === sl) return;
+        const detected = sl < entry ? 'long' : 'short';
+        if (state.direction !== detected) {
+          setDirection(detected);
+          showToast(detected === 'long' ? '已自动切换为做多' : '已自动切换为做空');
+        }
+      }
+
+      function hitTestPlanLine(clientY) {
+        if (!els.klineContainer) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const localY = clientY - rect.top;
+        const candidates = [
+          { key: 'entry', val: parseFloat(els.inputEntry.value) },
+          { key: 'sl', val: parseFloat(els.inputSl.value) },
+          { key: 'tp', val: parseFloat(els.inputTp.value) }
+        ];
+        let bestKey = null;
+        let bestDist = 14; // 14px hit tolerance for comfortable touch/mouse dragging
+        candidates.forEach(c => {
+          if (!Number.isFinite(c.val) || c.val <= 0) return;
+          const y = getPriceCoordinateY(c.val);
+          if (y === null) return;
+          const dist = Math.abs(localY - y);
+          if (dist <= bestDist) {
+            bestDist = dist;
+            bestKey = c.key;
+          }
+        });
+        return bestKey;
+      }
+
+      els.klineContainer.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('[data-chart-cancel]')) return;
+        if (e.button === 2) return;
+        cancelLongPress();
+
+        const hitKey = hitTestPlanLine(e.clientY);
+        if (hitKey) {
+          state.draggingLine = hitKey;
+          if (state.klineChart) {
+            state.klineChart.applyOptions({ handleScroll: false, handleScale: false });
+          }
+          try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+          return;
+        }
+
+        lpStartX = e.clientX;
+        lpStartY = e.clientY;
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          openRadialMenu(lpStartX, lpStartY);
+        }, 380);
+      });
+
+      els.klineContainer.addEventListener('pointermove', (e) => {
+        if (state.draggingLine) {
+          const newPrice = getChartPriceAtClientY(e.clientY);
+          if (Number.isFinite(newPrice) && newPrice > 0) {
+            if (state.draggingLine === 'entry') els.inputEntry.value = newPrice;
+            else if (state.draggingLine === 'sl') els.inputSl.value = newPrice;
+            else if (state.draggingLine === 'tp') els.inputTp.value = newPrice;
+            autoDetectDirectionFromEntrySl();
+            renderCalculation();
+          }
+          return;
+        }
+
+        // Hover cursor hint on desktop when near a line
+        const hoverHit = hitTestPlanLine(e.clientY);
+        els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
+
+        if (!lpTimer) return;
+        if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
+          cancelLongPress();
+        }
+      });
+
+      const endDragOrPress = (e) => {
+        cancelLongPress();
+        if (state.draggingLine) {
+          state.draggingLine = null;
+          if (state.klineChart) {
+            state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
+          }
+          try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
+      };
+
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+        els.klineContainer.addEventListener(evt, endDragOrPress);
+      });
+
+      els.klineContainer.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        cancelLongPress();
+        openRadialMenu(e.clientX, e.clientY);
+      });
+
+      els.radialBackdrop.addEventListener('click', (e) => {
+        if (e.target === els.radialBackdrop) closeRadialMenu();
+      });
+      els.radialBtnClose.addEventListener('click', closeRadialMenu);
+
+      els.radialBtnEntry.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputEntry.value = state.radialPrice;
+          autoDetectDirectionFromEntrySl();
+          renderCalculation();
+          showToast(`已设入场价: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+      els.radialBtnTp.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputTp.value = state.radialPrice;
+          renderCalculation();
+          showToast(`已设止盈位: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+      els.radialBtnSl.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputSl.value = state.radialPrice;
+          autoDetectDirectionFromEntrySl();
+          renderCalculation();
+          showToast(`已设止损位: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+
+      els.btnKlineApplyRec.addEventListener('click', () => {
+        const q = parseFloat(els.btnKlineApplyRec.dataset.recQty);
+        if (Number.isFinite(q) && q > 0) {
+          if (state.qtyMode !== 'manual') setQtyMode('manual');
+          els.inputQty.value = q;
+          renderCalculation();
+          showToast(`已填入推荐股数: ${q}`);
+        }
+      });
+
+      els.klineTagsOverlay.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-chart-cancel]');
+        if (!btn) return;
+        const key = btn.getAttribute('data-chart-cancel');
+        if (key === 'entry') els.inputEntry.value = '';
+        else if (key === 'sl') els.inputSl.value = '';
+        else if (key === 'tp') els.inputTp.value = '';
+        renderCalculation();
+        const map = { entry: '入场价', sl: '止损位', tp: '止盈位' };
+        showToast(`已取消${map[key]}`);
+      });
+
+      els.btnClearPlanLines.addEventListener('click', () => {
+        state.qtyManuallyEdited = false;
+        els.inputEntry.value = '';
+        els.inputSl.value = '';
+        els.inputTp.value = '';
+        renderCalculation();
+        showToast('已清除入场、止盈、止损点位');
+      });
+
+      document.querySelectorAll('[data-clear-field]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-clear-field');
+          if (f === 'entry') els.inputEntry.value = '';
+          else if (f === 'sl') els.inputSl.value = '';
+          else if (f === 'tp') els.inputTp.value = '';
+          renderCalculation();
+        });
+      });
+
+      els.btnUseLastClose.addEventListener('click', () => {
+        if (state.lastClose) {
+          els.inputEntry.value = state.lastClose;
+          renderCalculation();
+          showToast(`已填入最新收盘价: ${state.lastClose}`);
+        }
+      });
+
+      // ==================== FIREBASE CLOUD SYNC ENGINE ====================
+      let cloudPushTimer = null;
+      function scheduleCloudPush() {
+        if (!state.fbUser || !state.fbDb) return;
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = setTimeout(() => { pushToCloud(true); }, 900);
+      }
+
+      function updateCloudUI() {
+        if (state.fbUser) {
+          els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          els.cloudBtnLabel.textContent = '已同步';
+          els.cloudModalStatus.textContent = '已连接云端 · 自动同步中';
+          els.cloudSignedInBox.classList.remove('hidden');
+          els.cloudSigninBox.classList.add('hidden');
+          els.cloudUserEmail.textContent = state.fbUser.email || state.fbUser.displayName || '已登录用户';
+        } else if (state.fbAuth) {
+          els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          els.cloudBtnLabel.textContent = '待登录';
+          els.cloudModalStatus.textContent = '已配置 Firebase · 请登录账号开启同步';
+          els.cloudSignedInBox.classList.add('hidden');
+          els.cloudSigninBox.classList.remove('hidden');
+        } else {
+          els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-zinc-300';
+          els.cloudBtnLabel.textContent = '云端同步';
+          els.cloudModalStatus.textContent = '未连接 · 当前数据仅保存在本地浏览器';
+          els.cloudSignedInBox.classList.add('hidden');
+          els.cloudSigninBox.classList.add('hidden');
+        }
+      }
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) return resolve();
+          const sc = document.createElement('script');
+          sc.src = src;
+          sc.onload = resolve;
+          sc.onerror = reject;
+          document.head.appendChild(sc);
+        });
+      }
+
+      async function initFirebaseFromConfig(cfg) {
+        if (!cfg || !cfg.apiKey || !cfg.projectId) {
+          updateCloudUI();
+          return;
+        }
+        try {
+          await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+          await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+          await loadScriptOnce('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js');
+
+          if (!window.firebase.apps.length) {
+            window.firebase.initializeApp(cfg);
+          }
+          state.fbAuth = window.firebase.auth();
+          state.fbDb = window.firebase.firestore();
+          try {
+            state.fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+          } catch (e) {}
+
+          state.fbAuth.onAuthStateChanged((user) => {
+            state.fbUser = user || null;
+            updateCloudUI();
+            if (user) pullFromCloud(true);
+          });
+          updateCloudUI();
+        } catch (err) {
+          console.warn('Firebase init error:', err);
+          showToast('Firebase 加载失败，请检查网络或配置');
+        }
+      }
+
+      async function pushToCloud(silent = false) {
+        if (!state.fbUser || !state.fbDb) return;
+        try {
+          const docRef = state.fbDb.collection('trading_users').doc(state.fbUser.uid);
+          const payload = {
+            rules: state.rules,
+            prefs: {
+              feeMode: state.feeMode,
+              feeValue: els.inputFee.value,
+              sellFeeValue: els.inputSellFee.value,
+              feeRateValue: els.inputFeeRate.value,
+              leverage: els.inputLeverage.value,
+              totalCapital: els.inputTotalCapital.value,
+              totalCash: els.inputTotalCash.value,
+              tdApiKey: els.inputTdKey.value.trim(),
+              fhApiKey: els.inputFhKey ? els.inputFhKey.value.trim() : ''
+            },
+            trades: state.trades,
+            updatedAt: new Date().toISOString()
+          };
+          await docRef.set(payload, { merge: true });
+          if (!silent) showToast('已同步到 Firebase 云端');
+        } catch (err) {
+          if (!silent) showToast('云端写入失败，请检查 Firestore 权限规则');
+        }
+      }
+
+      async function pullFromCloud(silent = false) {
+        if (!state.fbUser || !state.fbDb) return;
+        try {
+          const snap = await state.fbDb.collection('trading_users').doc(state.fbUser.uid).get();
+          if (!snap.exists) {
+            if (!silent) showToast('云端暂无记录，已准备同步当前数据');
+            await pushToCloud(true);
+            return;
+          }
+          const data = snap.data();
+          if (data.rules) {
+            state.rules = { ...state.rules, ...data.rules };
+            try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {}
+            els.ruleMinRr.value = state.rules.minRR || '';
+            els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
+            els.ruleMaxDaily.value = state.rules.maxDaily || '';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleCustomNote.value = state.rules.customNote || '';
+            if (els.ruleFixedCapital) els.ruleFixedCapital.value = state.rules.fixedCapital || '';
+            if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = state.rules.excludeLtHistory !== false;
+          }
+          if (data.prefs) {
+            try { localStorage.setItem(PREFS_KEY, JSON.stringify(data.prefs)); } catch (e) {}
+            if (data.prefs.feeValue !== undefined) els.inputFee.value = data.prefs.feeValue;
+            if (data.prefs.sellFeeValue !== undefined) els.inputSellFee.value = data.prefs.sellFeeValue;
+            if (data.prefs.totalCapital !== undefined) els.inputTotalCapital.value = data.prefs.totalCapital;
+            if (data.prefs.totalCash !== undefined) els.inputTotalCash.value = data.prefs.totalCash;
+            if (data.prefs.tdApiKey) els.inputTdKey.value = data.prefs.tdApiKey;
+            if (data.prefs.fhApiKey && els.inputFhKey) els.inputFhKey.value = data.prefs.fhApiKey;
+          }
+          if (Array.isArray(data.trades)) {
+            state.trades = data.trades;
+            saveTrades();
+          }
+          renderCalculation();
+          renderAllViews();
+          if (!silent) showToast('已从 Firebase 云端拉取最新数据');
+        } catch (err) {
+          if (!silent) showToast('从云端拉取失败');
+        }
+      }
+
+      els.btnCloudSync.addEventListener('click', () => els.modalCloud.classList.remove('hidden'));
+      els.btnCloseCloudModal.addEventListener('click', () => els.modalCloud.classList.add('hidden'));
+      els.btnSaveFirebaseConfig.addEventListener('click', () => {
+        try {
+          const raw = els.inputFirebaseConfig.value.trim();
+          const cfg = JSON.parse(raw);
+          localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+          initFirebaseFromConfig(cfg);
+          showToast('已保存 Firebase 配置');
+        } catch (err) {
+          showToast('JSON 格式有误，请检查 firebaseConfig');
+        }
+      });
+      els.btnClearFirebaseConfig.addEventListener('click', () => {
+        try { localStorage.removeItem(FB_CONFIG_KEY); } catch (e) {}
+        els.inputFirebaseConfig.value = '';
+        state.fbAuth = null;
+        state.fbDb = null;
+        state.fbUser = null;
+        updateCloudUI();
+        showToast('已清除 Firebase 配置');
+      });
+      els.btnCloudGoogleSignin.addEventListener('click', async () => {
+        if (!state.fbAuth || !window.firebase) return;
+        try {
+          const provider = new window.firebase.auth.GoogleAuthProvider();
+          await state.fbAuth.signInWithPopup(provider);
+        } catch (err) {
+          showToast('登录失败，请确认已在 Firebase 添加当前域名');
+        }
+      });
+      els.btnCloudSignout.addEventListener('click', async () => {
+        if (state.fbAuth) await state.fbAuth.signOut();
+        showToast('已退出云端账号');
+      });
+      els.btnCloudPush.addEventListener('click', () => pushToCloud(false));
+      els.btnCloudPull.addEventListener('click', () => pullFromCloud(false));
+
+      loadStorage();
+      try {
+        const externalCfg = window.TRADING_FIREBASE_CONFIG || null;
+        const savedCfgRaw = localStorage.getItem(FB_CONFIG_KEY);
+        const cfg = externalCfg || (savedCfgRaw ? JSON.parse(savedCfgRaw) : null);
+        if (cfg) {
+          els.inputFirebaseConfig.value = JSON.stringify(cfg, null, 2);
+          initFirebaseFromConfig(cfg);
+        } else {
+          updateCloudUI();
+        }
+      } catch (e) { updateCloudUI(); }
+      loadKlineForSymbol(els.chartSymbolInput.value);
+      renderCalculation();
+      renderAllViews();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
