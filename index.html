@@ -845,23 +845,13 @@
         </div>
       </div>
 
-      <!-- Sign-in Box (when config is ready) -->
-      <div id="cloud-signin-box" class="hidden space-y-2.5">
+      <!-- Sign-in Box -->
+      <div id="cloud-signin-box" class="space-y-2.5">
         <button id="btn-cloud-google-signin" type="button" class="w-full py-2.5 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-2 smooth-transition">
           <i data-lucide="log-in" class="w-4 h-4"></i>
-          <span>使用 Google 账号登录并同步</span>
+          <span>使用 Google 账号登录</span>
         </button>
-      </div>
-
-      <!-- Firebase Config Input -->
-      <div class="space-y-2 pt-2 border-t border-zinc-100">
-        <label for="input-firebase-config" class="block text-xs font-medium text-zinc-700">Firebase 配置 JSON（粘贴 `firebaseConfig` 对象，仅需填一次）</label>
-        <textarea id="input-firebase-config" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
-          class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-[11px] font-mono text-zinc-800 focus:outline-none focus:border-zinc-900"></textarea>
-        <div class="flex items-center justify-between gap-2">
-          <button id="btn-clear-firebase-config" type="button" class="text-[11px] text-zinc-400 hover:text-rose-600">清除配置</button>
-          <button id="btn-save-firebase-config" type="button" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 smooth-transition">保存并连接 Firebase</button>
-        </div>
+        <p class="text-[11px] text-zinc-400 text-center">登录后自动开启云端同步，换设备登录同一账号即可恢复全部数据</p>
       </div>
     </div>
   </div>
@@ -1111,9 +1101,7 @@
         btnCloudPull: document.getElementById('btn-cloud-pull'),
         cloudSigninBox: document.getElementById('cloud-signin-box'),
         btnCloudGoogleSignin: document.getElementById('btn-cloud-google-signin'),
-        inputFirebaseConfig: document.getElementById('input-firebase-config'),
-        btnSaveFirebaseConfig: document.getElementById('btn-save-firebase-config'),
-        btnClearFirebaseConfig: document.getElementById('btn-clear-firebase-config'),
+
         toast: document.getElementById('toast'),
         toastText: document.getElementById('toast-text')
       };
@@ -3763,26 +3751,30 @@
         cloudPushTimer = setTimeout(() => { pushToCloud(true); }, 900);
       }
 
+      const BUILTIN_FIREBASE_CONFIG = window.TRADING_FIREBASE_CONFIG || {
+        apiKey: "AIzaSyD98bSArhAn62p4InEQm12HJRXgx71yMJM",
+        authDomain: "trading-90124.firebaseapp.com",
+        projectId: "trading-90124",
+        storageBucket: "trading-90124.firebasestorage.app",
+        messagingSenderId: "369462101766",
+        appId: "1:369462101766:web:13cd1cf6a58d2c255fc087"
+      };
+      let fbInitPromise = null;
+
       function updateCloudUI() {
         if (state.fbUser) {
           els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-          els.cloudBtnLabel.textContent = '已同步';
-          els.cloudModalStatus.textContent = '已连接云端 · 自动同步中';
+          els.cloudBtnLabel.textContent = '云端同步成功';
+          els.cloudModalStatus.textContent = '云端同步成功 · 自动同步中';
           els.cloudSignedInBox.classList.remove('hidden');
           els.cloudSigninBox.classList.add('hidden');
           els.cloudUserEmail.textContent = state.fbUser.email || state.fbUser.displayName || '已登录用户';
-        } else if (state.fbAuth) {
-          els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-          els.cloudBtnLabel.textContent = '待登录';
-          els.cloudModalStatus.textContent = '已配置 Firebase · 请登录账号开启同步';
-          els.cloudSignedInBox.classList.add('hidden');
-          els.cloudSigninBox.classList.remove('hidden');
         } else {
           els.cloudStatusDot.className = 'w-2 h-2 rounded-full bg-zinc-300';
           els.cloudBtnLabel.textContent = '云端同步';
-          els.cloudModalStatus.textContent = '未连接 · 当前数据仅保存在本地浏览器';
+          els.cloudModalStatus.textContent = '请登录 Google 账号以开启云端同步';
           els.cloudSignedInBox.classList.add('hidden');
-          els.cloudSigninBox.classList.add('hidden');
+          els.cloudSigninBox.classList.remove('hidden');
         }
       }
 
@@ -3899,33 +3891,33 @@
 
       els.btnCloudSync.addEventListener('click', () => els.modalCloud.classList.remove('hidden'));
       els.btnCloseCloudModal.addEventListener('click', () => els.modalCloud.classList.add('hidden'));
-      els.btnSaveFirebaseConfig.addEventListener('click', () => {
-        try {
-          const raw = els.inputFirebaseConfig.value.trim();
-          const cfg = JSON.parse(raw);
-          localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
-          initFirebaseFromConfig(cfg);
-          showToast('已保存 Firebase 配置');
-        } catch (err) {
-          showToast('JSON 格式有误，请检查 firebaseConfig');
-        }
-      });
-      els.btnClearFirebaseConfig.addEventListener('click', () => {
-        try { localStorage.removeItem(FB_CONFIG_KEY); } catch (e) {}
-        els.inputFirebaseConfig.value = '';
-        state.fbAuth = null;
-        state.fbDb = null;
-        state.fbUser = null;
-        updateCloudUI();
-        showToast('已清除 Firebase 配置');
-      });
       els.btnCloudGoogleSignin.addEventListener('click', async () => {
-        if (!state.fbAuth || !window.firebase) return;
         try {
+          if (!state.fbAuth) {
+            if (!fbInitPromise) fbInitPromise = initFirebaseFromConfig(BUILTIN_FIREBASE_CONFIG);
+            await fbInitPromise;
+          }
+          if (!state.fbAuth || !window.firebase) {
+            showToast('登录服务加载中，请稍后重试');
+            return;
+          }
           const provider = new window.firebase.auth.GoogleAuthProvider();
-          await state.fbAuth.signInWithPopup(provider);
+          try {
+            await state.fbAuth.signInWithPopup(provider);
+            showToast('云端同步成功');
+          } catch (popupErr) {
+            const code = (popupErr && popupErr.code) || '';
+            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+              await state.fbAuth.signInWithRedirect(provider);
+            } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+              throw popupErr;
+            }
+          }
         } catch (err) {
-          showToast('登录失败，请确认已在 Firebase 添加当前域名');
+          const msg = (err && err.code === 'auth/unauthorized-domain')
+            ? '请在 Firebase 授权域中添加当前域名'
+            : '登录失败，请检查网络或 Firebase 授权域名';
+          showToast(msg);
         }
       });
       els.btnCloudSignout.addEventListener('click', async () => {
@@ -3936,17 +3928,8 @@
       els.btnCloudPull.addEventListener('click', () => pullFromCloud(false));
 
       loadStorage();
-      try {
-        const externalCfg = window.TRADING_FIREBASE_CONFIG || null;
-        const savedCfgRaw = localStorage.getItem(FB_CONFIG_KEY);
-        const cfg = externalCfg || (savedCfgRaw ? JSON.parse(savedCfgRaw) : null);
-        if (cfg) {
-          els.inputFirebaseConfig.value = JSON.stringify(cfg, null, 2);
-          initFirebaseFromConfig(cfg);
-        } else {
-          updateCloudUI();
-        }
-      } catch (e) { updateCloudUI(); }
+      updateCloudUI();
+      fbInitPromise = initFirebaseFromConfig(BUILTIN_FIREBASE_CONFIG);
       loadKlineForSymbol(els.chartSymbolInput.value);
       renderCalculation();
       renderAllViews();
