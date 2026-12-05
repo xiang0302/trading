@@ -53,29 +53,30 @@
         <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
           <i data-lucide="calculator" class="w-4 h-4"></i>
         </div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-zinc-900 truncate">交易盈亏比计算与记录</h1>
+        <h1 class="hidden sm:block text-sm sm:text-base font-bold tracking-tight text-zinc-900 truncate">交易盈亏比计算与记录</h1>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
         <!-- Cloud Sync Button -->
         <button id="btn-cloud-sync" type="button" title="Firebase 云端同步"
-          class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 smooth-transition flex items-center gap-1.5 shrink-0">
-          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-300"></span>
-          <span class="hidden sm:inline" id="cloud-btn-label">云端同步</span>
+          class="px-2 sm:px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] sm:text-xs font-medium text-zinc-700 smooth-transition flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-300 shrink-0"></span>
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-zinc-600 shrink-0"></i>
+          <span id="cloud-btn-label" class="whitespace-nowrap">云端</span>
         </button>
 
         <!-- Segmented Tab Switcher -->
         <nav class="flex items-center bg-zinc-100 p-1 rounded-lg border border-zinc-200/80 shrink-0" aria-label="主导航">
-        <button id="tab-btn-calc" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5">
+        <button id="tab-btn-calc" type="button" class="px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5">
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
           <span>开仓计算</span>
         </button>
-        <button id="tab-btn-journal" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
+        <button id="tab-btn-journal" type="button" class="px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
           <i data-lucide="history" class="w-3.5 h-3.5"></i>
           <span>历史数据</span>
           <span id="nav-trade-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-zinc-200 text-zinc-700 font-bold tabular-nums">0</span>
         </button>
-        <button id="tab-btn-rules" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
+        <button id="tab-btn-rules" type="button" class="px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5">
           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
           <span>交易规则</span>
         </button>
@@ -2092,8 +2093,8 @@
 
       function switchTab(tab) {
         state.activeTab = tab;
-        const activeCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5';
-        const idleCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5';
+        const activeCls = 'px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold smooth-transition bg-white text-zinc-900 shadow-sm flex items-center gap-1.5';
+        const idleCls = 'px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5';
 
         els.viewCalc.classList.toggle('hidden', tab !== 'calc');
         els.viewJournal.classList.toggle('hidden', tab !== 'journal');
