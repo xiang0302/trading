@@ -95,27 +95,35 @@
       <div id="kline-card" class="card-box rounded-xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center flex-wrap gap-2">
-            <span class="text-sm font-bold text-zinc-900">日 K 线图</span>
+            <span class="text-sm font-bold text-zinc-900">实时 K 线图</span>
             <div class="flex items-center gap-1">
-              <input id="chart-symbol-input" type="text" value="NVDA" placeholder="美股代码如 NVDA"
-                class="w-24 px-2.5 py-1 rounded-md border border-zinc-200 bg-white text-xs font-bold uppercase text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <input id="chart-symbol-input" type="text" value="NVDA" placeholder="代码如 NVDA / BTC"
+                class="w-28 px-2.5 py-1 rounded-md border border-zinc-200 bg-white text-xs font-bold uppercase text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <select id="kline-interval-select" class="px-2 py-1 rounded-md border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-zinc-900">
+                <option value="1m">1分</option>
+                <option value="5m">5分</option>
+                <option value="15m">15分</option>
+                <option value="1h">1小时</option>
+                <option value="1day" selected>日K</option>
+              </select>
               <select id="kline-range-select" class="px-2 py-1 rounded-md border border-zinc-200 bg-white text-xs font-medium text-zinc-700 focus:outline-none focus:border-zinc-900">
                 <option value="250">1年</option>
                 <option value="750" selected>3年</option>
                 <option value="1250">5年</option>
               </select>
               <button id="btn-load-kline" type="button" class="px-2.5 py-1 rounded-md bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 smooth-transition">
-                加载日K
+                加载
               </button>
             </div>
-            <div class="hidden sm:flex items-center gap-1">
+            <div id="quick-tickers-bar" class="hidden sm:flex items-center gap-1 flex-wrap">
               <button type="button" data-quick-ticker="NVDA" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">NVDA</button>
               <button type="button" data-quick-ticker="AAPL" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">AAPL</button>
               <button type="button" data-quick-ticker="SPY" class="px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200">SPY</button>
             </div>
             <span id="chart-source-badge" class="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">模拟演示数据（非实盘价格）</span>
             <span id="live-quote-badge" class="hidden px-2 py-0.5 rounded text-[11px] font-bold tabular-nums bg-zinc-900 text-white flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="live-quote-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="live-quote-mode" class="text-[10px] font-medium text-emerald-300">实时</span>
               <span id="live-quote-price">--</span>
               <span id="live-quote-pct" class="text-[10px] font-semibold"></span>
             </span>
@@ -136,18 +144,57 @@
           </div>
         </div>
 
-        <!-- Free US Stock API Keys Drawer (Twelve Data + Finnhub Real-Time) -->
-        <div id="td-key-drawer" class="hidden p-3.5 rounded-lg bg-zinc-50 border border-zinc-200 space-y-2.5">
-          <div class="text-xs text-zinc-600 leading-relaxed">
-            支持免费独立美股数据源（与券商账号完全隔离）：<a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer" class="font-semibold text-zinc-900 underline">Twelve Data</a> 拉取真实日 K 线，搭配 <a href="https://finnhub.io/" target="_blank" rel="noopener noreferrer" class="font-semibold text-zinc-900 underline">Finnhub</a> 开启美股实时报价与 WebSocket 实时跳动推送。
+        <!-- Multi-Source Real-Time K-Line API Keys Drawer (incl. moomoo OpenAPI) -->
+        <div id="td-key-drawer" class="hidden p-3.5 rounded-lg bg-zinc-50 border border-zinc-200 space-y-3">
+          <!-- moomoo OpenAPI Section -->
+          <div class="p-3 rounded-lg bg-white border border-zinc-200/80 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-zinc-900">moomoo 实盘行情接入 (仅行情只读)</span>
+                <span id="moomoo-auth-badge" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-100 text-zinc-500">未连接</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-moomoo-oauth" type="button" class="px-2.5 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 smooth-transition">
+                  一键授权 moomoo
+                </button>
+                <button id="btn-moomoo-disconnect" type="button" class="hidden px-2.5 py-1 rounded-md text-[11px] font-medium text-rose-600 hover:bg-rose-50 smooth-transition">
+                  断开
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-zinc-500 leading-relaxed">
+              通过 moomoo 官方云端接口（<code class="px-1 rounded bg-zinc-100">webapi.moomoo.com</code> + WebSocket）直连美股/港股实盘价（无需电脑挂机）。若浏览器一键授权受限，也可在 <a href="https://open.moomoo.com/api-reference" target="_blank" rel="noopener noreferrer" class="underline text-zinc-800 font-medium">moomoo API 文档</a> 点 Authorize 获取 Token 后粘贴到下方：
+            </p>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input id="input-moomoo-token" type="password" placeholder="moomoo Access Token（授权后自动填入，或手动粘贴）"
+                class="flex-1 px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-600 shrink-0 cursor-pointer select-none">
+                <input id="chk-moomoo-ext" type="checkbox" checked class="w-3.5 h-3.5 rounded border-zinc-300 text-zinc-900" />
+                <span>1分K含盘前盘后</span>
+              </label>
+            </div>
           </div>
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <input id="input-td-key" type="password" placeholder="Twelve Data Key（日K线历史）"
-              class="flex-1 px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
-            <input id="input-fh-key" type="password" placeholder="Finnhub Key（实时报价 / 推送）"
-              class="flex-1 px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
-            <button id="btn-save-td-key" type="button" class="px-3.5 py-1.5 rounded-md bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 shrink-0">
-              保存并连接实时数据
+
+          <!-- Other Free Sources -->
+          <div class="text-[11px] text-zinc-500 leading-relaxed">
+            <strong>其他数据源</strong>：加密货币（<code class="px-1 rounded bg-zinc-200/70">BTC</code>/<code class="px-1 rounded bg-zinc-200/70">ETH</code>）免 Key 直连 Binance；美股也支持 <a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer" class="underline text-zinc-700">Twelve Data</a> / <a href="https://massive.com/" target="_blank" rel="noopener noreferrer" class="underline text-zinc-700">Massive</a> + <a href="https://finnhub.io/" target="_blank" rel="noopener noreferrer" class="underline text-zinc-700">Finnhub</a>。
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <select id="select-stock-provider" class="px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="moomoo">美股/港股源: moomoo 实盘</option>
+              <option value="twelvedata">美股源: Twelve Data</option>
+              <option value="massive">美股源: Massive (Polygon)</option>
+            </select>
+            <input id="input-td-key" type="password" placeholder="Twelve Data Key (备用)"
+              class="px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <input id="input-massive-key" type="password" placeholder="Massive Key (备用)"
+              class="px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+            <input id="input-fh-key" type="password" placeholder="Finnhub Key (备用)"
+              class="px-2.5 py-1.5 rounded-md border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div class="flex items-center justify-end">
+            <button id="btn-save-td-key" type="button" class="px-3.5 py-1.5 rounded-md bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800">
+              保存并连接实时 K 线
             </button>
           </div>
         </div>
@@ -164,12 +211,22 @@
             </div>
             <div id="kline-line-tags-overlay" class="flex items-center flex-wrap gap-1.5"></div>
           </div>
-          <div class="text-[11px] text-zinc-400">
-            双指/滚轮缩放 · 长按(或右键)设点位 · 上下拖动横线可微调
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="text-[11px] text-zinc-400">点选设价:</span>
+              <button type="button" data-pick-mode="entry" class="pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">设入场</button>
+              <button type="button" data-pick-mode="sl" class="pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 smooth-transition">设止损</button>
+              <button type="button" data-pick-mode="tp" class="pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 smooth-transition">设止盈</button>
+              <span id="pick-mode-hint" class="hidden text-[11px] font-medium text-zinc-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded"></span>
+            </div>
+            <div class="text-[11px] text-zinc-400">
+              也可长按(或右键)设点位 · 上下拖动横线微调
+            </div>
           </div>
 
           <!-- Lightweight Charts Canvas (Much Larger!) -->
           <div id="kline-chart-wrapper" class="relative w-full h-[420px] sm:h-[520px] lg:h-[560px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white smooth-transition">
+            <div id="kline-drag-hud" class="hidden pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-zinc-900/90 text-white text-xs font-semibold tabular-nums shadow-md whitespace-nowrap"></div>
             <div id="kline-chart-container" class="select-none touch-pan-x touch-pan-y w-full h-full"></div>
           </div>
 
@@ -294,7 +351,10 @@
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label for="input-total-capital" class="block text-[10px] text-zinc-500 mb-1">账户总本金 (算单笔亏损%)</label>
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <label for="input-total-capital" class="block text-[10px] text-zinc-500">账户总本金 (算单笔亏损%)</label>
+                    <button id="btn-go-rules-cap" type="button" class="hidden text-[10px] text-zinc-600 underline hover:text-zinc-900">已锁定·去修改</button>
+                  </div>
                   <input id="input-total-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="如：100000"
                     class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900 smooth-transition" />
                 </div>
@@ -330,14 +390,17 @@
                   <button type="button" id="btn-rec-1" class="p-2 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-left smooth-transition">
                     <span class="block text-[10px] text-zinc-500">保守推荐</span>
                     <strong id="rec-qty-1" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                    <span id="rec-meta-1" class="block text-[10px] text-zinc-400 tabular-nums mt-0.5 truncate">--</span>
                   </button>
                   <button type="button" id="btn-rec-2" class="p-2 rounded-lg border border-zinc-900 bg-zinc-900/5 hover:bg-zinc-900/10 text-left smooth-transition">
                     <span id="rec-label-2" class="block text-[10px] font-semibold text-zinc-800">中性推荐</span>
                     <strong id="rec-qty-2" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                    <span id="rec-meta-2" class="block text-[10px] text-zinc-500 tabular-nums mt-0.5 truncate">--</span>
                   </button>
                   <button type="button" id="btn-rec-3" class="p-2 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-left smooth-transition">
                     <span class="block text-[10px] text-zinc-500">积极推荐</span>
                     <strong id="rec-qty-3" class="block text-xs font-bold tabular-nums text-zinc-900 mt-0.5">--</strong>
+                    <span id="rec-meta-3" class="block text-[10px] text-zinc-400 tabular-nums mt-0.5 truncate">--</span>
                   </button>
                 </div>
               </div>
@@ -423,9 +486,14 @@
           </div>
 
           <!-- Validation Warning Banner -->
-          <div id="calc-warning" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
-            <span id="calc-warning-text"></span>
+          <div id="calc-warning" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
+            <div class="flex items-start gap-2 min-w-0">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+              <span id="calc-warning-text"></span>
+            </div>
+            <button id="btn-fix-dir" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-md bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700 smooth-transition">
+              一键切换方向
+            </button>
           </div>
 
           <!-- Pre-configured Trading Rules Check Banner -->
@@ -498,15 +566,24 @@
               </div>
             </div>
 
-            <!-- Margin & ROE Strip -->
+            <!-- Margin, Position Weight & ROE Strip -->
             <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
-              <div>保证金 <strong id="res-margin" class="tabular-nums text-zinc-900">--</strong></div>
+              <div>保证金 <strong id="res-margin" class="tabular-nums text-zinc-900">--</strong> <span id="res-pos-weight" class="text-[11px] text-zinc-400 tabular-nums"></span></div>
               <div>
                 ROE <strong id="res-tp-roe" class="tabular-nums text-emerald-600">--</strong> / <strong id="res-sl-roe" class="tabular-nums text-rose-600">--</strong>
               </div>
               <div id="res-liq-wrap" class="hidden">
                 强平参考 <strong id="res-liq-price" class="tabular-nums text-rose-600">--</strong>
               </div>
+            </div>
+
+            <!-- Record Finished Trade CTA -->
+            <div class="pt-1 flex items-center justify-between gap-3">
+              <span class="text-[11px] text-zinc-400">交易结束后点此记账，追踪长期盈利能力</span>
+              <button id="btn-open-log-from-calc" type="button" class="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 smooth-transition shrink-0">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>记录这笔交易</span>
+              </button>
             </div>
 
           </div>
@@ -521,9 +598,13 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-box p-4 rounded-xl">
         <div>
           <h2 class="text-sm sm:text-base font-bold text-zinc-900">历史交易数据</h2>
-          <p class="text-xs text-zinc-500 mt-0.5">按年/月/日查看历史成交与真实手续费（接入 moomoo API 后将自动同步）</p>
+          <p class="text-xs text-zinc-500 mt-0.5">记录每笔已结束交易，追踪长期胜率、期望收益与真实盈亏曲线</p>
         </div>
         <div class="flex items-center flex-wrap gap-2">
+          <button id="btn-open-log-from-journal" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 smooth-transition flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>记一笔交易</span>
+          </button>
           <button id="btn-load-demo" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition">
             载入示例
           </button>
@@ -567,6 +648,35 @@
           <div id="kpi-dir-split" class="text-sm font-bold tabular-nums text-zinc-900 mt-1.5 space-y-0.5">
             <div>多: <span id="kpi-long-pnl" class="text-zinc-700">0.00</span></div>
             <div>空: <span id="kpi-short-pnl" class="text-zinc-700">0.00</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Long-Term Profitability Diagnosis -->
+      <div id="long-term-card" class="card-box p-4 rounded-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-zinc-900">长期盈利能力评估</span>
+            <span id="lt-verdict-badge" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-100 text-zinc-600">暂无数据</span>
+          </div>
+          <span id="lt-verdict-desc" class="text-xs text-zinc-500">记录已平仓交易后，系统自动测算你的长期期望收益</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-lg bg-zinc-50 border border-zinc-100">
+            <span class="text-[11px] text-zinc-500 block">单笔期望收益 (EV)</span>
+            <strong id="lt-expectancy" class="text-sm font-bold tabular-nums text-zinc-900 mt-0.5 block">--</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-zinc-50 border border-zinc-100">
+            <span class="text-[11px] text-zinc-500 block">盈利因子 (Profit Factor)</span>
+            <strong id="lt-profit-factor" class="text-sm font-bold tabular-nums text-zinc-900 mt-0.5 block">--</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-zinc-50 border border-zinc-100">
+            <span class="text-[11px] text-zinc-500 block">平均盈利 / 平均亏损</span>
+            <strong id="lt-avg-win-loss" class="text-sm font-bold tabular-nums text-zinc-900 mt-0.5 block">--</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-zinc-50 border border-zinc-100">
+            <span class="text-[11px] text-zinc-500 block">历史最大回撤</span>
+            <strong id="lt-max-drawdown" class="text-sm font-bold tabular-nums text-rose-600 mt-0.5 block">--</strong>
           </div>
         </div>
       </div>
@@ -693,13 +803,13 @@
         <div class="pt-4 border-t border-zinc-100 space-y-4">
           <div>
             <h3 class="text-sm font-bold text-zinc-900">资金隔离：长期持仓 vs 交易本金</h3>
-            <p class="text-xs text-zinc-500 mt-0.5">把长线底仓和短线交易资金彻底分开，接入 API 后系统会自动按以下配置剔除长期持仓</p>
+            <p class="text-xs text-zinc-500 mt-0.5">把长线底仓和短线交易资金彻底分开，长线标的不会计入短线胜率与盈亏曲线</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="rule-fixed-capital" class="block text-sm font-semibold text-zinc-800 mb-1.5">专用于短线交易的固定本金（可选）</label>
-              <input id="rule-fixed-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="留空则按首页本金/API扣除后计算"
+              <input id="rule-fixed-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="留空则使用首页输入的账户总本金"
                 class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
               <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">填好后，首页「账户总本金」会直接锁定为此金额，不受长线底仓涨跌影响。</p>
             </div>
@@ -758,10 +868,136 @@
           <div>净赚 <strong id="mob-reward-val" class="text-emerald-600">--</strong></div>
           <div>净亏 <strong id="mob-risk-val" class="text-rose-600">--</strong></div>
         </div>
+        <div id="mob-qty-pill" class="hidden sm:block text-[11px] text-zinc-500 tabular-nums truncate"></div>
       </div>
-      <button id="btn-mob-scroll-res" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shrink-0">
-        查看详情
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="mob-status-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-semibold"></span>
+        <button id="btn-mob-scroll-res" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shrink-0">
+          查看详情
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOG / EDIT TRADE MODAL ==================== -->
+  <div id="modal-log-trade" class="hidden fixed inset-0 z-50 bg-zinc-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-zinc-200 space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+        <div>
+          <h3 id="log-modal-title" class="text-sm font-bold text-zinc-900">记录已结束交易</h3>
+          <p class="text-[11px] text-zinc-500 mt-0.5">保存真实成交结果，用于统计长期胜率与期望收益</p>
+        </div>
+        <button id="btn-close-log-modal" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="log-symbol" class="block text-xs font-medium text-zinc-600 mb-1">标的 / 品种</label>
+            <input id="log-symbol" type="text" placeholder="如：NVDA、AAPL"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold uppercase text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <span class="block text-xs font-medium text-zinc-600 mb-1">方向</span>
+            <div class="grid grid-cols-2 gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70">
+              <button id="log-dir-long" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm">做多</button>
+              <button id="log-dir-short" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900">做空</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="log-entry" class="block text-xs font-medium text-zinc-600 mb-1">入场价</label>
+            <input id="log-entry" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="log-exit" class="text-xs font-medium text-zinc-900">实际出场价</label>
+            </div>
+            <input id="log-exit" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-900 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="log-qty" class="block text-xs font-medium text-zinc-600 mb-1">数量 / 股数</label>
+            <input id="log-qty" type="number" inputmode="decimal" step="any" min="0" placeholder="0"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <!-- Quick exit price pills (shown when TP/SL/lastClose exist) -->
+        <div id="log-quick-exit-bar" class="hidden flex items-center flex-wrap gap-1.5 text-[11px]">
+          <span class="text-zinc-400">快捷填入出场价:</span>
+          <button id="btn-log-exit-tp" type="button" class="hidden px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium"></button>
+          <button id="btn-log-exit-sl" type="button" class="hidden px-2 py-0.5 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium"></button>
+          <button id="btn-log-exit-last" type="button" class="hidden px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 hover:bg-zinc-200 font-medium"></button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="log-fee" class="block text-[11px] font-medium text-zinc-600 mb-1">实际总手续费</label>
+            <input id="log-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="6.00"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <label for="log-sl" class="block text-[11px] font-medium text-zinc-500 mb-1">计划止损(可选)</label>
+            <input id="log-sl" type="number" inputmode="decimal" step="any" min="0" placeholder="算R倍数用"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <label for="log-tp" class="block text-[11px] font-medium text-zinc-500 mb-1">计划止盈(可选)</label>
+            <input id="log-tp" type="number" inputmode="decimal" step="any" min="0" placeholder="记录对比用"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-900 focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="log-verdict" class="block text-[11px] font-medium text-zinc-600 mb-1">执行情况</label>
+            <select id="log-verdict" class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="correct_plan">按计划执行</option>
+              <option value="correct_early">提前出场</option>
+              <option value="wrong_sl">触发止损</option>
+              <option value="wrong_discipline">偏离计划</option>
+            </select>
+          </div>
+          <div>
+            <label for="log-closed-at" class="block text-[11px] font-medium text-zinc-600 mb-1">平仓时间</label>
+            <input id="log-closed-at" type="datetime-local"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium tabular-nums text-zinc-800 focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="log-strategy" class="block text-[11px] font-medium text-zinc-600 mb-1">策略标签(可选)</label>
+            <input id="log-strategy" type="text" placeholder="如：突破回踩"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-800 focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="log-note" class="block text-[11px] font-medium text-zinc-600 mb-1">复盘备注(可选)</label>
+            <input id="log-note" type="text" placeholder="写下进出场原因或心态总结"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-800 focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <!-- Live Net PnL Preview -->
+        <div class="p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 flex items-center justify-between gap-2 text-xs">
+          <span class="text-zinc-500">本次结算净盈亏预览</span>
+          <div class="text-right tabular-nums">
+            <strong id="log-preview-pnl" class="text-base font-bold text-zinc-400">--</strong>
+            <span id="log-preview-r" class="ml-1.5 text-[11px] text-zinc-400"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
+        <button id="btn-cancel-log-modal" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-600 hover:bg-zinc-100">取消</button>
+        <button id="btn-save-log-trade" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white smooth-transition">保存交易记录</button>
+      </div>
     </div>
   </div>
 
@@ -904,13 +1140,26 @@
         subSeriesList: [],
         radialPrice: null,
         draggingLine: null,
+        pickMode: null,
+        activeRecTier: 2,
+        recentTickers: [],
+        editingTradeId: null,
+        logDirection: 'long',
         qtyManuallyEdited: false,
         fbUser: null,
         fbDb: null,
         fbAuth: null,
         fhWs: null,
+        tdWs: null,
+        binWs: null,
+        mmWs: null,
+        mmPingTimer: null,
         fhSubscribedSymbol: null,
         fhPrevClose: null,
+        klineInterval: '1day',
+        stockProvider: 'twelvedata',
+        moomooToken: '',
+        moomooRefreshToken: '',
         rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
         chartExpanded: false,
         lastClose: null,
@@ -929,7 +1178,47 @@
         mobRrVal: document.getElementById('mob-rr-val'),
         mobRewardVal: document.getElementById('mob-reward-val'),
         mobRiskVal: document.getElementById('mob-risk-val'),
+        mobQtyPill: document.getElementById('mob-qty-pill'),
+        mobStatusBadge: document.getElementById('mob-status-badge'),
         btnMobScrollRes: document.getElementById('btn-mob-scroll-res'),
+        btnGoRulesCap: document.getElementById('btn-go-rules-cap'),
+        btnFixDir: document.getElementById('btn-fix-dir'),
+        resPosWeight: document.getElementById('res-pos-weight'),
+        klineDragHud: document.getElementById('kline-drag-hud'),
+        pickModeHint: document.getElementById('pick-mode-hint'),
+        quickTickersBar: document.getElementById('quick-tickers-bar'),
+        btnOpenLogFromCalc: document.getElementById('btn-open-log-from-calc'),
+        btnOpenLogFromJournal: document.getElementById('btn-open-log-from-journal'),
+        ltVerdictBadge: document.getElementById('lt-verdict-badge'),
+        ltVerdictDesc: document.getElementById('lt-verdict-desc'),
+        ltExpectancy: document.getElementById('lt-expectancy'),
+        ltProfitFactor: document.getElementById('lt-profit-factor'),
+        ltAvgWinLoss: document.getElementById('lt-avg-win-loss'),
+        ltMaxDrawdown: document.getElementById('lt-max-drawdown'),
+        modalLogTrade: document.getElementById('modal-log-trade'),
+        logModalTitle: document.getElementById('log-modal-title'),
+        btnCloseLogModal: document.getElementById('btn-close-log-modal'),
+        btnCancelLogModal: document.getElementById('btn-cancel-log-modal'),
+        btnSaveLogTrade: document.getElementById('btn-save-log-trade'),
+        logSymbol: document.getElementById('log-symbol'),
+        logDirLong: document.getElementById('log-dir-long'),
+        logDirShort: document.getElementById('log-dir-short'),
+        logEntry: document.getElementById('log-entry'),
+        logExit: document.getElementById('log-exit'),
+        logQty: document.getElementById('log-qty'),
+        logQuickExitBar: document.getElementById('log-quick-exit-bar'),
+        btnLogExitTp: document.getElementById('btn-log-exit-tp'),
+        btnLogExitSl: document.getElementById('btn-log-exit-sl'),
+        btnLogExitLast: document.getElementById('btn-log-exit-last'),
+        logFee: document.getElementById('log-fee'),
+        logSl: document.getElementById('log-sl'),
+        logTp: document.getElementById('log-tp'),
+        logVerdict: document.getElementById('log-verdict'),
+        logClosedAt: document.getElementById('log-closed-at'),
+        logStrategy: document.getElementById('log-strategy'),
+        logNote: document.getElementById('log-note'),
+        logPreviewPnl: document.getElementById('log-preview-pnl'),
+        logPreviewR: document.getElementById('log-preview-r'),
         calcResultsAnchor: document.getElementById('calc-results-anchor'),
 
         inputSymbol: document.getElementById('input-symbol'),
@@ -1034,6 +1323,7 @@
         btnConfirmOk: document.getElementById('btn-confirm-ok'),
 
         chartSymbolInput: document.getElementById('chart-symbol-input'),
+        klineIntervalSelect: document.getElementById('kline-interval-select'),
         klineRangeSelect: document.getElementById('kline-range-select'),
         btnLoadKline: document.getElementById('btn-load-kline'),
         chartSourceBadge: document.getElementById('chart-source-badge'),
@@ -1043,10 +1333,19 @@
         btnToggleChartBody: document.getElementById('btn-toggle-chart-body'),
         tdKeyDrawer: document.getElementById('td-key-drawer'),
         liveQuoteBadge: document.getElementById('live-quote-badge'),
+        liveQuoteDot: document.getElementById('live-quote-dot'),
+        liveQuoteMode: document.getElementById('live-quote-mode'),
         liveQuotePrice: document.getElementById('live-quote-price'),
         liveQuotePct: document.getElementById('live-quote-pct'),
+        selectStockProvider: document.getElementById('select-stock-provider'),
         inputTdKey: document.getElementById('input-td-key'),
+        inputMassiveKey: document.getElementById('input-massive-key'),
         inputFhKey: document.getElementById('input-fh-key'),
+        inputMoomooToken: document.getElementById('input-moomoo-token'),
+        chkMoomooExt: document.getElementById('chk-moomoo-ext'),
+        moomooAuthBadge: document.getElementById('moomoo-auth-badge'),
+        btnMoomooOauth: document.getElementById('btn-moomoo-oauth'),
+        btnMoomooDisconnect: document.getElementById('btn-moomoo-disconnect'),
         btnSaveTdKey: document.getElementById('btn-save-td-key'),
         chartPanelBody: document.getElementById('chart-panel-body'),
         klineWrapper: document.getElementById('kline-chart-wrapper'),
@@ -1151,8 +1450,13 @@
             if (prefs.leverage) els.inputLeverage.value = prefs.leverage;
             if (prefs.totalCapital !== undefined && prefs.totalCapital !== '') {
               els.inputTotalCapital.value = prefs.totalCapital;
+              if (els.inputCapital) els.inputCapital.value = prefs.totalCapital;
             } else if (prefs.totalCash !== undefined && prefs.totalCash !== '') {
               els.inputTotalCapital.value = prefs.totalCash;
+              if (els.inputCapital) els.inputCapital.value = prefs.totalCash;
+            }
+            if (Array.isArray(prefs.recentTickers)) {
+              state.recentTickers = prefs.recentTickers;
             }
             if (prefs.totalCash !== undefined && prefs.totalCash !== '') {
               els.inputTotalCash.value = prefs.totalCash;
@@ -1160,8 +1464,22 @@
             if (prefs.tdApiKey) {
               els.inputTdKey.value = prefs.tdApiKey;
             }
+            if (prefs.massiveApiKey && els.inputMassiveKey) {
+              els.inputMassiveKey.value = prefs.massiveApiKey;
+            }
+            if (prefs.stockProvider && els.selectStockProvider) {
+              els.selectStockProvider.value = prefs.stockProvider;
+              state.stockProvider = prefs.stockProvider;
+            }
             if (prefs.fhApiKey && els.inputFhKey) {
               els.inputFhKey.value = prefs.fhApiKey;
+            }
+            if (prefs.moomooToken && els.inputMoomooToken) {
+              els.inputMoomooToken.value = prefs.moomooToken;
+              state.moomooToken = prefs.moomooToken;
+            }
+            if (prefs.moomooRefreshToken) {
+              state.moomooRefreshToken = prefs.moomooRefreshToken;
             }
           }
         } catch (e) {
@@ -1173,6 +1491,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades));
         } catch (e) {}
+        scheduleCloudPush();
       }
 
       function saveRules() {
@@ -1203,13 +1522,16 @@
         const fixedCap = parseFloat(state.rules.fixedCapital);
         if (Number.isFinite(fixedCap) && fixedCap > 0) {
           els.inputTotalCapital.value = fixedCap;
+          if (els.inputCapital) els.inputCapital.value = fixedCap;
           els.inputTotalCapital.readOnly = true;
           els.inputTotalCapital.classList.add('bg-zinc-100');
           els.inputTotalCapital.title = '已在「交易规则」中锁定短线固定本金';
+          if (els.btnGoRulesCap) els.btnGoRulesCap.classList.remove('hidden');
         } else {
           els.inputTotalCapital.readOnly = false;
           els.inputTotalCapital.classList.remove('bg-zinc-100');
           els.inputTotalCapital.title = '';
+          if (els.btnGoRulesCap) els.btnGoRulesCap.classList.add('hidden');
         }
       }
 
@@ -1300,7 +1622,12 @@
             totalCapital: els.inputTotalCapital.value,
             totalCash: els.inputTotalCash.value,
             tdApiKey: els.inputTdKey.value.trim(),
-            fhApiKey: els.inputFhKey ? els.inputFhKey.value.trim() : ''
+            massiveApiKey: els.inputMassiveKey ? els.inputMassiveKey.value.trim() : '',
+            stockProvider: els.selectStockProvider ? els.selectStockProvider.value : 'twelvedata',
+            fhApiKey: els.inputFhKey ? els.inputFhKey.value.trim() : '',
+            moomooToken: els.inputMoomooToken ? els.inputMoomooToken.value.trim() : '',
+            moomooRefreshToken: state.moomooRefreshToken || '',
+            recentTickers: state.recentTickers
           }));
         } catch (e) {}
         scheduleCloudPush();
@@ -1440,6 +1767,36 @@
         els.recQty1.dataset.qtyVal = qCons;
         els.recQty2.dataset.qtyVal = qNeut;
         els.recQty3.dataset.qtyVal = qAggr;
+
+        const slDist = Math.abs(entry - sl);
+        const fmtTierMeta = (q) => {
+          if (!q || q <= 0) return '不可买';
+          const cost = (q * entry) / leverage;
+          const estLoss = q * slDist + (state.feeMode === 'fixed' ? feeInput : (entry + sl) * q * (feeInput / 100));
+          const costStr = cost >= 1000 ? `$${(cost / 1000).toFixed(1)}k` : `$${Math.round(cost)}`;
+          return `占${costStr} · 亏-$${Math.round(estLoss)}`;
+        };
+        const m1 = document.getElementById('rec-meta-1');
+        const m2 = document.getElementById('rec-meta-2');
+        const m3 = document.getElementById('rec-meta-3');
+        if (m1) m1.textContent = fmtTierMeta(qCons);
+        if (m2) m2.textContent = fmtTierMeta(qNeut);
+        if (m3) m3.textContent = fmtTierMeta(qAggr);
+
+        const curQty = parseFloat(els.inputQty.value);
+        const tiers = [
+          { id: 1, val: qCons },
+          { id: 2, val: qNeut },
+          { id: 3, val: qAggr }
+        ];
+        tiers.forEach(t => {
+          const btn = document.getElementById(`btn-rec-${t.id}`);
+          if (!btn) return;
+          const isMatch = Number.isFinite(curQty) && curQty > 0 && Math.abs(curQty - t.val) < 1e-6;
+          btn.className = isMatch
+            ? 'p-2 rounded-lg border-2 border-zinc-900 bg-zinc-900/5 hover:bg-zinc-900/10 text-left smooth-transition'
+            : 'p-2 rounded-lg border border-zinc-200 bg-white hover:border-zinc-400 text-left smooth-transition';
+        });
 
         if (els.btnKlineApplyRec && els.klineFooterRec) {
           els.btnKlineApplyRec.classList.remove('hidden');
@@ -1673,12 +2030,16 @@
           els.resTpRoe.textContent = '--';
           els.resSlRoe.textContent = '--';
           els.resLiqWrap.classList.add('hidden');
+          if (els.resPosWeight) els.resPosWeight.textContent = '';
+          if (els.btnFixDir) els.btnFixDir.classList.add('hidden');
 
           if (els.klineFooterRrWrap) els.klineFooterRrWrap.classList.add('hidden');
           els.mobRrVal.textContent = '--';
           els.mobRrVal.className = 'text-sm font-bold tabular-nums text-zinc-400';
           els.mobRewardVal.textContent = '--';
           els.mobRiskVal.textContent = '--';
+          if (els.mobQtyPill) els.mobQtyPill.textContent = '';
+          if (els.mobStatusBadge) els.mobStatusBadge.classList.add('hidden');
           evaluateRules(null);
           syncPlanLinesOnChart(null);
           return;
@@ -1690,8 +2051,13 @@
         if (m.warning) {
           els.calcWarning.classList.remove('hidden');
           els.calcWarningText.textContent = m.warning;
+          if (els.btnFixDir) {
+            els.btnFixDir.classList.remove('hidden');
+            els.btnFixDir.textContent = state.direction === 'long' ? '切为做空' : '切为做多';
+          }
         } else {
           els.calcWarning.classList.add('hidden');
+          if (els.btnFixDir) els.btnFixDir.classList.add('hidden');
         }
 
         const rrText = Number.isFinite(m.actualRR) ? `${m.actualRR.toFixed(2)} : 1` : '--';
@@ -1760,6 +2126,35 @@
         }
 
         els.resMargin.textContent = `${fmtNum(m.margin, 2)} (${m.leverage}x)`;
+        if (els.resPosWeight) {
+          const cap = parseFloat(els.inputTotalCapital.value) || parseFloat(els.inputTotalCash.value);
+          if (Number.isFinite(cap) && cap > 0) {
+            const wPct = (m.margin / cap) * 100;
+            els.resPosWeight.textContent = `(占本金 ${wPct.toFixed(1)}%)`;
+          } else {
+            els.resPosWeight.textContent = '';
+          }
+        }
+        if (els.mobQtyPill) {
+          els.mobQtyPill.textContent = `${m.qty} 股/份`;
+        }
+        if (els.mobStatusBadge) {
+          const minRR = parseFloat(state.rules.minRR);
+          els.mobStatusBadge.classList.remove('hidden');
+          if (!Number.isFinite(m.actualRR) || m.actualRR <= 0) {
+            els.mobStatusBadge.textContent = '负期望';
+            els.mobStatusBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700';
+          } else if (Number.isFinite(minRR) && minRR > 0 && m.actualRR < minRR) {
+            els.mobStatusBadge.textContent = `低于 ${minRR}:1`;
+            els.mobStatusBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800';
+          } else if (m.actualRR >= 1.5) {
+            els.mobStatusBadge.textContent = '达标';
+            els.mobStatusBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700';
+          } else {
+            els.mobStatusBadge.textContent = '偏低';
+            els.mobStatusBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-100 text-zinc-700';
+          }
+        }
         els.resTpRoe.textContent = `${m.tpRoe >= 0 ? '+' : ''}${m.tpRoe.toFixed(1)}%`;
         els.resSlRoe.textContent = `${m.slRoe.toFixed(1)}%`;
 
@@ -1803,6 +2198,17 @@
           els.qtyAutoBadge.classList.remove('hidden');
           els.inputQty.readOnly = true;
           els.inputQty.classList.add('bg-zinc-100');
+          if (!els.inputCapital.value && els.inputTotalCapital.value) {
+            els.inputCapital.value = els.inputTotalCapital.value;
+          }
+          if (!els.inputRiskPct.value && state.rules.maxRiskPct) {
+            els.inputRiskPct.value = state.rules.maxRiskPct;
+          }
+          const capVal = parseFloat(els.inputCapital.value);
+          const pctVal = parseFloat(els.inputRiskPct.value);
+          if (Number.isFinite(capVal) && capVal > 0 && Number.isFinite(pctVal) && pctVal > 0 && !els.inputMaxLoss.value) {
+            els.inputMaxLoss.value = Number((capVal * (pctVal / 100)).toFixed(2));
+          }
         }
         renderCalculation();
       }
@@ -1881,6 +2287,59 @@
         els.kpiLongPnl.className = longPnl > 0 ? 'text-emerald-600' : longPnl < 0 ? 'text-rose-600' : 'text-zinc-700';
         els.kpiShortPnl.textContent = fmtSigned(shortPnl);
         els.kpiShortPnl.className = shortPnl > 0 ? 'text-emerald-600' : shortPnl < 0 ? 'text-rose-600' : 'text-zinc-700';
+
+        // Long-Term Profitability Metrics
+        const winTrades = closed.filter(t => (t.realNetPnl || 0) > 0);
+        const lossTrades = closed.filter(t => (t.realNetPnl || 0) < 0);
+        const grossProfit = winTrades.reduce((s, t) => s + (t.realNetPnl || 0), 0);
+        const grossLoss = Math.abs(lossTrades.reduce((s, t) => s + (t.realNetPnl || 0), 0));
+        const avgWin = winTrades.length > 0 ? grossProfit / winTrades.length : 0;
+        const avgLoss = lossTrades.length > 0 ? grossLoss / lossTrades.length : 0;
+        const expectancy = closed.length > 0 ? totalPnl / closed.length : NaN;
+        const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? Infinity : NaN);
+
+        let peak = 0, cur = 0, maxDd = 0;
+        sortedClosed.forEach(t => {
+          cur += (t.realNetPnl || 0);
+          if (cur > peak) peak = cur;
+          const dd = peak - cur;
+          if (dd > maxDd) maxDd = dd;
+        });
+
+        if (closed.length === 0) {
+          els.ltExpectancy.textContent = '--';
+          els.ltExpectancy.className = 'text-sm font-bold tabular-nums text-zinc-900 mt-0.5 block';
+          els.ltProfitFactor.textContent = '--';
+          els.ltAvgWinLoss.textContent = '--';
+          els.ltMaxDrawdown.textContent = '--';
+          els.ltVerdictBadge.textContent = '暂无数据';
+          els.ltVerdictBadge.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-100 text-zinc-600';
+          els.ltVerdictDesc.textContent = '记录已结束交易后，系统自动测算你的长期期望收益';
+        } else {
+          els.ltExpectancy.textContent = `${fmtSigned(expectancy)} / 笔 (${avgR >= 0 ? '+' : ''}${avgR.toFixed(2)}R)`;
+          els.ltExpectancy.className = `text-sm font-bold tabular-nums mt-0.5 block ${expectancy > 0 ? 'text-emerald-600' : expectancy < 0 ? 'text-rose-600' : 'text-zinc-900'}`;
+          els.ltProfitFactor.textContent = profitFactor === Infinity ? '∞ (无亏损)' : (Number.isFinite(profitFactor) ? profitFactor.toFixed(2) : '--');
+          els.ltAvgWinLoss.textContent = `+${fmtNum(avgWin, 0)} / -${fmtNum(avgLoss, 0)}`;
+          els.ltMaxDrawdown.textContent = maxDd > 0 ? `-${fmtNum(maxDd, 2)}` : '0.00';
+
+          if (closed.length < 5) {
+            els.ltVerdictBadge.textContent = `样本观察中 (${closed.length}笔)`;
+            els.ltVerdictBadge.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-100 text-zinc-700';
+            els.ltVerdictDesc.textContent = '建议至少记录 10–20 笔以上，长期盈利评估会更准确';
+          } else if (expectancy > 0 && (profitFactor === Infinity || profitFactor >= 1.2)) {
+            els.ltVerdictBadge.textContent = '正期望 · 长期可盈利';
+            els.ltVerdictBadge.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            els.ltVerdictDesc.textContent = `平均每笔净赚 ${fmtSigned(expectancy)}，保持当前纪律长期大概率持续盈利`;
+          } else if (expectancy > 0) {
+            els.ltVerdictBadge.textContent = '微利边缘';
+            els.ltVerdictBadge.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+            els.ltVerdictDesc.textContent = '略微盈利但安全垫较薄，建议适当提高盈亏比或减少偏离计划的交易';
+          } else {
+            els.ltVerdictBadge.textContent = '负期望 · 需调整';
+            els.ltVerdictBadge.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+            els.ltVerdictDesc.textContent = '当前平均每笔处于亏损状态，长期交易会持续回撤，请检查止损与选股纪律';
+          }
+        }
 
         renderEquityChart(sortedClosed);
         renderJournalList();
@@ -2016,10 +2475,32 @@
         els.filteredSummary.innerHTML = `共 <strong class="text-zinc-900">${filtered.length}</strong> 笔${closedFiltered.length > 0 ? ` · 已平仓净盈亏 <strong class="${pnlCls}">${fmtSigned(filteredPnl)}</strong>` : ''}`;
 
         if (filtered.length === 0) {
+          const hasAnyFilter = state.filter !== 'all' || hasDateFilter || Boolean(q);
           els.journalList.innerHTML = `
-            <div class="card-box rounded-xl p-8 text-center text-xs text-zinc-400">
-              暂无符合条件的交易记录。
+            <div class="card-box rounded-xl p-8 text-center space-y-2.5">
+              <div class="text-xs text-zinc-400">暂无符合条件的交易记录。</div>
+              ${hasAnyFilter ? '<button type="button" id="btn-empty-reset-filters" class="px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-medium smooth-transition">重置筛选条件</button>' : ''}
             </div>`;
+          const resetBtn = document.getElementById('btn-empty-reset-filters');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              state.filter = 'all';
+              state.filterYear = '';
+              state.filterMonth = '';
+              state.filterDay = '';
+              state.searchQuery = '';
+              els.filterYear.value = '';
+              els.filterMonth.value = '';
+              els.filterDay.value = '';
+              els.inputSearch.value = '';
+              document.querySelectorAll('.filter-chip').forEach(b => {
+                b.className = b.getAttribute('data-filter') === 'all'
+                  ? 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white smooth-transition shrink-0'
+                  : 'filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-600 border border-zinc-200 hover:bg-zinc-50 smooth-transition shrink-0';
+              });
+              renderJournalList();
+            });
+          }
           return;
         }
 
@@ -2064,7 +2545,13 @@
                 <div><span class="text-zinc-400 block text-[10px]">数量</span><strong class="text-zinc-800">${t.qty}</strong></div>
               </div>
 
-              ${t.note ? `<p class="text-xs text-zinc-500 pt-0.5">${escapeHtml(t.note)}</p>` : ''}
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <p class="text-xs text-zinc-500 min-w-0 truncate">${t.note ? escapeHtml(t.note) : ''}</p>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-edit-trade="${escapeHtml(t.id)}" class="px-2 py-1 rounded text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 smooth-transition">编辑</button>
+                  <button type="button" data-delete-trade="${escapeHtml(t.id)}" class="px-2 py-1 rounded text-[11px] font-medium text-rose-500 hover:text-rose-700 hover:bg-rose-50 smooth-transition">删除</button>
+                </div>
+              </div>
             </article>
           `;
         }).join('');
@@ -2413,6 +2900,258 @@
       els.btnConfirmOk.addEventListener('click', () => {
         if (state.pendingConfirmAction) state.pendingConfirmAction();
         closeConfirmModal();
+      });
+
+      // ==================== LOG / EDIT FINISHED TRADE MODAL ====================
+      function toLocalDatetimeInputValue(isoStr) {
+        const d = isoStr ? new Date(isoStr) : new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function setLogDirection(dir) {
+        state.logDirection = dir;
+        if (dir === 'long') {
+          els.logDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm';
+          els.logDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+        } else {
+          els.logDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-rose-600 text-white shadow-sm';
+          els.logDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-600 hover:text-zinc-900';
+        }
+        updateLogPreview();
+      }
+
+      function updateLogPreview() {
+        const entry = parseFloat(els.logEntry.value);
+        const exitP = parseFloat(els.logExit.value);
+        const qty = parseFloat(els.logQty.value);
+        const fee = parseFloat(els.logFee.value) || 0;
+        const sl = parseFloat(els.logSl.value);
+
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exitP) || exitP <= 0 || !Number.isFinite(qty) || qty <= 0) {
+          els.logPreviewPnl.textContent = '--';
+          els.logPreviewPnl.className = 'text-base font-bold text-zinc-400';
+          els.logPreviewR.textContent = '';
+          return;
+        }
+        const gross = state.logDirection === 'long' ? (exitP - entry) * qty : (entry - exitP) * qty;
+        const net = gross - fee;
+        els.logPreviewPnl.textContent = fmtSigned(net);
+        els.logPreviewPnl.className = `text-base font-bold ${net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-zinc-900'}`;
+
+        if (Number.isFinite(sl) && sl > 0 && Math.abs(entry - sl) > 0) {
+          const risk = Math.abs(entry - sl) * qty + fee;
+          const rMult = risk > 0 ? net / risk : 0;
+          els.logPreviewR.textContent = `(${rMult >= 0 ? '+' : ''}${rMult.toFixed(2)}R)`;
+        } else {
+          els.logPreviewR.textContent = '';
+        }
+      }
+
+      function openLogTradeModal(options = {}) {
+        const { fromCalc = false, trade = null } = options;
+        state.editingTradeId = trade ? trade.id : null;
+        els.logModalTitle.textContent = trade ? '编辑交易记录' : '记录已结束交易';
+
+        if (trade) {
+          els.logSymbol.value = trade.symbol || '';
+          setLogDirection(trade.direction || 'long');
+          els.logEntry.value = trade.entry || '';
+          els.logExit.value = trade.exitPrice || '';
+          els.logQty.value = trade.qty || '';
+          els.logFee.value = trade.actualFee ?? trade.estFee ?? 0;
+          els.logSl.value = trade.sl || '';
+          els.logTp.value = trade.tp || '';
+          els.logVerdict.value = trade.verdict || 'correct_plan';
+          els.logClosedAt.value = toLocalDatetimeInputValue(trade.closedAt || trade.createdAt);
+          els.logStrategy.value = trade.strategy || '';
+          els.logNote.value = trade.note || '';
+        } else if (fromCalc) {
+          const m = computePlanMetrics();
+          const buyFee = parseFloat(els.inputFee.value) || 0;
+          const sellFee = parseFloat(els.inputSellFee.value) || 0;
+          const estFee = (m && m.valid) ? Number(((m.feeAtTp + m.feeAtSl) / 2).toFixed(2)) : (state.feeMode === 'fixed' ? (buyFee + sellFee) : 0);
+          els.logSymbol.value = (els.inputSymbol.value || els.chartSymbolInput.value || '').trim().toUpperCase();
+          setLogDirection(state.direction);
+          els.logEntry.value = els.inputEntry.value || '';
+          els.logExit.value = '';
+          els.logQty.value = els.inputQty.value || '';
+          els.logFee.value = estFee;
+          els.logSl.value = els.inputSl.value || '';
+          els.logTp.value = els.inputTp.value || '';
+          els.logVerdict.value = 'correct_plan';
+          els.logClosedAt.value = toLocalDatetimeInputValue();
+          els.logStrategy.value = '';
+          els.logNote.value = '';
+        } else {
+          const buyFee = parseFloat(els.inputFee.value) || 0;
+          const sellFee = parseFloat(els.inputSellFee.value) || 0;
+          els.logSymbol.value = (els.chartSymbolInput.value || '').trim().toUpperCase();
+          setLogDirection('long');
+          els.logEntry.value = '';
+          els.logExit.value = '';
+          els.logQty.value = '';
+          els.logFee.value = state.feeMode === 'fixed' ? (buyFee + sellFee) : 0;
+          els.logSl.value = '';
+          els.logTp.value = '';
+          els.logVerdict.value = 'correct_plan';
+          els.logClosedAt.value = toLocalDatetimeInputValue();
+          els.logStrategy.value = '';
+          els.logNote.value = '';
+        }
+
+        // Quick exit pills
+        const tpVal = parseFloat(els.logTp.value);
+        const slVal = parseFloat(els.logSl.value);
+        const hasTp = Number.isFinite(tpVal) && tpVal > 0;
+        const hasSl = Number.isFinite(slVal) && slVal > 0;
+        const hasLast = Number.isFinite(state.lastClose) && state.lastClose > 0;
+        els.btnLogExitTp.classList.toggle('hidden', !hasTp);
+        if (hasTp) els.btnLogExitTp.textContent = `止盈价 ${fmtPrice(tpVal)}`;
+        els.btnLogExitSl.classList.toggle('hidden', !hasSl);
+        if (hasSl) els.btnLogExitSl.textContent = `止损价 ${fmtPrice(slVal)}`;
+        els.btnLogExitLast.classList.toggle('hidden', !hasLast);
+        if (hasLast) els.btnLogExitLast.textContent = `现价 ${fmtPrice(state.lastClose)}`;
+        els.logQuickExitBar.classList.toggle('hidden', !(hasTp || hasSl || hasLast));
+
+        updateLogPreview();
+        els.modalLogTrade.classList.remove('hidden');
+      }
+
+      function closeLogTradeModal() {
+        state.editingTradeId = null;
+        els.modalLogTrade.classList.add('hidden');
+      }
+
+      if (els.btnOpenLogFromCalc) els.btnOpenLogFromCalc.addEventListener('click', () => openLogTradeModal({ fromCalc: true }));
+      if (els.btnOpenLogFromJournal) els.btnOpenLogFromJournal.addEventListener('click', () => openLogTradeModal({ fromCalc: false }));
+      if (els.btnCloseLogModal) els.btnCloseLogModal.addEventListener('click', closeLogTradeModal);
+      if (els.btnCancelLogModal) els.btnCancelLogModal.addEventListener('click', closeLogTradeModal);
+      if (els.logDirLong) els.logDirLong.addEventListener('click', () => setLogDirection('long'));
+      if (els.logDirShort) els.logDirShort.addEventListener('click', () => setLogDirection('short'));
+
+      [els.logEntry, els.logExit, els.logQty, els.logFee, els.logSl].forEach(inp => {
+        if (inp) inp.addEventListener('input', updateLogPreview);
+      });
+
+      if (els.btnLogExitTp) els.btnLogExitTp.addEventListener('click', () => {
+        els.logExit.value = els.logTp.value;
+        els.logVerdict.value = 'correct_plan';
+        updateLogPreview();
+      });
+      if (els.btnLogExitSl) els.btnLogExitSl.addEventListener('click', () => {
+        els.logExit.value = els.logSl.value;
+        els.logVerdict.value = 'wrong_sl';
+        updateLogPreview();
+      });
+      if (els.btnLogExitLast) els.btnLogExitLast.addEventListener('click', () => {
+        if (state.lastClose) {
+          els.logExit.value = state.lastClose;
+          updateLogPreview();
+        }
+      });
+
+      if (els.btnSaveLogTrade) {
+        els.btnSaveLogTrade.addEventListener('click', () => {
+          const symbol = (els.logSymbol.value || '').trim().toUpperCase();
+          const entry = parseFloat(els.logEntry.value);
+          const exitPrice = parseFloat(els.logExit.value);
+          const qty = parseFloat(els.logQty.value);
+          const actualFee = parseFloat(els.logFee.value) || 0;
+          const sl = parseFloat(els.logSl.value) || 0;
+          const tp = parseFloat(els.logTp.value) || 0;
+
+          if (!symbol) { showToast('请填写股票/标的代码'); return; }
+          if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Number.isFinite(qty) || qty <= 0) {
+            showToast('请填写有效的入场价、出场价与数量');
+            return;
+          }
+
+          const dir = state.logDirection;
+          const gross = dir === 'long' ? (exitPrice - entry) * qty : (entry - exitPrice) * qty;
+          const realNetPnl = gross - actualFee;
+
+          let plannedRR = 0;
+          let plannedNetRisk = 0;
+          let plannedNetReward = 0;
+          let realizedR = 0;
+          if (sl > 0 && Math.abs(entry - sl) > 0) {
+            plannedNetRisk = Math.abs(entry - sl) * qty + actualFee;
+            realizedR = plannedNetRisk > 0 ? realNetPnl / plannedNetRisk : 0;
+            if (tp > 0) {
+              plannedNetReward = (dir === 'long' ? (tp - entry) : (entry - tp)) * qty - actualFee;
+              plannedRR = plannedNetRisk > 0 ? plannedNetReward / plannedNetRisk : 0;
+            }
+          }
+
+          const closedIso = els.logClosedAt.value ? new Date(els.logClosedAt.value).toISOString() : new Date().toISOString();
+          const record = {
+            id: state.editingTradeId || `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            symbol,
+            strategy: (els.logStrategy.value || '').trim(),
+            direction: dir,
+            entry,
+            qty,
+            leverage: parseFloat(els.inputLeverage.value) || 1,
+            tp,
+            sl,
+            feeMode: 'fixed',
+            feeInput: actualFee,
+            estFee: actualFee,
+            plannedRR,
+            plannedNetRisk,
+            plannedNetReward,
+            status: 'closed',
+            exits: [{ price: exitPrice, qty, fee: actualFee }],
+            exitPrice,
+            actualFee,
+            realNetPnl,
+            realizedR,
+            verdict: els.logVerdict.value || 'correct_plan',
+            note: (els.logNote.value || '').trim(),
+            createdAt: closedIso,
+            closedAt: closedIso
+          };
+
+          if (state.editingTradeId) {
+            const idx = state.trades.findIndex(t => t.id === state.editingTradeId);
+            if (idx >= 0) {
+              record.createdAt = state.trades[idx].createdAt || closedIso;
+              state.trades[idx] = record;
+            } else {
+              state.trades.unshift(record);
+            }
+            showToast('已更新交易记录');
+          } else {
+            state.trades.unshift(record);
+            showToast(`已记录 ${symbol}：${fmtSigned(realNetPnl)}`);
+          }
+
+          saveTrades();
+          closeLogTradeModal();
+          renderAllViews();
+        });
+      }
+
+      els.journalList.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-trade]');
+        if (editBtn) {
+          const id = editBtn.getAttribute('data-edit-trade');
+          const found = state.trades.find(t => t.id === id);
+          if (found) openLogTradeModal({ trade: found });
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-trade]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-delete-trade');
+          const found = state.trades.find(t => t.id === id);
+          openConfirmModal('删除交易记录', `确定要删除 ${found ? found.symbol : '这条'} 的交易记录吗？`, () => {
+            state.trades = state.trades.filter(t => t.id !== id);
+            saveTrades();
+            renderAllViews();
+            showToast('已删除该条记录');
+          });
+        }
       });
 
       els.btnLoadDemo.addEventListener('click', loadDemoData);
@@ -3092,6 +3831,10 @@
           return;
         }
 
+        const isIntraday = state.klineInterval && state.klineInterval !== '1day';
+        state.klineChart.applyOptions({
+          timeScale: { timeVisible: isIntraday, secondsVisible: false }
+        });
         state.candleSeries.setData(candles.map(c => ({
           time: c.time, open: c.open, high: c.high, low: c.low, close: c.close
         })));
@@ -3277,7 +4020,20 @@
           `;
         }).join('');
 
-        els.klineTagsOverlay.innerHTML = html;
+        const hasEntry = Number.isFinite(items[0].val) && items[0].val > 0;
+        const hasTp = Number.isFinite(items[1].val) && items[1].val > 0;
+        const hasSl = Number.isFinite(items[2].val) && items[2].val > 0;
+        let quickTpHtml = '';
+        if (hasEntry && hasSl && !hasTp) {
+          quickTpHtml = `
+            <span class="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+              <span>推算止盈:</span>
+              <button type="button" data-chart-tp-r="1.5" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">1.5R</button>
+              <button type="button" data-chart-tp-r="2" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">2R</button>
+              <button type="button" data-chart-tp-r="3" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">3R</button>
+            </span>`;
+        }
+        els.klineTagsOverlay.innerHTML = html + quickTpHtml;
       }
 
       function syncPlanLinesOnChart(m) {
@@ -3311,9 +4067,216 @@
         renderChartLineTagOverlay();
       }
 
-      function applyRealtimePriceTick(price) {
+      const CRYPTO_BASES = new Set(['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK', 'ARB', 'OP', 'SUI', 'PEPE', 'LTC', 'DOT', 'MATIC', 'TON']);
+
+      function parseCryptoPair(sym) {
+        const clean = sym.replace(/[^A-Z0-9]/g, '');
+        if (sym.includes('/') && (sym.endsWith('/USDT') || sym.endsWith('/USD'))) {
+          return sym.split('/')[0] + 'USDT';
+        }
+        if (clean.endsWith('USDT') && clean.length > 4) return clean;
+        if (CRYPTO_BASES.has(clean)) return clean + 'USDT';
+        return null;
+      }
+
+      function getIntervalSeconds(interval) {
+        if (interval === '1m') return 60;
+        if (interval === '5m') return 300;
+        if (interval === '15m') return 900;
+        if (interval === '1h') return 3600;
+        return 86400;
+      }
+
+      function getBucketTimeForInterval(tsMs, interval) {
+        const d = new Date(tsMs || Date.now());
+        if (interval === '1day') {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          return `${yyyy}-${mm}-${dd}`;
+        }
+        const step = getIntervalSeconds(interval);
+        const sec = Math.floor(d.getTime() / 1000);
+        return Math.floor(sec / step) * step;
+      }
+
+      function closeAllRealtimeSockets() {
+        if (fhPollTimer) { clearInterval(fhPollTimer); fhPollTimer = null; }
+        if (state.mmPingTimer) { clearInterval(state.mmPingTimer); state.mmPingTimer = null; }
+        if (state.fhWs) { try { state.fhWs.close(); } catch (e) {} state.fhWs = null; }
+        if (state.tdWs) { try { state.tdWs.close(); } catch (e) {} state.tdWs = null; }
+        if (state.binWs) { try { state.binWs.close(); } catch (e) {} state.binWs = null; }
+        if (state.mmWs) { try { state.mmWs.close(); } catch (e) {} state.mmWs = null; }
+      }
+
+      function updateMoomooAuthUI() {
+        const tok = (els.inputMoomooToken ? els.inputMoomooToken.value.trim() : '') || state.moomooToken;
+        if (els.moomooAuthBadge && els.btnMoomooDisconnect) {
+          if (tok) {
+            els.moomooAuthBadge.textContent = '已连接 Token';
+            els.moomooAuthBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            els.btnMoomooDisconnect.classList.remove('hidden');
+          } else {
+            els.moomooAuthBadge.textContent = '未连接';
+            els.moomooAuthBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-100 text-zinc-500';
+            els.btnMoomooDisconnect.classList.add('hidden');
+          }
+        }
+      }
+
+      function toMoomooSymbol(sym) {
+        const s = sym.trim().toUpperCase();
+        if (/^(US|HK|SH|SZ|SG|JP|AU|CA)\./.test(s)) return s;
+        if (s.endsWith('.HK')) return 'HK.' + s.replace('.HK', '').padStart(5, '0');
+        if (/^\d{4,5}$/.test(s)) return 'HK.' + s.padStart(5, '0');
+        return 'US.' + s;
+      }
+
+      async function startMoomooOAuth() {
+        try {
+          showToast('正在请求 moomoo 授权页...');
+          const redirectUri = window.location.origin + window.location.pathname;
+          const bytes = new Uint8Array(32);
+          crypto.getRandomValues(bytes);
+          const verifier = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+          const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          const stateStr = Math.random().toString(36).slice(2, 12);
+
+          let clientId = localStorage.getItem('mm_oauth_client_id');
+          if (!clientId) {
+            const regResp = await fetch('https://webapi.moomoo.com/oauth2/register', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                client_name: 'Trading Calculator PWA',
+                redirect_uris: [redirectUri],
+                grant_types: ['authorization_code', 'refresh_token'],
+                response_types: ['code'],
+                token_endpoint_auth_method: 'none'
+              })
+            });
+            const regJson = await regResp.json();
+            if (!regJson || !regJson.client_id) {
+              throw new Error(regJson && regJson.error_description ? regJson.error_description : '注册 OAuth 客户端失败');
+            }
+            clientId = regJson.client_id;
+            localStorage.setItem('mm_oauth_client_id', clientId);
+          }
+
+          localStorage.setItem('mm_pkce_verifier', verifier);
+          localStorage.setItem('mm_pkce_state', stateStr);
+          const authUrl = `https://webapi.moomoo.com/oauth2/authorize/confirm?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=quote:read&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&state=${encodeURIComponent(stateStr)}`;
+          window.location.href = authUrl;
+        } catch (err) {
+          showToast('浏览器直连授权受限，请点文档 Authorize 复制 Token 粘贴');
+        }
+      }
+
+      async function handleMoomooOAuthCallback() {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const st = params.get('state');
+        const savedState = localStorage.getItem('mm_pkce_state');
+        if (!code || !savedState || st !== savedState) return;
+
+        const verifier = localStorage.getItem('mm_pkce_verifier');
+        const clientId = localStorage.getItem('mm_oauth_client_id');
+        const redirectUri = window.location.origin + window.location.pathname;
+        try {
+          const body = new URLSearchParams({
+            grant_type: 'authorization_code',
+            code,
+            redirect_uri: redirectUri,
+            client_id: clientId,
+            code_verifier: verifier
+          });
+          const resp = await fetch('https://webapi.moomoo.com/oauth2/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString()
+          });
+          const data = await resp.json();
+          if (data && data.access_token) {
+            state.moomooToken = data.access_token;
+            state.moomooRefreshToken = data.refresh_token || '';
+            if (els.inputMoomooToken) els.inputMoomooToken.value = data.access_token;
+            if (els.selectStockProvider) els.selectStockProvider.value = 'moomoo';
+            state.stockProvider = 'moomoo';
+            savePrefs();
+            updateMoomooAuthUI();
+            showToast('moomoo 账号授权成功！');
+          }
+        } catch (e) {
+          showToast('换取 moomoo Token 失败，可手动粘贴 Token');
+        } finally {
+          localStorage.removeItem('mm_pkce_verifier');
+          localStorage.removeItem('mm_pkce_state');
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+
+      function connectMoomooRealtime(mmSym, token) {
+        closeAllRealtimeSockets();
+        try {
+          const ws = new WebSocket('wss://webapi-quote.moomoo.com/ws');
+          state.mmWs = ws;
+          ws.onopen = () => {
+            if (els.liveQuoteBadge) els.liveQuoteBadge.classList.remove('hidden');
+            setLiveBadgeMode('moomoo实时', true);
+            ws.send(JSON.stringify({
+              action: 'auth',
+              data: { auth_type: 'oauth2', authorization: `Bearer ${token}` }
+            }));
+            setTimeout(() => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                  id: 'sub-mm-1',
+                  action: 'subscribe',
+                  quote: [mmSym],
+                  ticker: [mmSym]
+                }));
+              }
+            }, 250);
+          };
+          ws.onmessage = (evt) => {
+            try {
+              const msg = JSON.parse(evt.data);
+              const t = msg.type || '';
+              if (t === 'QUOTE' && msg.data) {
+                const d = Array.isArray(msg.data) ? msg.data[0] : msg.data;
+                if (d) {
+                  if (Number.isFinite(d.prev_close_price) && d.prev_close_price > 0) state.fhPrevClose = d.prev_close_price;
+                  const p = d.last_price ?? d.cur_price;
+                  if (Number.isFinite(p) && p > 0) applyRealtimePriceTick(p, d.update_time || Date.now(), 0);
+                }
+              } else if (t === 'TICKER' && msg.data) {
+                const list = Array.isArray(msg.data) ? msg.data : (msg.data.ticker_list || [msg.data]);
+                const last = list[list.length - 1];
+                if (last && Number.isFinite(last.price) && last.price > 0) {
+                  applyRealtimePriceTick(last.price, last.time || Date.now(), last.volume || 0);
+                }
+              }
+            } catch (e) {}
+          };
+          state.mmPingTimer = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              try { ws.send(JSON.stringify({ action: 'ping' })); } catch (e) {}
+            }
+          }, 20000);
+        } catch (e) {}
+      }
+
+      function setLiveBadgeMode(modeText, isWs) {
+        if (!els.liveQuoteMode || !els.liveQuoteDot) return;
+        els.liveQuoteMode.textContent = modeText;
+        els.liveQuoteMode.className = isWs ? 'text-[10px] font-medium text-emerald-300' : 'text-[10px] font-medium text-zinc-300';
+        els.liveQuoteDot.className = isWs ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse' : 'w-1.5 h-1.5 rounded-full bg-amber-400';
+      }
+
+      function applyRealtimePriceTick(price, tsMs = Date.now(), vol = 0) {
         if (!Number.isFinite(price) || price <= 0) return;
-        state.lastClose = Number(price.toFixed(2));
+        state.lastClose = price >= 1 ? Number(price.toFixed(2)) : Number(price.toPrecision(5));
         els.klineLastClose.textContent = fmtPrice(state.lastClose);
         if (els.liveQuoteBadge && els.liveQuotePrice) {
           els.liveQuoteBadge.classList.remove('hidden');
@@ -3325,18 +4288,43 @@
           }
         }
         if (state.klineData && state.klineData.length > 0 && state.candleSeries) {
+          const interval = state.klineInterval || '1day';
+          const bucket = getBucketTimeForInterval(tsMs, interval);
           const lastBar = state.klineData[state.klineData.length - 1];
-          lastBar.close = state.lastClose;
-          if (state.lastClose > lastBar.high) lastBar.high = state.lastClose;
-          if (state.lastClose < lastBar.low) lastBar.low = state.lastClose;
+
+          let targetBar = lastBar;
+          if (bucket === lastBar.time) {
+            lastBar.close = state.lastClose;
+            if (state.lastClose > lastBar.high) lastBar.high = state.lastClose;
+            if (state.lastClose < lastBar.low) lastBar.low = state.lastClose;
+            if (vol > 0) lastBar.volume = (lastBar.volume || 0) + vol;
+          } else if (bucket > lastBar.time) {
+            targetBar = {
+              time: bucket,
+              open: state.lastClose,
+              high: state.lastClose,
+              low: state.lastClose,
+              close: state.lastClose,
+              volume: vol || 0
+            };
+            state.klineData.push(targetBar);
+          }
+
           try {
             state.candleSeries.update({
-              time: lastBar.time,
-              open: lastBar.open,
-              high: lastBar.high,
-              low: lastBar.low,
-              close: lastBar.close
+              time: targetBar.time,
+              open: targetBar.open,
+              high: targetBar.high,
+              low: targetBar.low,
+              close: targetBar.close
             });
+            if (state.volumeSeries) {
+              state.volumeSeries.update({
+                time: targetBar.time,
+                value: targetBar.volume || 0,
+                color: targetBar.close >= targetBar.open ? 'rgba(5, 150, 105, 0.22)' : 'rgba(225, 29, 72, 0.22)'
+              });
+            }
           } catch (e) {}
         }
       }
@@ -3348,98 +4336,333 @@
           const q = await res.json();
           if (q && Number.isFinite(q.pc) && q.pc > 0) state.fhPrevClose = q.pc;
           if (q && Number.isFinite(q.c) && q.c > 0) {
-            applyRealtimePriceTick(q.c);
+            applyRealtimePriceTick(q.c, (q.t ? q.t * 1000 : Date.now()), 0);
           }
         } catch (err) {}
       }
 
-      async function connectFinnhubRealtime(sym) {
-        if (fhPollTimer) {
-          clearInterval(fhPollTimer);
-          fhPollTimer = null;
-        }
+      async function connectStockRealtime(sym) {
+        closeAllRealtimeSockets();
         const fhKey = els.inputFhKey ? els.inputFhKey.value.trim() : '';
-        if (!fhKey) {
+        const tdKey = els.inputTdKey ? els.inputTdKey.value.trim() : '';
+
+        if (!fhKey && !tdKey) {
           if (els.liveQuoteBadge) els.liveQuoteBadge.classList.add('hidden');
           return;
         }
-        await fetchFinnhubQuoteOnce(sym, fhKey);
-        fhPollTimer = setInterval(() => {
-          fetchFinnhubQuoteOnce(sym, fhKey);
-        }, 4000);
+
+        if (fhKey) {
+          setLiveBadgeMode('报价', false);
+          await fetchFinnhubQuoteOnce(sym, fhKey);
+          try {
+            const ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(fhKey)}`);
+            state.fhWs = ws;
+            ws.onopen = () => {
+              setLiveBadgeMode('WS实时', true);
+              ws.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
+            };
+            ws.onmessage = (evt) => {
+              try {
+                const msg = JSON.parse(evt.data);
+                if (msg && msg.type === 'trade' && Array.isArray(msg.data) && msg.data.length > 0) {
+                  const latest = msg.data[msg.data.length - 1];
+                  if (latest && Number.isFinite(latest.p)) {
+                    applyRealtimePriceTick(latest.p, latest.t || Date.now(), latest.v || 0);
+                  }
+                }
+              } catch (e) {}
+            };
+            ws.onerror = () => { setLiveBadgeMode('轮询', false); };
+            ws.onclose = () => {
+              if (state.fhWs === ws) setLiveBadgeMode('报价', false);
+            };
+          } catch (e) {}
+          fhPollTimer = setInterval(() => fetchFinnhubQuoteOnce(sym, fhKey), 15000);
+        } else if (tdKey) {
+          try {
+            const ws = new WebSocket(`wss://ws.twelvedata.com/v1/quotes/price?apikey=${encodeURIComponent(tdKey)}`);
+            state.tdWs = ws;
+            ws.onopen = () => {
+              setLiveBadgeMode('TD实时', true);
+              ws.send(JSON.stringify({ action: 'subscribe', params: { symbols: sym } }));
+            };
+            ws.onmessage = (evt) => {
+              try {
+                const msg = JSON.parse(evt.data);
+                if (msg && msg.event === 'price' && Number.isFinite(Number(msg.price))) {
+                  applyRealtimePriceTick(Number(msg.price), (msg.timestamp ? msg.timestamp * 1000 : Date.now()), 0);
+                }
+              } catch (e) {}
+            };
+          } catch (e) {}
+        }
+      }
+
+      function connectBinanceRealtime(pair, binInterval) {
+        closeAllRealtimeSockets();
+        try {
+          const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${pair.toLowerCase()}@kline_${binInterval}`);
+          state.binWs = ws;
+          ws.onopen = () => {
+            if (els.liveQuoteBadge) els.liveQuoteBadge.classList.remove('hidden');
+            setLiveBadgeMode('WS实时', true);
+          };
+          ws.onmessage = (evt) => {
+            try {
+              const msg = JSON.parse(evt.data);
+              if (!msg || !msg.k) return;
+              const k = msg.k;
+              const closeP = parseFloat(k.c);
+              const openP = parseFloat(k.o);
+              const highP = parseFloat(k.h);
+              const lowP = parseFloat(k.l);
+              const vol = parseFloat(k.v) || 0;
+              const tVal = state.klineInterval === '1day'
+                ? getBucketTimeForInterval(k.t, '1day')
+                : Math.floor(k.t / 1000);
+
+              state.lastClose = closeP;
+              els.klineLastClose.textContent = fmtPrice(closeP);
+              if (els.liveQuoteBadge && els.liveQuotePrice) {
+                els.liveQuoteBadge.classList.remove('hidden');
+                els.liveQuotePrice.textContent = `$${fmtPrice(closeP)}`;
+              }
+              if (state.klineData && state.klineData.length > 0 && state.candleSeries) {
+                const bar = { time: tVal, open: openP, high: highP, low: lowP, close: closeP, volume: vol };
+                const last = state.klineData[state.klineData.length - 1];
+                if (last.time === tVal) {
+                  state.klineData[state.klineData.length - 1] = bar;
+                } else if (tVal > last.time) {
+                  state.klineData.push(bar);
+                }
+                state.candleSeries.update({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+                if (state.volumeSeries) {
+                  state.volumeSeries.update({
+                    time: bar.time,
+                    value: bar.volume,
+                    color: bar.close >= bar.open ? 'rgba(5, 150, 105, 0.22)' : 'rgba(225, 29, 72, 0.22)'
+                  });
+                }
+              }
+            } catch (e) {}
+          };
+        } catch (e) {}
+      }
+
+      function renderQuickTickersBar() {
+        if (!els.quickTickersBar) return;
+        const defaults = ['NVDA', 'AAPL', 'SPY', 'BTC'];
+        const combined = [...new Set([...(state.recentTickers || []), ...defaults])].slice(0, 5);
+        const cur = (els.chartSymbolInput.value || '').trim().toUpperCase();
+        els.quickTickersBar.innerHTML = combined.map(sym => {
+          const isCur = sym === cur;
+          const cls = isCur
+            ? 'px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-900 text-white'
+            : 'px-2 py-0.5 rounded text-[11px] bg-zinc-100 text-zinc-600 hover:bg-zinc-200';
+          return `<button type="button" data-quick-ticker="${escapeHtml(sym)}" class="${cls}">${escapeHtml(sym)}</button>`;
+        }).join('');
       }
 
       async function loadKlineForSymbol(symbolInput) {
         const sym = (symbolInput || els.chartSymbolInput.value || 'NVDA').trim().toUpperCase();
-        els.chartSymbolInput.value = sym;
-        if (!els.inputSymbol.value.trim()) els.inputSymbol.value = sym;
-
-        const barCount = parseInt(els.klineRangeSelect ? els.klineRangeSelect.value : '750', 10) || 750;
-        const tdKey = els.inputTdKey.value.trim();
-        if (!tdKey) {
-          state.klineData = generateSampleDailyCandles(sym, barCount);
-          els.chartSourceBadge.textContent = `${sym} · 模拟演示（非实盘，点右侧「数据源 Key」接入）`;
-          els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200';
-          renderKlineWithICT();
-          connectFinnhubRealtime(sym);
-          return;
+        const interval = els.klineIntervalSelect ? els.klineIntervalSelect.value : '1day';
+        state.klineInterval = interval;
+        if (els.klineRangeSelect) {
+          els.klineRangeSelect.classList.toggle('hidden', interval !== '1day');
         }
 
-        els.chartSourceBadge.textContent = `正在拉取 ${sym} 真实日K...`;
-        try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=${barCount}&apikey=${encodeURIComponent(tdKey)}`;
-          const resp = await fetch(url);
-          const json = await resp.json();
-          if (json && Array.isArray(json.values) && json.values.length > 0) {
-            state.klineData = json.values
-              .slice()
-              .reverse()
-              .map(v => ({
-                time: v.datetime.slice(0, 10),
-                open: parseFloat(v.open),
-                high: parseFloat(v.high),
-                low: parseFloat(v.low),
-                close: parseFloat(v.close),
+        els.chartSymbolInput.value = sym;
+        els.inputSymbol.value = sym;
+        state.recentTickers = [sym, ...(state.recentTickers || []).filter(s => s !== sym)].slice(0, 5);
+        savePrefs();
+        renderQuickTickersBar();
+
+        // 1) Check if Crypto -> Binance Public API + Live WebSocket (Zero Key!)
+        const cryptoPair = parseCryptoPair(sym);
+        if (cryptoPair) {
+          const binMap = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '1day': '1d' };
+          const binInterval = binMap[interval] || '1d';
+          els.chartSourceBadge.textContent = `正在连接 ${cryptoPair} 实时 K 线...`;
+          try {
+            const resp = await fetch(`https://api.binance.com/api/v3/klines?symbol=${cryptoPair}&interval=${binInterval}&limit=500`);
+            const rows = await resp.json();
+            if (Array.isArray(rows) && rows.length > 0) {
+              state.klineData = rows.map(r => ({
+                time: interval === '1day' ? getBucketTimeForInterval(r[0], '1day') : Math.floor(r[0] / 1000),
+                open: parseFloat(r[1]),
+                high: parseFloat(r[2]),
+                low: parseFloat(r[3]),
+                close: parseFloat(r[4]),
+                volume: parseFloat(r[5]) || 0
+              }));
+              if (state.klineData.length >= 2) {
+                state.fhPrevClose = state.klineData[state.klineData.length - 2].close;
+              }
+              els.chartSourceBadge.textContent = `${cryptoPair} · Binance 实时 (${interval})`;
+              els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+              renderKlineWithICT();
+              connectBinanceRealtime(cryptoPair, binInterval);
+              return;
+            }
+          } catch (err) {}
+        }
+
+        const barCount = interval === '1day' ? (parseInt(els.klineRangeSelect ? els.klineRangeSelect.value : '750', 10) || 750) : 300;
+        const provider = els.selectStockProvider ? els.selectStockProvider.value : 'twelvedata';
+        const tdKey = els.inputTdKey.value.trim();
+        const massiveKey = els.inputMassiveKey ? els.inputMassiveKey.value.trim() : '';
+        const mmToken = (els.inputMoomooToken ? els.inputMoomooToken.value.trim() : '') || state.moomooToken;
+
+        // 1.5) moomoo OpenAPI (if selected OR token present and no other stock key chosen)
+        if ((provider === 'moomoo' || (!tdKey && !massiveKey)) && mmToken) {
+          const mmSym = toMoomooSymbol(sym);
+          const ktypeMap = { '1m': 1, '5m': 6, '15m': 7, '1h': 9, '1day': 2 };
+          const ktype = ktypeMap[interval] || 2;
+          const numBars = Math.min(370, barCount);
+          const ext = (interval === '1m' && els.chkMoomooExt && els.chkMoomooExt.checked) ? 1 : 0;
+          els.chartSourceBadge.textContent = `正在拉取 ${mmSym} moomoo 实盘K线...`;
+          try {
+            const url = `https://webapi.moomoo.com/api/v1.0/quote/${encodeURIComponent(mmSym)}/cur-kline?num=${numBars}&ktype=${ktype}&autype=1&extended_time=${ext}`;
+            const resp = await fetch(url, {
+              headers: { 'Authorization': `Bearer ${mmToken}` }
+            });
+            const json = await resp.json();
+            if (json && json.ret_code === 0 && json.data && Array.isArray(json.data.kline_list) && json.data.kline_list.length > 0) {
+              state.klineData = json.data.kline_list.map(v => ({
+                time: interval === '1day' ? getBucketTimeForInterval(v.time_key, '1day') : Math.floor(v.time_key / 1000),
+                open: parseFloat(v.open_price),
+                high: parseFloat(v.high_price),
+                low: parseFloat(v.low_price),
+                close: parseFloat(v.close_price),
                 volume: parseFloat(v.volume) || 0
               }));
-            els.chartSourceBadge.textContent = `${sym} · 实盘日K (Twelve Data)`;
-            els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
-            renderKlineWithICT();
-            connectFinnhubRealtime(sym);
-            showToast(`已加载 ${sym} 真实日K数据`);
-          } else {
-            const msg = (json && json.message) ? json.message : '未获取到数据';
-            els.chartSourceBadge.textContent = `拉取失败，已切回示例 (${msg})`;
-            state.klineData = generateSampleDailyCandles(sym, barCount);
-            renderKlineWithICT();
-            showToast(`接口提示: ${msg}`);
+              if (state.klineData.length >= 2) {
+                state.fhPrevClose = state.klineData[state.klineData.length - 2].close;
+              }
+              els.chartSourceBadge.textContent = `${mmSym} · moomoo 实盘 (${interval})`;
+              els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+              renderKlineWithICT();
+              connectMoomooRealtime(mmSym, mmToken);
+              return;
+            } else if (json && json.ret_msg) {
+              showToast(`moomoo 提示: ${json.ret_msg}`);
+            }
+          } catch (err) {
+            showToast('moomoo 接口直连失败或 Token 已过期，已切换备用');
           }
-        } catch (err) {
-          els.chartSourceBadge.textContent = '网络或跨域受限，已切回示例日K';
-          state.klineData = generateSampleDailyCandles(sym, barCount);
-          renderKlineWithICT();
-          showToast('直连受限，已显示示例日K');
         }
+
+        // 2) Massive (Polygon.io) US Stock Aggregates
+        if (provider === 'massive' && massiveKey) {
+          els.chartSourceBadge.textContent = `正在拉取 ${sym} 实时K线 (Massive)...`;
+          try {
+            const spanMap = { '1m': [1, 'minute', 5], '5m': [5, 'minute', 14], '15m': [15, 'minute', 30], '1h': [1, 'hour', 90], '1day': [1, 'day', Math.ceil(barCount * 1.45)] };
+            const [mult, span, lookbackDays] = spanMap[interval] || spanMap['1day'];
+            const toD = new Date();
+            const fromD = new Date(Date.now() - lookbackDays * 86400000);
+            const fmtD = (d) => d.toISOString().slice(0, 10);
+            const url = `https://api.massive.com/v2/aggs/ticker/${encodeURIComponent(sym)}/range/${mult}/${span}/${fmtD(fromD)}/${fmtD(toD)}?adjusted=true&sort=asc&limit=5000&apiKey=${encodeURIComponent(massiveKey)}`;
+            const resp = await fetch(url);
+            const json = await resp.json();
+            if (json && Array.isArray(json.results) && json.results.length > 0) {
+              state.klineData = json.results.map(v => ({
+                time: interval === '1day' ? getBucketTimeForInterval(v.t, '1day') : Math.floor(v.t / 1000),
+                open: v.o, high: v.h, low: v.l, close: v.c, volume: v.v || 0
+              }));
+              els.chartSourceBadge.textContent = `${sym} · 实盘 ${interval} (Massive)`;
+              els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+              renderKlineWithICT();
+              connectStockRealtime(sym);
+              return;
+            }
+          } catch (err) {}
+        }
+
+        // 3) Twelve Data US Stock Historical + Intraday
+        if (tdKey) {
+          const tdIntervalMap = { '1m': '1min', '5m': '5min', '15m': '15min', '1h': '1h', '1day': '1day' };
+          const tdInterval = tdIntervalMap[interval] || '1day';
+          els.chartSourceBadge.textContent = `正在拉取 ${sym} (${interval})...`;
+          try {
+            const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${tdInterval}&outputsize=${barCount}&apikey=${encodeURIComponent(tdKey)}`;
+            const resp = await fetch(url);
+            const json = await resp.json();
+            if (json && Array.isArray(json.values) && json.values.length > 0) {
+              state.klineData = json.values
+                .slice()
+                .reverse()
+                .map(v => ({
+                  time: interval === '1day' ? v.datetime.slice(0, 10) : Math.floor(new Date(v.datetime.replace(' ', 'T')).getTime() / 1000),
+                  open: parseFloat(v.open),
+                  high: parseFloat(v.high),
+                  low: parseFloat(v.low),
+                  close: parseFloat(v.close),
+                  volume: parseFloat(v.volume) || 0
+                }));
+              els.chartSourceBadge.textContent = `${sym} · 实盘 ${interval} (Twelve Data)`;
+              els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+              renderKlineWithICT();
+              connectStockRealtime(sym);
+              showToast(`已加载 ${sym} (${interval}) 实盘数据`);
+              return;
+            } else {
+              const msg = (json && json.message) ? json.message : '未获取到数据';
+              showToast(`接口提示: ${msg}`);
+            }
+          } catch (err) {
+            showToast('直连受限，已显示示例数据');
+          }
+        }
+
+        // 4) Fallback Demo Data + Still Connect Realtime WS if Finnhub Key exists
+        state.klineData = generateSampleDailyCandles(sym, barCount);
+        els.chartSourceBadge.textContent = `${sym} · 模拟演示（填 Key 接入美股实盘，或搜 BTC 免 Key 看实盘）`;
+        els.chartSourceBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200';
+        renderKlineWithICT();
+        connectStockRealtime(sym);
       }
 
       // K-line Event Listeners
       els.btnLoadKline.addEventListener('click', () => loadKlineForSymbol(els.chartSymbolInput.value));
+      if (els.klineIntervalSelect) {
+        els.klineIntervalSelect.addEventListener('change', () => loadKlineForSymbol(els.chartSymbolInput.value));
+      }
       els.klineRangeSelect.addEventListener('change', () => loadKlineForSymbol(els.chartSymbolInput.value));
       els.chartSymbolInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') loadKlineForSymbol(els.chartSymbolInput.value);
       });
-      document.querySelectorAll('[data-quick-ticker]').forEach(btn => {
-        btn.addEventListener('click', () => {
+      if (els.quickTickersBar) {
+        els.quickTickersBar.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-quick-ticker]');
+          if (!btn) return;
           const sym = btn.getAttribute('data-quick-ticker');
-          els.inputSymbol.value = sym;
           loadKlineForSymbol(sym);
         });
-      });
+      }
       els.btnToggleTdKey.addEventListener('click', () => {
         els.tdKeyDrawer.classList.toggle('hidden');
       });
+      if (els.btnMoomooOauth) {
+        els.btnMoomooOauth.addEventListener('click', startMoomooOAuth);
+      }
+      if (els.btnMoomooDisconnect) {
+        els.btnMoomooDisconnect.addEventListener('click', () => {
+          state.moomooToken = '';
+          state.moomooRefreshToken = '';
+          if (els.inputMoomooToken) els.inputMoomooToken.value = '';
+          savePrefs();
+          updateMoomooAuthUI();
+          closeAllRealtimeSockets();
+          loadKlineForSymbol(els.chartSymbolInput.value);
+          showToast('已断开 moomoo 行情授权');
+        });
+      }
       els.btnSaveTdKey.addEventListener('click', () => {
+        if (els.inputMoomooToken && els.inputMoomooToken.value.trim() && els.selectStockProvider) {
+          state.moomooToken = els.inputMoomooToken.value.trim();
+        }
         savePrefs();
+        updateMoomooAuthUI();
         els.tdKeyDrawer.classList.add('hidden');
         loadKlineForSymbol(els.chartSymbolInput.value);
       });
@@ -3595,14 +4818,93 @@
         return bestKey;
       }
 
+      function setPickMode(mode) {
+        state.pickMode = state.pickMode === mode ? null : mode;
+        document.querySelectorAll('.pick-mode-btn').forEach(btn => {
+          const m = btn.getAttribute('data-pick-mode');
+          const active = m === state.pickMode;
+          if (m === 'entry') {
+            btn.className = active
+              ? 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-900 text-white shadow-sm smooth-transition'
+              : 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200 smooth-transition';
+          } else if (m === 'sl') {
+            btn.className = active
+              ? 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-600 text-white shadow-sm smooth-transition'
+              : 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 smooth-transition';
+          } else if (m === 'tp') {
+            btn.className = active
+              ? 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white shadow-sm smooth-transition'
+              : 'pick-mode-btn px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 smooth-transition';
+          }
+        });
+        if (els.pickModeHint) {
+          if (state.pickMode) {
+            const labelMap = { entry: '入场价', sl: '止损位', tp: '止盈位' };
+            els.pickModeHint.textContent = `轻点图表即可设${labelMap[state.pickMode]}`;
+            els.pickModeHint.classList.remove('hidden');
+            els.klineContainer.style.cursor = 'crosshair';
+          } else {
+            els.pickModeHint.classList.add('hidden');
+            els.klineContainer.style.cursor = '';
+          }
+        }
+      }
+
+      document.querySelectorAll('.pick-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setPickMode(btn.getAttribute('data-pick-mode'));
+        });
+      });
+
+      if (els.btnFixDir) {
+        els.btnFixDir.addEventListener('click', () => {
+          const nextDir = state.direction === 'long' ? 'short' : 'long';
+          setDirection(nextDir);
+          showToast(nextDir === 'long' ? '已切换为做多 Long' : '已切换为做空 Short');
+        });
+      }
+
+      if (els.btnGoRulesCap) {
+        els.btnGoRulesCap.addEventListener('click', () => {
+          switchTab('rules');
+          if (els.ruleFixedCapital) els.ruleFixedCapital.focus();
+        });
+      }
+
+      function updateDragHud(lineKey, price) {
+        if (!els.klineDragHud) return;
+        const nameMap = { entry: '入场', sl: '止损', tp: '止盈' };
+        const m = computePlanMetrics();
+        const rrStr = (m && m.valid && Number.isFinite(m.actualRR)) ? ` · 盈亏比 ${m.actualRR.toFixed(2)} : 1` : '';
+        els.klineDragHud.textContent = `调整${nameMap[lineKey]}: ${fmtPrice(price)}${rrStr}`;
+        els.klineDragHud.classList.remove('hidden');
+      }
+
       els.klineContainer.addEventListener('pointerdown', (e) => {
         if (e.target && e.target.closest && e.target.closest('[data-chart-cancel]')) return;
         if (e.button === 2) return;
         cancelLongPress();
 
+        if (state.pickMode) {
+          const pickedPrice = getChartPriceAtClientY(e.clientY);
+          if (Number.isFinite(pickedPrice) && pickedPrice > 0) {
+            const labelMap = { entry: '入场价', sl: '止损位', tp: '止盈位' };
+            if (state.pickMode === 'entry') els.inputEntry.value = pickedPrice;
+            else if (state.pickMode === 'sl') els.inputSl.value = pickedPrice;
+            else if (state.pickMode === 'tp') els.inputTp.value = pickedPrice;
+            autoDetectDirectionFromEntrySl();
+            renderCalculation();
+            if (navigator.vibrate) try { navigator.vibrate(10); } catch (err) {}
+            showToast(`已设${labelMap[state.pickMode]}: ${pickedPrice}`);
+            setPickMode(null);
+          }
+          return;
+        }
+
         const hitKey = hitTestPlanLine(e.clientY);
         if (hitKey) {
           state.draggingLine = hitKey;
+          if (navigator.vibrate) try { navigator.vibrate(10); } catch (err) {}
           if (state.klineChart) {
             state.klineChart.applyOptions({ handleScroll: false, handleScale: false });
           }
@@ -3627,7 +4929,13 @@
             else if (state.draggingLine === 'tp') els.inputTp.value = newPrice;
             autoDetectDirectionFromEntrySl();
             renderCalculation();
+            updateDragHud(state.draggingLine, newPrice);
           }
+          return;
+        }
+
+        if (state.pickMode) {
+          els.klineContainer.style.cursor = 'crosshair';
           return;
         }
 
@@ -3645,6 +4953,7 @@
         cancelLongPress();
         if (state.draggingLine) {
           state.draggingLine = null;
+          if (els.klineDragHud) els.klineDragHud.classList.add('hidden');
           if (state.klineChart) {
             state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
           }
@@ -3705,6 +5014,15 @@
       });
 
       els.klineTagsOverlay.addEventListener('click', (e) => {
+        const tpRBtn = e.target.closest('[data-chart-tp-r]');
+        if (tpRBtn) {
+          const rVal = parseFloat(tpRBtn.getAttribute('data-chart-tp-r'));
+          if (Number.isFinite(rVal)) {
+            applyTargetR(rVal);
+            showToast(`已按 ${rVal}R 推算止盈位`);
+          }
+          return;
+        }
         const btn = e.target.closest('[data-chart-cancel]');
         if (!btn) return;
         const key = btn.getAttribute('data-chart-cancel');
@@ -3835,6 +5153,8 @@
               totalCapital: els.inputTotalCapital.value,
               totalCash: els.inputTotalCash.value,
               tdApiKey: els.inputTdKey.value.trim(),
+              massiveApiKey: els.inputMassiveKey ? els.inputMassiveKey.value.trim() : '',
+              stockProvider: els.selectStockProvider ? els.selectStockProvider.value : 'twelvedata',
               fhApiKey: els.inputFhKey ? els.inputFhKey.value.trim() : ''
             },
             trades: state.trades,
@@ -3875,6 +5195,8 @@
             if (data.prefs.totalCapital !== undefined) els.inputTotalCapital.value = data.prefs.totalCapital;
             if (data.prefs.totalCash !== undefined) els.inputTotalCash.value = data.prefs.totalCash;
             if (data.prefs.tdApiKey) els.inputTdKey.value = data.prefs.tdApiKey;
+            if (data.prefs.massiveApiKey && els.inputMassiveKey) els.inputMassiveKey.value = data.prefs.massiveApiKey;
+            if (data.prefs.stockProvider && els.selectStockProvider) els.selectStockProvider.value = data.prefs.stockProvider;
             if (data.prefs.fhApiKey && els.inputFhKey) els.inputFhKey.value = data.prefs.fhApiKey;
           }
           if (Array.isArray(data.trades)) {
@@ -3928,9 +5250,12 @@
       els.btnCloudPull.addEventListener('click', () => pullFromCloud(false));
 
       loadStorage();
+      updateMoomooAuthUI();
       updateCloudUI();
       fbInitPromise = initFirebaseFromConfig(BUILTIN_FIREBASE_CONFIG);
-      loadKlineForSymbol(els.chartSymbolInput.value);
+      handleMoomooOAuthCallback().then(() => {
+        loadKlineForSymbol(els.chartSymbolInput.value);
+      });
       renderCalculation();
       renderAllViews();
     })();
