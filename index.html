@@ -162,7 +162,6 @@
           <!-- Lightweight Charts Canvas (Much Larger!) -->
           <div id="kline-chart-wrapper" class="relative w-full h-[420px] sm:h-[520px] lg:h-[560px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white smooth-transition">
             <div id="kline-chart-container" class="select-none touch-pan-x touch-pan-y w-full h-full"></div>
-            <div id="kline-line-tags-overlay" class="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 overflow-hidden"></div>
           </div>
 
           <!-- Optional Sub-Pane Chart for RSI / MACD -->
@@ -1041,7 +1040,6 @@
         chartPanelBody: document.getElementById('chart-panel-body'),
         klineWrapper: document.getElementById('kline-chart-wrapper'),
         klineContainer: document.getElementById('kline-chart-container'),
-        klineTagsOverlay: document.getElementById('kline-line-tags-overlay'),
         radialBackdrop: document.getElementById('radial-price-backdrop'),
         radialMenu: document.getElementById('radial-price-menu'),
         radialPriceVal: document.getElementById('radial-price-val'),
@@ -2783,7 +2781,8 @@
           },
           timeScale: {
             borderColor: '#E4E4E7',
-            timeVisible: false
+            timeVisible: false,
+            rightOffset: 6
           }
         });
 
@@ -2834,12 +2833,10 @@
         }
 
         chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-          renderChartLineTagOverlay();
           if (state.subChart && range) {
             try { state.subChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
           }
         });
-        els.klineContainer.addEventListener('wheel', () => requestAnimationFrame(renderChartLineTagOverlay), { passive: true });
 
         state.klineChart = chart;
         state.candleSeries = candleSeries;
@@ -3218,7 +3215,7 @@
         if (candles.length > 140) {
           state.klineChart.timeScale().setVisibleLogicalRange({
             from: candles.length - 120,
-            to: candles.length + 10
+            to: candles.length + 6
           });
         } else {
           state.klineChart.timeScale().fitContent();
@@ -3241,62 +3238,11 @@
         return null;
       }
 
-      function renderChartLineTagOverlay() {
-        if (!els.klineTagsOverlay) return;
-
-        // Measure the exact width of the right price scale so our tags sit immediately to its left without covering price numbers
-        let priceAxisWidth = 54;
-        if (state.klineChart && typeof state.klineChart.priceScale === 'function') {
-          try {
-            const w = state.klineChart.priceScale('right').width();
-            if (Number.isFinite(w) && w > 20) priceAxisWidth = Math.round(w);
-          } catch (e) {}
-        }
-
-        const rawItems = [
-          { key: 'entry', label: '入场', val: parseFloat(els.inputEntry.value), cls: 'bg-zinc-900/75 text-white border-zinc-700/70' },
-          { key: 'tp', label: '止盈', val: parseFloat(els.inputTp.value), cls: 'bg-emerald-600/75 text-white border-emerald-500/70' },
-          { key: 'sl', label: '止损', val: parseFloat(els.inputSl.value), cls: 'bg-rose-600/75 text-white border-rose-500/70' }
-        ];
-
-        const containerH = els.klineContainer ? els.klineContainer.clientHeight : 420;
-        const positioned = [];
-
-        rawItems.forEach(item => {
-          if (!Number.isFinite(item.val) || item.val <= 0) return;
-          const y = getPriceCoordinateY(item.val);
-          if (y === null || y < 8 || y > containerH - 28) return;
-          positioned.push({ ...item, y, drawY: y });
-        });
-
-        // Sort top-to-bottom and nudge apart if two labels are vertically too close (< 20px)
-        positioned.sort((a, b) => a.y - b.y);
-        for (let i = 1; i < positioned.length; i++) {
-          if (positioned[i].drawY - positioned[i - 1].drawY < 20) {
-            positioned[i].drawY = Math.min(containerH - 28, positioned[i - 1].drawY + 20);
-          }
-        }
-
-        const html = positioned.map(item => `
-          <div style="top: ${item.drawY.toFixed(1)}px; right: ${priceAxisWidth + 4}px;"
-            class="pointer-events-auto absolute -translate-y-1/2 inline-flex items-center gap-0.5 pl-1.5 pr-1 py-0.5 rounded border backdrop-blur-[2px] shadow-sm text-[10px] font-semibold tabular-nums leading-none ${item.cls}">
-            <span>${item.label} ${fmtPrice(item.val)}</span>
-            <button type="button" data-chart-cancel="${item.key}" title="取消${item.label}"
-              class="w-3.5 h-3.5 rounded hover:bg-black/25 flex items-center justify-center text-white/90 hover:text-white leading-none">
-              ×
-            </button>
-          </div>
-        `).join('');
-
-        els.klineTagsOverlay.innerHTML = html;
-      }
-
       function syncPlanLinesOnChart(m) {
         if (!state.candleSeries) {
           if (state.klineData && state.klineData.length > 0) {
             drawFallbackCanvasKline(state.klineData, detectICT(state.klineData));
           }
-          renderChartLineTagOverlay();
           return;
         }
         clearPriceLines(state.planPriceLines);
@@ -3319,7 +3265,6 @@
             price: tp, color: '#059669', lineWidth: 1.5, lineStyle: 0, axisLabelVisible: true, title: ''
           }));
         }
-        renderChartLineTagOverlay();
       }
 
       function applyRealtimePriceTick(price) {
@@ -3627,7 +3572,6 @@
         // Hover cursor hint on desktop when near a line
         const hoverHit = hitTestPlanLine(e.clientY);
         els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
-        if (e.buttons) renderChartLineTagOverlay();
       });
 
       const endDragOrTap = (e) => {
@@ -3705,18 +3649,6 @@
           renderCalculation();
           showToast(`已填入推荐股数: ${q}`);
         }
-      });
-
-      els.klineTagsOverlay.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-chart-cancel]');
-        if (!btn) return;
-        const key = btn.getAttribute('data-chart-cancel');
-        if (key === 'entry') els.inputEntry.value = '';
-        else if (key === 'sl') els.inputSl.value = '';
-        else if (key === 'tp') els.inputTp.value = '';
-        renderCalculation();
-        const map = { entry: '入场价', sl: '止损位', tp: '止盈位' };
-        showToast(`已取消${map[key]}`);
       });
 
       els.btnClearPlanLines.addEventListener('click', () => {
