@@ -144,6 +144,12 @@
 
         <!-- Right: Drawing Tools + Indicators + Use Last Price + Landscape/Fullscreen -->
         <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-open-struct-sheet" type="button" title="SMC / ICT / 支撑阻力结构"
+            class="px-2 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-amber-400 flex items-center gap-1 smooth-transition">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span>结构</span>
+          </button>
+
           <button id="btn-open-draw-sheet" type="button" title="画线工具（也可双击图表打开）"
             class="px-2 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-sky-400 flex items-center gap-1 smooth-transition">
             <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
@@ -809,6 +815,67 @@
     </div>
   </div>
 
+  <!-- ==================== SMC / ICT / SSR STRUCTURE SHEET ==================== -->
+  <div id="modal-structures" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#161920] rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-zinc-700 space-y-3.5 max-h-[82dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold text-white">SMC / ICT / 支撑阻力结构</span>
+          <span id="struct-count-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 tabular-nums">0 开启</span>
+          <button id="btn-reset-structures" type="button" class="text-[11px] text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800">全部关闭</button>
+        </div>
+        <button id="btn-close-struct-sheet" type="button" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-semibold text-zinc-400 block">SMC 聪明钱结构（BOS / CHoCH / OB / 摆动结构）</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-struct-toggle="bosChoch" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>BOS / CHoCH 结构线</span>
+            <span class="text-[10px] opacity-70">SMC</span>
+          </button>
+          <button type="button" data-struct-toggle="ob" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>Order Block 订单块</span>
+            <span class="text-[10px] opacity-70">供需区</span>
+          </button>
+          <button type="button" data-struct-toggle="swings" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>HH/HL/LH/LL 拐点</span>
+            <span class="text-[10px] opacity-70">波段</span>
+          </button>
+          <button type="button" data-struct-toggle="pdZone" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>溢价 / 折价区间</span>
+            <span class="text-[10px] opacity-70">P/D</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 pt-1 border-t border-zinc-800">
+        <span class="text-[11px] font-semibold text-zinc-400 block">ICT 机构订单流（FVG / BSL·SSL / OTE）</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-struct-toggle="fvg" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            FVG 缺口
+          </button>
+          <button type="button" data-struct-toggle="liq" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            BSL/SSL 流动性
+          </button>
+          <button type="button" data-struct-toggle="ote" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            OTE 0.618-0.705
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 pt-1 border-t border-zinc-800">
+        <span class="text-[11px] font-semibold text-zinc-400 block">关键支撑与阻力位（SSR / S&amp;R）</span>
+        <button type="button" data-struct-toggle="ssr" class="struct-toggle w-full px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+          <span>SSR 自动关键支撑 / 阻力水平带</span>
+          <span class="text-[10px] opacity-70">支撑阻力</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== DOUBLE-CLICK DRAWING TOOLS SHEET ==================== -->
   <div id="modal-draw-tools" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-[#161920] rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-zinc-700 space-y-3.5">
@@ -1013,7 +1080,7 @@
         klineData: [],
         klinePriceLines: [],
         planPriceLines: [],
-        ict: { fvg: false, liq: false, ote: false, ema: false },
+        struct: { bosChoch: false, ob: false, swings: false, pdZone: false, fvg: false, liq: false, ote: false, ssr: false },
         tech: {
           ma: true, ema: false, vwap: false, boll: false, supertrend: false, sar: false,
           macd: false, rsi: false, kdj: false, atr: false, obv: false
@@ -1039,7 +1106,9 @@
         drawings: [], // persisted in price-time coordinates so they zoom/pan with K-lines!
         drawUndoStack: [],
         activeDraft: null,
+        awaitingSecondClick: false,
         selectedDrawingId: null,
+        draggingDrawing: null, // { id, mode: 'p0' | 'p1' | 'move', startLogical, startPrice, origPoints }
         qtyManuallyEdited: false,
         fbUser: null,
         fbDb: null,
@@ -1214,6 +1283,10 @@
         btnDrawUndo: document.getElementById('btn-draw-undo'),
         btnDrawDelSelected: document.getElementById('btn-draw-del-selected'),
         btnDrawDone: document.getElementById('btn-draw-done'),
+        btnOpenStructSheet: document.getElementById('btn-open-struct-sheet'),
+        modalStructures: document.getElementById('modal-structures'),
+        btnCloseStructSheet: document.getElementById('btn-close-struct-sheet'),
+        structCountBadge: document.getElementById('struct-count-badge'),
         btnOpenDrawSheet: document.getElementById('btn-open-draw-sheet'),
         modalDrawTools: document.getElementById('modal-draw-tools'),
         btnCloseDrawSheet: document.getElementById('btn-close-draw-sheet'),
@@ -2552,6 +2625,373 @@
         return { dif, dea, hist };
       }
 
+      function detectStructures(candles) {
+        const len = candles.length;
+        if (len < 10) {
+          return { structures: [], orderBlocks: [], fvgs: [], liquidity: [], ote: null, ssrLevels: [] };
+        }
+
+        // 1. Identify swing highs & swing lows (window = 2)
+        const swingHighs = [];
+        const swingLows = [];
+        for (let i = 2; i < len - 2; i++) {
+          const h = candles[i].high;
+          if (h >= candles[i - 1].high && h >= candles[i - 2].high && h >= candles[i + 1].high && h >= candles[i + 2].high) {
+            swingHighs.push({ idx: i, price: h, time: candles[i].time });
+          }
+          const l = candles[i].low;
+          if (l <= candles[i - 1].low && l <= candles[i - 2].low && l <= candles[i + 1].low && l <= candles[i + 2].low) {
+            swingLows.push({ idx: i, price: l, time: candles[i].time });
+          }
+        }
+
+        // 2. Detect SMC BOS & CHoCH over recent 140 bars
+        const structures = [];
+        const orderBlocks = [];
+        const startScan = Math.max(5, len - 140);
+        let trendDir = 1; // 1 = bullish, -1 = bearish
+        let lastHigh = null;
+        let lastLow = null;
+
+        for (let i = startScan; i < len; i++) {
+          const prevHighs = swingHighs.filter(s => s.idx < i);
+          const prevLows = swingLows.filter(s => s.idx < i);
+          const candHigh = prevHighs.length ? prevHighs[prevHighs.length - 1] : null;
+          const candLow = prevLows.length ? prevLows[prevLows.length - 1] : null;
+
+          if (candHigh && candHigh !== lastHigh && candles[i].close > candHigh.price) {
+            const isChoch = trendDir === -1;
+            structures.push({
+              kind: isChoch ? 'CHoCH' : 'BOS',
+              dir: 'bull',
+              price: candHigh.price,
+              startIdx: candHigh.idx,
+              endIdx: i
+            });
+            // Bullish Order Block: last bearish candle before the impulsive move
+            let obBar = candles[Math.max(0, i - 1)];
+            for (let k = i - 1; k >= Math.max(0, candHigh.idx); k--) {
+              if (candles[k].close < candles[k].open) { obBar = candles[k]; break; }
+            }
+            orderBlocks.push({
+              dir: 'bull',
+              top: obBar.high,
+              bottom: obBar.low,
+              startIdx: candHigh.idx
+            });
+            trendDir = 1;
+            lastHigh = candHigh;
+          }
+
+          if (candLow && candLow !== lastLow && candles[i].close < candLow.price) {
+            const isChoch = trendDir === 1;
+            structures.push({
+              kind: isChoch ? 'CHoCH' : 'BOS',
+              dir: 'bear',
+              price: candLow.price,
+              startIdx: candLow.idx,
+              endIdx: i
+            });
+            // Bearish Order Block: last bullish candle before the impulsive drop
+            let obBar = candles[Math.max(0, i - 1)];
+            for (let k = i - 1; k >= Math.max(0, candLow.idx); k--) {
+              if (candles[k].close > candles[k].open) { obBar = candles[k]; break; }
+            }
+            orderBlocks.push({
+              dir: 'bear',
+              top: obBar.high,
+              bottom: obBar.low,
+              startIdx: candLow.idx
+            });
+            trendDir = -1;
+            lastLow = candLow;
+          }
+        }
+
+        // 3. Detect ICT Fair Value Gaps (FVG)
+        const fvgs = [];
+        for (let i = Math.max(2, len - 120); i < len; i++) {
+          const c1 = candles[i - 2];
+          const c3 = candles[i];
+          if (c1.high < c3.low) {
+            let filled = false;
+            for (let j = i + 1; j < len; j++) {
+              if (candles[j].low <= c1.high) { filled = true; break; }
+            }
+            if (!filled) fvgs.push({ dir: 'bull', top: c3.low, bottom: c1.high, startIdx: i - 1 });
+          }
+          if (c1.low > c3.high) {
+            let filled = false;
+            for (let j = i + 1; j < len; j++) {
+              if (candles[j].high >= c1.low) { filled = true; break; }
+            }
+            if (!filled) fvgs.push({ dir: 'bear', top: c1.low, bottom: c3.high, startIdx: i - 1 });
+          }
+        }
+
+        // 4. Liquidity pools (BSL / SSL) from recent swing high & low
+        const liquidity = [];
+        const recentHigh = swingHighs.length ? swingHighs[swingHighs.length - 1] : null;
+        const recentLow = swingLows.length ? swingLows[swingLows.length - 1] : null;
+        if (recentHigh) liquidity.push({ label: 'BSL', price: recentHigh.price, startIdx: recentHigh.idx, color: '#F59E0B' });
+        if (recentLow) liquidity.push({ label: 'SSL', price: recentLow.price, startIdx: recentLow.idx, color: '#38BDF8' });
+
+        // 5. ICT OTE (Optimal Trade Entry 0.618 - 0.705 & 50% Equilibrium) on last 45 bars
+        const rStart = Math.max(0, len - 45);
+        let rHigh = -Infinity, rLow = Infinity;
+        for (let i = rStart; i < len; i++) {
+          if (candles[i].high > rHigh) rHigh = candles[i].high;
+          if (candles[i].low < rLow) rLow = candles[i].low;
+        }
+        const span = rHigh - rLow;
+        const ote = {
+          startIdx: rStart,
+          high: rHigh,
+          low: rLow,
+          eq50: rLow + span * 0.5,
+          oteTop: rHigh - span * 0.618,
+          oteBot: rHigh - span * 0.705
+        };
+
+        // Classify recent swing highs (HH vs LH) and swing lows (HL vs LL)
+        const swingLabels = [];
+        const recentSH = swingHighs.slice(-6);
+        for (let i = 1; i < recentSH.length; i++) {
+          swingLabels.push({
+            idx: recentSH[i].idx,
+            price: recentSH[i].price,
+            type: 'H',
+            tag: recentSH[i].price >= recentSH[i - 1].price ? 'HH' : 'LH'
+          });
+        }
+        const recentSL = swingLows.slice(-6);
+        for (let i = 1; i < recentSL.length; i++) {
+          swingLabels.push({
+            idx: recentSL[i].idx,
+            price: recentSL[i].price,
+            type: 'L',
+            tag: recentSL[i].price >= recentSL[i - 1].price ? 'HL' : 'LL'
+          });
+        }
+
+        // 6. SSR (Support / Resistance Key Levels) clustered from swing pivots
+        const pivots = [
+          ...swingHighs.slice(-10).map(p => ({ price: p.price, kind: 'R' })),
+          ...swingLows.slice(-10).map(p => ({ price: p.price, kind: 'S' }))
+        ];
+        const ssrLevels = [];
+        const curPrice = candles[len - 1].close;
+        const clusterTol = Math.max(0.5, curPrice * 0.012);
+        pivots.forEach(pv => {
+          const existing = ssrLevels.find(s => Math.abs(s.price - pv.price) <= clusterTol);
+          if (existing) {
+            existing.count += 1;
+            existing.price = (existing.price * (existing.count - 1) + pv.price) / existing.count;
+          } else {
+            ssrLevels.push({ price: pv.price, count: 1, kind: pv.price >= curPrice ? '阻力' : '支撑' });
+          }
+        });
+        const topSsr = ssrLevels
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 4)
+          .map(s => ({ ...s, kind: s.price >= curPrice ? '阻力' : '支撑' }));
+
+        return {
+          structures: structures.slice(-6),
+          orderBlocks: orderBlocks.slice(-4),
+          fvgs: fvgs.slice(-3),
+          liquidity,
+          ote,
+          swingLabels,
+          ssrLevels: topSsr
+        };
+      }
+
+      function renderStructuresCanvas(ctx, w, h) {
+        const sCfg = state.struct;
+        if (!sCfg || !state.klineChart || !state.candleSeries || state.klineData.length < 10) return;
+        const anyActive = sCfg.bosChoch || sCfg.ob || sCfg.swings || sCfg.pdZone || sCfg.fvg || sCfg.liq || sCfg.ote || sCfg.ssr;
+        if (!anyActive) return;
+
+        const det = detectStructures(state.klineData);
+        const ts = state.klineChart.timeScale();
+        const xOfIdx = (idx) => {
+          const c = state.klineData[Math.max(0, Math.min(state.klineData.length - 1, idx))];
+          return c ? ts.timeToCoordinate(c.time) : null;
+        };
+        const yOfPrice = (p) => state.candleSeries.priceToCoordinate(p);
+        const rightEdge = Math.max(40, w - 54);
+
+        ctx.save();
+        ctx.font = 'bold 9px Inter, sans-serif';
+
+        // SMC / ICT Premium & Discount Zones (Top 50% Premium vs Bottom 50% Discount)
+        if (sCfg.pdZone && det.ote) {
+          const x1 = xOfIdx(det.ote.startIdx);
+          const yHigh = yOfPrice(det.ote.high);
+          const y50 = yOfPrice(det.ote.eq50);
+          const yLow = yOfPrice(det.ote.low);
+          if (x1 !== null && yHigh !== null && y50 !== null && yLow !== null) {
+            const boxW = Math.max(12, rightEdge - x1);
+            // Premium (top half)
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+            ctx.fillRect(x1, Math.min(yHigh, y50), boxW, Math.abs(y50 - yHigh));
+            ctx.fillStyle = '#FDA4AF';
+            ctx.fillText('Premium 溢价区', x1 + 4, Math.min(yHigh, y50) + 10);
+
+            // Discount (bottom half)
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+            ctx.fillRect(x1, Math.min(y50, yLow), boxW, Math.abs(yLow - y50));
+            ctx.fillStyle = '#6EE7B7';
+            ctx.fillText('Discount 折价区', x1 + 4, Math.max(y50, yLow) - 4);
+
+            // 50% Equilibrium line
+            ctx.strokeStyle = 'rgba(212, 212, 216, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y50);
+            ctx.lineTo(rightEdge, y50);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // SMC Swing High / Low Labels (HH / HL / LH / LL)
+        if (sCfg.swings && Array.isArray(det.swingLabels)) {
+          det.swingLabels.forEach(sw => {
+            const x = xOfIdx(sw.idx);
+            const y = yOfPrice(sw.price);
+            if (x === null || y === null) return;
+            const isBullTag = sw.tag === 'HH' || sw.tag === 'HL';
+            ctx.fillStyle = isBullTag ? '#34D399' : '#FB7185';
+            ctx.fillText(sw.tag, x - 7, sw.type === 'H' ? y - 5 : y + 11);
+          });
+        }
+
+        // SSR Support & Resistance zones/lines
+        if (sCfg.ssr) {
+          det.ssrLevels.forEach(lvl => {
+            const y = yOfPrice(lvl.price);
+            if (y === null || !Number.isFinite(y)) return;
+            const isRes = lvl.kind === '阻力';
+            ctx.strokeStyle = isRes ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(rightEdge, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = isRes ? '#FDA4AF' : '#6EE7B7';
+            ctx.fillText(`${lvl.kind} ${fmtPrice(lvl.price)}`, 8, y - 3);
+          });
+        }
+
+        // SMC Order Blocks
+        if (sCfg.ob) {
+          det.orderBlocks.forEach(ob => {
+            const x1 = xOfIdx(ob.startIdx);
+            const y1 = yOfPrice(ob.top);
+            const y2 = yOfPrice(ob.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(4, Math.abs(y2 - y1));
+            const isBull = ob.dir === 'bull';
+            ctx.fillStyle = isBull ? 'rgba(16, 185, 129, 0.14)' : 'rgba(244, 63, 94, 0.14)';
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.strokeStyle = isBull ? 'rgba(16, 185, 129, 0.55)' : 'rgba(244, 63, 94, 0.55)';
+            ctx.lineWidth = 0.9;
+            ctx.strokeRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.fillStyle = isBull ? '#34D399' : '#FB7185';
+            ctx.fillText(isBull ? 'Bull OB' : 'Bear OB', x1 + 3, topY + Math.min(10, boxH - 2));
+          });
+        }
+
+        // ICT FVG
+        if (sCfg.fvg) {
+          det.fvgs.forEach(f => {
+            const x1 = xOfIdx(f.startIdx);
+            const y1 = yOfPrice(f.top);
+            const y2 = yOfPrice(f.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(3, Math.abs(y2 - y1));
+            ctx.fillStyle = f.dir === 'bull' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(251, 146, 60, 0.16)';
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.fillStyle = f.dir === 'bull' ? '#7DD3FC' : '#FDBA74';
+            ctx.fillText('FVG', x1 + 3, topY + Math.min(10, boxH - 1));
+          });
+        }
+
+        // ICT OTE Zone & 50% Equilibrium
+        if (sCfg.ote && det.ote) {
+          const x1 = xOfIdx(det.ote.startIdx);
+          const yTop = yOfPrice(det.ote.oteTop);
+          const yBot = yOfPrice(det.ote.oteBot);
+          const y50 = yOfPrice(det.ote.eq50);
+          if (x1 !== null && yTop !== null && yBot !== null) {
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+            ctx.fillRect(x1, Math.min(yTop, yBot), Math.max(12, rightEdge - x1), Math.max(3, Math.abs(yBot - yTop)));
+            ctx.fillStyle = '#D8B4FE';
+            ctx.fillText('OTE 0.618-0.705', x1 + 4, Math.min(yTop, yBot) - 3);
+          }
+          if (x1 !== null && y50 !== null) {
+            ctx.strokeStyle = 'rgba(161, 161, 170, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y50);
+            ctx.lineTo(rightEdge, y50);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#A1A1AA';
+            ctx.fillText('50% EQ', x1 + 4, y50 - 3);
+          }
+        }
+
+        // ICT Liquidity Pools (BSL / SSL)
+        if (sCfg.liq) {
+          det.liquidity.forEach(lp => {
+            const x1 = xOfIdx(lp.startIdx);
+            const y = yOfPrice(lp.price);
+            if (x1 === null || y === null) return;
+            ctx.strokeStyle = lp.color;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(rightEdge, y);
+            ctx.stroke();
+            ctx.fillStyle = lp.color;
+            ctx.fillText(`${lp.label} ${fmtPrice(lp.price)}`, x1 + 3, y - 3);
+          });
+        }
+
+        // SMC BOS / CHoCH Lines
+        if (sCfg.bosChoch) {
+          det.structures.forEach(st => {
+            const x1 = xOfIdx(st.startIdx);
+            const x2 = xOfIdx(st.endIdx);
+            const y = yOfPrice(st.price);
+            if (x1 === null || x2 === null || y === null) return;
+            const col = st.dir === 'bull' ? '#10B981' : '#F43F5E';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = st.kind === 'CHoCH' ? 1.5 : 1.1;
+            ctx.setLineDash(st.kind === 'CHoCH' ? [3, 2] : []);
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(x2, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = col;
+            const midX = (x1 + x2) / 2;
+            ctx.fillText(st.kind, midX - 10, st.dir === 'bull' ? y - 4 : y + 10);
+          });
+        }
+
+        ctx.restore();
+      }
+
       function updateTechReadout(candles) {
         if (!els.klineTechReadout) return;
         const parts = [];
@@ -3125,6 +3565,55 @@
         if (e.target === els.modalIndicators) els.modalIndicators.classList.add('hidden');
       });
 
+      function updateStructBadgeCount() {
+        if (!els.structCountBadge) return;
+        const cnt = Object.values(state.struct).filter(Boolean).length;
+        els.structCountBadge.textContent = `${cnt} 开启`;
+      }
+
+      els.btnOpenStructSheet.addEventListener('click', () => {
+        updateStructBadgeCount();
+        els.modalStructures.classList.remove('hidden');
+      });
+      els.btnCloseStructSheet.addEventListener('click', () => els.modalStructures.classList.add('hidden'));
+      els.modalStructures.addEventListener('click', (e) => {
+        if (e.target === els.modalStructures) els.modalStructures.classList.add('hidden');
+      });
+
+      function syncStructButtonsUI() {
+        document.querySelectorAll('.struct-toggle').forEach(b => {
+          const k = b.getAttribute('data-struct-toggle');
+          if (state.struct[k]) {
+            b.classList.remove('bg-zinc-800', 'text-zinc-300', 'hover:bg-zinc-700');
+            b.classList.add('bg-amber-600', 'text-white');
+          } else {
+            b.classList.remove('bg-amber-600', 'text-white');
+            b.classList.add('bg-zinc-800', 'text-zinc-300', 'hover:bg-zinc-700');
+          }
+        });
+      }
+
+      document.querySelectorAll('.struct-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-struct-toggle');
+          state.struct[key] = !state.struct[key];
+          syncStructButtonsUI();
+          updateStructBadgeCount();
+          renderDrawingsCanvas();
+        });
+      });
+
+      const btnResetStruct = document.getElementById('btn-reset-structures');
+      if (btnResetStruct) {
+        btnResetStruct.addEventListener('click', () => {
+          Object.keys(state.struct).forEach(k => { state.struct[k] = false; });
+          syncStructButtonsUI();
+          updateStructBadgeCount();
+          renderDrawingsCanvas();
+          showToast('已关闭全部结构叠加');
+        });
+      }
+
       const SUB_PANE_KEYS = ['macd', 'rsi', 'kdj', 'atr', 'obv'];
       function syncTechButtonsUI() {
         document.querySelectorAll('.tech-toggle').forEach(b => {
@@ -3176,7 +3665,7 @@
         }
       });
 
-      // ==================== DRAWING ENGINE + LONG-PRESS RADIAL + DOUBLE-CLICK TOOLS ====================
+      // ==================== DRAWING ENGINE (POINT-TO-POINT + MOVE/RESIZE HANDLES) ====================
       const TOOL_NAMES = {
         brush: '画笔涂鸦',
         trendline: '趋势线',
@@ -3185,6 +3674,7 @@
         rect: '矩形区间',
         fib: '斐波那契'
       };
+      const TWO_POINT_TOOLS = ['trendline', 'ray', 'rect', 'fib'];
 
       function getChartPriceAtClientY(clientY) {
         if (!els.klineContainer) return null;
@@ -3231,10 +3721,16 @@
         }
         if (els.hudDrawModeLabel) {
           if (active) {
-            els.hudDrawModeLabel.textContent = `${TOOL_NAMES[state.drawTool] || '画线'}中`;
+            if (TWO_POINT_TOOLS.includes(state.drawTool)) {
+              els.hudDrawModeLabel.textContent = state.awaitingSecondClick
+                ? `${TOOL_NAMES[state.drawTool]}: 请点第2个点`
+                : `${TOOL_NAMES[state.drawTool]}: 请点第1个点`;
+            } else {
+              els.hudDrawModeLabel.textContent = `${TOOL_NAMES[state.drawTool] || '画线'}中`;
+            }
             els.hudDrawModeLabel.className = 'text-sky-400 font-semibold mr-0.5';
           } else if (state.selectedDrawingId) {
-            els.hudDrawModeLabel.textContent = '已选中线条';
+            els.hudDrawModeLabel.textContent = '已选中(可拖动调整)';
             els.hudDrawModeLabel.className = 'text-amber-400 font-semibold mr-0.5';
           }
         }
@@ -3256,6 +3752,8 @@
       function setDrawTool(tool) {
         state.drawTool = tool;
         state.activeDraft = null;
+        state.awaitingSecondClick = false;
+        state.draggingDrawing = null;
         if (tool) state.selectedDrawingId = null;
         if (state.klineChart) {
           state.klineChart.applyOptions({ handleScroll: !tool, handleScale: !tool });
@@ -3266,6 +3764,14 @@
       }
 
       function undoLastDrawing() {
+        if (state.activeDraft && state.awaitingSecondClick) {
+          state.activeDraft = null;
+          state.awaitingSecondClick = false;
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('已取消当前起点');
+          return;
+        }
         if (state.drawUndoStack.length === 0) {
           showToast('没有可撤回的步骤');
           return;
@@ -3280,6 +3786,14 @@
       }
 
       function deleteSelectedOrLastDrawing() {
+        if (state.activeDraft && state.awaitingSecondClick) {
+          state.activeDraft = null;
+          state.awaitingSecondClick = false;
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('已取消未完成画线');
+          return;
+        }
         const symDrawings = state.drawings.filter(d => d.symbol === state.currentSymbol);
         if (symDrawings.length === 0) {
           showToast('当前图表没有画线');
@@ -3301,7 +3815,11 @@
 
       function clearAllDrawingsForSymbol() {
         const hasAny = state.drawings.some(d => d.symbol === state.currentSymbol);
+        state.activeDraft = null;
+        state.awaitingSecondClick = false;
         if (!hasAny) {
+          updateDrawUIState();
+          renderDrawingsCanvas();
           showToast('当前图表没有画线');
           return;
         }
@@ -3323,53 +3841,76 @@
         return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
       }
 
-      function hitTestDrawing(clientX, clientY) {
+      // Hit-test either an anchor handle ('p0' / 'p1') of the selected drawing or the body ('move') of any drawing
+      function hitTestDrawingTarget(clientX, clientY) {
         if (!els.klineContainer) return null;
         const rect = els.klineContainer.getBoundingClientRect();
         const px = clientX - rect.left;
         const py = clientY - rect.top;
         const w = rect.width;
         const list = state.drawings.filter(d => d.symbol === state.currentSymbol);
-        const tol = 14;
 
+        // 1. First check anchor handles on currently selected drawing (larger radius 20px for easy mobile grab)
+        if (state.selectedDrawingId) {
+          const sel = list.find(d => d.id === state.selectedDrawingId);
+          if (sel && sel.points && sel.points.length >= 2 && sel.type !== 'brush') {
+            const p0 = chartPointToPixel(sel.points[0]);
+            const p1 = chartPointToPixel(sel.points[1]);
+            if (p0 && Math.hypot(px - p0.x, py - p0.y) <= 20) return { id: sel.id, mode: 'p0' };
+            if (p1 && Math.hypot(px - p1.x, py - p1.y) <= 20) return { id: sel.id, mode: 'p1' };
+          }
+        }
+
+        // 2. Check body of drawings from newest to oldest
+        const tol = 15;
         for (let i = list.length - 1; i >= 0; i--) {
           const d = list[i];
           if (d.type === 'hline') {
             const p1 = chartPointToPixel(d.points[0]);
-            if (p1 && Math.abs(py - p1.y) <= tol) return d.id;
+            if (p1 && Math.abs(py - p1.y) <= tol) return { id: d.id, mode: 'move' };
           } else if (d.type === 'trendline' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
             const p2 = chartPointToPixel(d.points[1]);
-            if (p1 && p2 && distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return d.id;
+            if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              if (distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return { id: d.id, mode: 'move' };
+            }
           } else if (d.type === 'ray' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
             const p2 = chartPointToPixel(d.points[1]);
             if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
               const dx = p2.x - p1.x;
               const dy = p2.y - p1.y;
               const scale = Math.abs(dx) > 1 ? Math.max(1, (w - p1.x) / dx) : 1;
               const rx = p1.x + dx * scale;
               const ry = p1.y + dy * scale;
-              if (distToSegment(px, py, p1.x, p1.y, rx, ry) <= tol) return d.id;
+              if (distToSegment(px, py, p1.x, p1.y, rx, ry) <= tol) return { id: d.id, mode: 'move' };
             }
           } else if (d.type === 'rect' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
             const p2 = chartPointToPixel(d.points[1]);
             if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
               const minX = Math.min(p1.x, p2.x) - 8, maxX = Math.max(p1.x, p2.x) + 8;
               const minY = Math.min(p1.y, p2.y) - 8, maxY = Math.max(p1.y, p2.y) + 8;
-              if (px >= minX && px <= maxX && py >= minY && py <= maxY) return d.id;
+              if (px >= minX && px <= maxX && py >= minY && py <= maxY) return { id: d.id, mode: 'move' };
             }
           } else if (d.type === 'fib' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
             const p2 = chartPointToPixel(d.points[1]);
             if (p1 && p2) {
-              const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x);
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x, minX + 60);
               if (px >= minX - 10 && px <= maxX + 10) {
                 const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
                 for (const lv of levels) {
                   const ly = p1.y + (p2.y - p1.y) * lv;
-                  if (Math.abs(py - ly) <= tol) return d.id;
+                  if (Math.abs(py - ly) <= tol) return { id: d.id, mode: 'move' };
                 }
               }
             }
@@ -3377,11 +3918,24 @@
             for (let j = 1; j < d.points.length; j++) {
               const p1 = chartPointToPixel(d.points[j - 1]);
               const p2 = chartPointToPixel(d.points[j]);
-              if (p1 && p2 && distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return d.id;
+              if (p1 && p2 && distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return { id: d.id, mode: 'move' };
             }
           }
         }
         return null;
+      }
+
+      function drawControlHandle(ctx, pt, color) {
+        if (!pt) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0F1115';
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = color || '#38BDF8';
+        ctx.stroke();
+        ctx.restore();
       }
 
       function renderDrawingsCanvas() {
@@ -3399,16 +3953,18 @@
         const ctx = canvas.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
+        renderStructuresCanvas(ctx, w, h);
 
         const allToDraw = state.drawings.filter(d => d.symbol === state.currentSymbol);
         if (state.activeDraft) allToDraw.push(state.activeDraft);
 
         allToDraw.forEach(d => {
-          const isSelected = d.id === state.selectedDrawingId;
+          const isSelected = d.id === state.selectedDrawingId || d === state.activeDraft;
+          const col = d.color || '#38BDF8';
           ctx.save();
-          ctx.strokeStyle = d.color || '#38BDF8';
-          ctx.fillStyle = d.color || '#38BDF8';
-          ctx.lineWidth = isSelected ? 2.6 : 1.8;
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.lineWidth = isSelected ? 2.5 : 1.8;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
 
@@ -3431,6 +3987,7 @@
               ctx.stroke();
               ctx.font = '10px Inter, sans-serif';
               ctx.fillText(fmtPrice(d.points[0].price), 8, p1.y - 4);
+              if (isSelected) drawControlHandle(ctx, { x: Math.min(w - 80, Math.max(60, p1.x)), y: p1.y }, col);
             }
           } else if (d.type === 'trendline' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
@@ -3441,9 +3998,8 @@
               ctx.lineTo(p2.x, p2.y);
               ctx.stroke();
               if (isSelected) {
-                [p1, p2].forEach(pt => {
-                  ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
-                });
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
               }
             }
           } else if (d.type === 'ray' && d.points.length >= 2) {
@@ -3463,9 +4019,8 @@
               ctx.lineTo(ex, ey);
               ctx.stroke();
               if (isSelected) {
-                [p1, p2].forEach(pt => {
-                  ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
-                });
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
               }
             }
           } else if (d.type === 'rect' && d.points.length >= 2) {
@@ -3480,6 +4035,10 @@
               ctx.fillRect(rx, ry, rw, rh);
               ctx.globalAlpha = 1;
               ctx.strokeRect(rx, ry, rw, rh);
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
             }
           } else if (d.type === 'fib' && d.points.length >= 2) {
             const p1 = chartPointToPixel(d.points[0]);
@@ -3499,6 +4058,11 @@
                 ctx.stroke();
                 ctx.fillText(`${(lv * 100).toFixed(1)}% (${fmtPrice(lPrice)})`, x1 + 3, ly - 2);
               });
+              ctx.globalAlpha = 1;
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
             }
           }
           ctx.restore();
@@ -3520,7 +4084,11 @@
           const tool = btn.getAttribute('data-draw-tool');
           els.modalDrawTools.classList.add('hidden');
           setDrawTool(tool);
-          showToast(`已选择${TOOL_NAMES[tool]}，直接在图上拖动绘制`);
+          if (TWO_POINT_TOOLS.includes(tool)) {
+            showToast(`已选${TOOL_NAMES[tool]}：先点击起点，再点击终点`);
+          } else {
+            showToast(`已选择${TOOL_NAMES[tool]}`);
+          }
         });
       });
 
@@ -3623,36 +4191,95 @@
         if (e.button === 2) return;
         cancelLongPress();
 
-        // 1. If a drawing tool is active, start creating the shape
+        // 1. Active Drawing Tool Mode
         if (state.drawTool) {
           const pt = clientToChartPoint(e.clientX, e.clientY);
           if (!pt) return;
-          try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+
+          // Single-tap Horizontal Line
           if (state.drawTool === 'hline') {
             snapshotDrawingsForUndo();
+            const newId = 'drw_' + Date.now();
             state.drawings.push({
-              id: 'drw_' + Date.now(),
+              id: newId,
               symbol: state.currentSymbol,
               type: 'hline',
               color: state.drawColor,
               points: [pt]
             });
-            updateDrawUIState();
-            renderDrawingsCanvas();
+            state.selectedDrawingId = newId;
+            setDrawTool(null);
+            showToast('水平线已放置，可直接拖动调整位置');
             return;
           }
+
+          // Point-to-Point Two-Click Tools (Trendline, Ray, Rect, Fib)
+          if (TWO_POINT_TOOLS.includes(state.drawTool)) {
+            if (!state.awaitingSecondClick) {
+              // Step 1: Set Anchor Point 1
+              state.activeDraft = {
+                id: 'drw_' + Date.now(),
+                symbol: state.currentSymbol,
+                type: state.drawTool,
+                color: state.drawColor,
+                points: [pt, { ...pt }]
+              };
+              state.awaitingSecondClick = true;
+              updateDrawUIState();
+              renderDrawingsCanvas();
+              showToast('已固定起点，请点击第2个点确定终点');
+            } else if (state.activeDraft) {
+              // Step 2: Set Anchor Point 2 & Finish
+              state.activeDraft.points[1] = pt;
+              snapshotDrawingsForUndo();
+              const finished = state.activeDraft;
+              state.drawings.push(finished);
+              state.activeDraft = null;
+              state.awaitingSecondClick = false;
+              state.selectedDrawingId = finished.id;
+              setDrawTool(null);
+              showToast('已画好，点击或拖动圆点可微调位置');
+            }
+            return;
+          }
+
+          // Freehand Brush Stroke
+          try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
           state.activeDraft = {
             id: 'drw_' + Date.now(),
             symbol: state.currentSymbol,
-            type: state.drawTool,
+            type: 'brush',
             color: state.drawColor,
-            points: state.drawTool === 'brush' ? [pt] : [pt, pt]
+            points: [pt]
           };
           renderDrawingsCanvas();
           return;
         }
 
-        // 2. Otherwise check if dragging an existing Entry / SL / TP line
+        // 2. When NOT in drawTool mode: check if grabbing a selected drawing or hitting a drawing to select & move
+        const drwHit = hitTestDrawingTarget(e.clientX, e.clientY);
+        if (drwHit && (drwHit.id === state.selectedDrawingId || drwHit.mode === 'p0' || drwHit.mode === 'p1')) {
+          const target = state.drawings.find(d => d.id === drwHit.id);
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          if (target && pt) {
+            snapshotDrawingsForUndo();
+            state.selectedDrawingId = target.id;
+            state.draggingDrawing = {
+              id: target.id,
+              mode: drwHit.mode,
+              startLogical: pt.logical,
+              startPrice: pt.price,
+              origPoints: target.points.map(p => ({ ...p }))
+            };
+            if (state.klineChart) state.klineChart.applyOptions({ handleScroll: false, handleScale: false });
+            try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+            updateDrawUIState();
+            renderDrawingsCanvas();
+            return;
+          }
+        }
+
+        // 3. Check if dragging an existing Entry / SL / TP line
         const hitKey = hitTestPlanLine(e.clientY);
         if (hitKey) {
           state.draggingLine = hitKey;
@@ -3661,7 +4288,7 @@
           return;
         }
 
-        // 3. Track tap for double-click (Drawing Tools) and start timer for long-press (Entry/TP/SL Radial Menu)
+        // 4. Track tap for double-click (Drawing Tools) & single tap (Select Drawing) & long-press (Entry/TP/SL)
         tapDownX = e.clientX;
         tapDownY = e.clientY;
         lpStartX = e.clientX;
@@ -3673,12 +4300,13 @@
       });
 
       els.klineContainer.addEventListener('pointermove', (e) => {
+        // Preview Point-to-Point second anchor or Brush stroke
         if (state.activeDraft) {
           const pt = clientToChartPoint(e.clientX, e.clientY);
           if (pt) {
             if (state.activeDraft.type === 'brush') {
               state.activeDraft.points.push(pt);
-            } else {
+            } else if (state.awaitingSecondClick) {
               state.activeDraft.points[1] = pt;
             }
             renderDrawingsCanvas();
@@ -3686,6 +4314,31 @@
           return;
         }
 
+        // Move / Resize an existing drawing
+        if (state.draggingDrawing) {
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          const target = state.drawings.find(d => d.id === state.draggingDrawing.id);
+          if (pt && target) {
+            const { mode, startLogical, startPrice, origPoints } = state.draggingDrawing;
+            if (mode === 'p0' && target.points.length >= 1) {
+              target.points[0] = { ...target.points[0], logical: pt.logical, price: pt.price };
+            } else if (mode === 'p1' && target.points.length >= 2) {
+              target.points[1] = { ...target.points[1], logical: pt.logical, price: pt.price };
+            } else {
+              const dLog = pt.logical - startLogical;
+              const dPrice = pt.price - startPrice;
+              target.points = origPoints.map(op => ({
+                ...op,
+                logical: op.logical + dLog,
+                price: op.price + dPrice
+              }));
+            }
+            renderDrawingsCanvas();
+          }
+          return;
+        }
+
+        // Dragging Entry / SL / TP line
         if (state.draggingLine) {
           const newPrice = getChartPriceAtClientY(e.clientY);
           if (Number.isFinite(newPrice) && newPrice > 0) {
@@ -3703,23 +4356,39 @@
         }
 
         if (!state.drawTool) {
-          const hoverHit = hitTestPlanLine(e.clientY);
-          els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
+          const hoverDrw = hitTestDrawingTarget(e.clientX, e.clientY);
+          if (hoverDrw) {
+            els.klineContainer.style.cursor = hoverDrw.mode === 'move' ? 'move' : 'grab';
+          } else {
+            const hoverHit = hitTestPlanLine(e.clientY);
+            els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
+          }
         }
       });
 
       const endDragOrTap = (e) => {
         cancelLongPress();
 
-        if (state.activeDraft) {
+        // Finish Brush stroke (two-point tools wait for second click!)
+        if (state.activeDraft && state.activeDraft.type === 'brush') {
           const draft = state.activeDraft;
           state.activeDraft = null;
           try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
           if (draft.points.length >= 2) {
             snapshotDrawingsForUndo();
             state.drawings.push(draft);
-            updateDrawUIState();
+            state.selectedDrawingId = draft.id;
+            setDrawTool(null);
           }
+          renderDrawingsCanvas();
+          return;
+        }
+
+        // Finish Moving/Resizing an existing drawing
+        if (state.draggingDrawing) {
+          state.draggingDrawing = null;
+          if (state.klineChart) state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
+          try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
           renderDrawingsCanvas();
           return;
         }
@@ -3743,12 +4412,14 @@
               lastTapTime = now;
               lastTapX = e.clientX;
               lastTapY = e.clientY;
-              // Single tap checks if user tapped an existing drawing to select it for deletion
-              const hitDrwId = hitTestDrawing(e.clientX, e.clientY);
-              if (hitDrwId !== state.selectedDrawingId) {
-                state.selectedDrawingId = hitDrwId;
+              // Single tap selects/deselects a drawing so user can drag endpoints or move/delete it
+              const hitDrw = hitTestDrawingTarget(e.clientX, e.clientY);
+              const nextId = hitDrw ? hitDrw.id : null;
+              if (nextId !== state.selectedDrawingId) {
+                state.selectedDrawingId = nextId;
                 updateDrawUIState();
                 renderDrawingsCanvas();
+                if (nextId) showToast('已选中画线，可拖动圆点或线条调整位置');
               }
             }
           }
