@@ -123,54 +123,60 @@
       </div>
 
       <!-- ==================== BOTTOM TIER 1: TRADINGVIEW CHART TOOLBAR ==================== -->
-      <div id="tv-chart-toolbar" class="h-10 bg-[#131722] border-t border-zinc-800/90 px-2.5 flex items-center justify-between gap-1.5 shrink-0">
+      <div id="tv-chart-toolbar" class="h-10 bg-[#131722] border-t border-zinc-800/90 px-2 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar shrink-0">
         <!-- Left: Symbol Search Trigger + Timeframe/Range -->
-        <div class="flex items-center gap-1.5 min-w-0">
+        <div class="flex items-center gap-1 shrink-0">
           <button id="btn-open-symbol-search" type="button"
-            class="px-2.5 py-1 rounded hover:bg-zinc-800 text-xs font-bold text-white flex items-center gap-1.5 shrink-0 smooth-transition">
-            <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400"></i>
+            class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-bold text-white flex items-center gap-1 shrink-0 smooth-transition">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
             <span id="toolbar-symbol-label">NVDA</span>
           </button>
 
-          <div class="h-4 w-px bg-zinc-800"></div>
+          <div class="h-3.5 w-px bg-zinc-800 shrink-0"></div>
 
-          <select id="kline-range-select" aria-label="周期范围"
-            class="bg-transparent hover:bg-zinc-800 text-xs font-semibold text-zinc-200 px-2 py-1 rounded focus:outline-none cursor-pointer">
-            <option value="250" class="bg-zinc-900">1日 · 1年</option>
-            <option value="750" selected class="bg-zinc-900">1日 · 3年</option>
-            <option value="1250" class="bg-zinc-900">1日 · 5年</option>
+          <select id="kline-range-select" aria-label="K线周期"
+            class="bg-transparent hover:bg-zinc-800 text-[11px] font-semibold text-zinc-200 px-1 py-1 rounded focus:outline-none cursor-pointer shrink-0">
+            <option value="3min" class="bg-zinc-900">3分</option>
+            <option value="5min" class="bg-zinc-900">5分</option>
+            <option value="15min" class="bg-zinc-900">15分</option>
+            <option value="1h" class="bg-zinc-900">1时</option>
+            <option value="4h" class="bg-zinc-900">4时</option>
+            <option value="1day" selected class="bg-zinc-900">日</option>
+            <option value="1week" class="bg-zinc-900">周</option>
+            <option value="1month" class="bg-zinc-900">月</option>
+            <option value="1year" class="bg-zinc-900">年</option>
           </select>
         </div>
 
         <!-- Right: Drawing Tools + Indicators + Use Last Price + Landscape/Fullscreen -->
-        <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-0.5 shrink-0">
           <button id="btn-open-struct-sheet" type="button" title="SMC / ICT / 支撑阻力结构"
-            class="px-2 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-amber-400 flex items-center gap-1 smooth-transition">
-            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-medium text-amber-400 flex items-center gap-0.5 shrink-0 smooth-transition">
+            <i data-lucide="layers" class="w-3.5 h-3.5 shrink-0"></i>
             <span>结构</span>
           </button>
 
           <button id="btn-open-draw-sheet" type="button" title="画线工具（也可双击图表打开）"
-            class="px-2 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-sky-400 flex items-center gap-1 smooth-transition">
-            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+            class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-medium text-sky-400 flex items-center gap-0.5 shrink-0 smooth-transition">
+            <i data-lucide="pen-tool" class="w-3.5 h-3.5 shrink-0"></i>
             <span>画线</span>
           </button>
 
           <button id="btn-open-ind-sheet" type="button" title="技术指标"
-            class="px-2 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-zinc-200 flex items-center gap-1 smooth-transition">
-            <i data-lucide="activity" class="w-3.5 h-3.5 text-zinc-300"></i>
+            class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-medium text-zinc-200 flex items-center gap-0.5 shrink-0 smooth-transition">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-zinc-300 shrink-0"></i>
             <span>指标</span>
           </button>
 
           <button id="btn-use-last-close" type="button" title="用当前价填入场价并计算"
-            class="px-2.5 py-1 rounded hover:bg-zinc-800 text-xs font-medium text-emerald-400 flex items-center gap-1 smooth-transition">
-            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+            class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-medium text-emerald-400 flex items-center gap-0.5 shrink-0 smooth-transition">
+            <i data-lucide="crosshair" class="w-3.5 h-3.5 shrink-0"></i>
             <span>入场</span>
           </button>
 
           <button id="btn-toggle-landscape" type="button" title="全屏 / 横屏看图"
-            class="p-1.5 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white smooth-transition">
-            <i id="icon-landscape" data-lucide="maximize-2" class="w-4 h-4"></i>
+            class="p-1 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white shrink-0 smooth-transition">
+            <i id="icon-landscape" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
           </button>
         </div>
       </div>
@@ -2312,41 +2318,104 @@
       }
 
       // ==================== K-LINE CHART & INDICATORS (DARK TRADINGVIEW THEME) ====================
-      function generateSampleDailyCandles(symbol, count = 750) {
-        const seedMap = { NVDA: 85, GOOG: 175, AAPL: 185, TSLA: 240, SPY: 480 };
-        let price = seedMap[symbol] || 100;
-        const candles = [];
-        const total = Math.max(90, Math.min(2000, count || 750));
-        const now = new Date();
-        const dates = [];
-        let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        while (dates.length < total) {
-          if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
-            const yyyy = cursor.getFullYear();
-            const mm = String(cursor.getMonth() + 1).padStart(2, '0');
-            const dd = String(cursor.getDate()).padStart(2, '0');
-            dates.push(`${yyyy}-${mm}-${dd}`);
-          }
-          cursor.setDate(cursor.getDate() - 1);
-        }
-        dates.reverse();
+      const TF_META = {
+        '3min':  { label: '3分',  tdInterval: '3min',   outputsize: 320, intraday: true,  stepSec: 180 },
+        '5min':  { label: '5分',  tdInterval: '5min',   outputsize: 320, intraday: true,  stepSec: 300 },
+        '15min': { label: '15分', tdInterval: '15min',  outputsize: 320, intraday: true,  stepSec: 900 },
+        '1h':    { label: '1时',  tdInterval: '1h',     outputsize: 360, intraday: true,  stepSec: 3600 },
+        '4h':    { label: '4时',  tdInterval: '4h',     outputsize: 360, intraday: true,  stepSec: 14400 },
+        '1day':  { label: '日',   tdInterval: '1day',   outputsize: 500, intraday: false, stepDays: 1 },
+        '1week': { label: '周',   tdInterval: '1week',  outputsize: 260, intraday: false, stepDays: 7 },
+        '1month':{ label: '月',   tdInterval: '1month', outputsize: 180, intraday: false, stepDays: 30 },
+        '1year': { label: '年',   tdInterval: '1month', outputsize: 240, intraday: false, stepDays: 365, aggregateYearly: true }
+      };
 
-        let seed = symbol.split('').reduce((a, c) => a + c.charCodeAt(0), 17);
+      function aggregateMonthlyToYearly(monthlyBars) {
+        const byYear = new Map();
+        monthlyBars.forEach(b => {
+          const yr = String(b.time).slice(0, 4);
+          if (!byYear.has(yr)) {
+            byYear.set(yr, {
+              time: `${yr}-12-31`,
+              open: b.open,
+              high: b.high,
+              low: b.low,
+              close: b.close,
+              volume: b.volume || 0
+            });
+          } else {
+            const agg = byYear.get(yr);
+            if (b.high > agg.high) agg.high = b.high;
+            if (b.low < agg.low) agg.low = b.low;
+            agg.close = b.close;
+            agg.volume += (b.volume || 0);
+          }
+        });
+        return Array.from(byYear.values());
+      }
+
+      function generateSampleCandles(symbol, tf = '1day') {
+        const meta = TF_META[tf] || TF_META['1day'];
+        const seedMap = { NVDA: 135, GOOG: 180, AAPL: 225, TSLA: 340, SPY: 590, AMZN: 215 };
+        let price = seedMap[symbol] || 120;
+        const candles = [];
+        const total = meta.aggregateYearly ? 22 : Math.min(450, meta.outputsize || 300);
+
+        const times = [];
+        if (meta.intraday) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const alignedNow = nowSec - (nowSec % meta.stepSec);
+          for (let i = total - 1; i >= 0; i--) {
+            times.push(alignedNow - i * meta.stepSec);
+          }
+        } else {
+          const now = new Date();
+          let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          while (times.length < total) {
+            if (tf === '1year') {
+              times.push(`${cursor.getFullYear()}-12-31`);
+              cursor.setFullYear(cursor.getFullYear() - 1);
+            } else if (tf === '1month') {
+              const yyyy = cursor.getFullYear();
+              const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+              times.push(`${yyyy}-${mm}-01`);
+              cursor.setMonth(cursor.getMonth() - 1);
+            } else if (tf === '1week') {
+              const yyyy = cursor.getFullYear();
+              const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+              const dd = String(cursor.getDate()).padStart(2, '0');
+              times.push(`${yyyy}-${mm}-${dd}`);
+              cursor.setDate(cursor.getDate() - 7);
+            } else {
+              if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
+                const yyyy = cursor.getFullYear();
+                const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+                const dd = String(cursor.getDate()).padStart(2, '0');
+                times.push(`${yyyy}-${mm}-${dd}`);
+              }
+              cursor.setDate(cursor.getDate() - 1);
+            }
+          }
+          times.reverse();
+        }
+
+        const volScale = meta.intraday ? Math.sqrt(meta.stepSec / 86400) : (tf === '1week' ? 2.1 : tf === '1month' ? 4.2 : tf === '1year' ? 11 : 1);
+        let seed = (symbol + tf).split('').reduce((a, c) => a + c.charCodeAt(0), 17);
         const rand = () => {
           seed = (seed * 1664525 + 1013904223) % 4294967296;
           return seed / 4294967296;
         };
 
         for (let i = 0; i < total; i++) {
-          const drift = (i > 35 && i < 65) ? 0.004 : (rand() - 0.47) * 0.025;
-          const vol = price * (0.012 + rand() * 0.018);
+          const drift = (rand() - 0.48) * 0.024 * volScale;
+          const vol = price * (0.012 + rand() * 0.016) * volScale;
           const open = price;
-          const close = Math.max(1, open * (1 + drift) + (rand() - 0.48) * vol * 0.6);
-          const high = Math.max(open, close) + rand() * vol * 0.7;
-          const low = Math.min(open, close) - rand() * vol * 0.7;
-          const volume = Math.round(25000000 + rand() * 45000000);
+          const close = Math.max(1, open * (1 + drift) + (rand() - 0.48) * vol * 0.55);
+          const high = Math.max(open, close) + rand() * vol * 0.65;
+          const low = Math.min(open, close) - rand() * vol * 0.65;
+          const volume = Math.round((15000000 + rand() * 35000000) * Math.max(0.2, volScale));
           candles.push({
-            time: dates[i],
+            time: times[i],
             open: Number(open.toFixed(2)),
             high: Number(high.toFixed(2)),
             low: Number(low.toFixed(2)),
@@ -3339,6 +3408,18 @@
 
         renderSubIndicatorChart(candles);
 
+        const curTf = (els.klineRangeSelect && els.klineRangeSelect.value) || '1day';
+        const isIntraday = Boolean((TF_META[curTf] || TF_META['1day']).intraday);
+        state.klineChart.timeScale().applyOptions({
+          timeVisible: isIntraday,
+          secondsVisible: false
+        });
+        if (state.subChart) {
+          state.subChart.timeScale().applyOptions({
+            timeVisible: false
+          });
+        }
+
         if (candles.length > 140) {
           state.klineChart.timeScale().setVisibleLogicalRange({
             from: candles.length - 120,
@@ -3456,24 +3537,26 @@
         updateHudPriceAndChange(NaN, NaN);
         savePrefs();
 
-        const barCount = parseInt(els.klineRangeSelect ? els.klineRangeSelect.value : '750', 10) || 750;
+        const tf = (els.klineRangeSelect ? els.klineRangeSelect.value : '1day') || '1day';
+        const tfMeta = TF_META[tf] || TF_META['1day'];
+        const barCount = tfMeta.outputsize || 360;
         const tdKey = getTdKey();
 
         els.hudLoadingSpinner.classList.remove('hidden');
-        els.chartSourceText.textContent = `正在加载 ${sym} 行情...`;
+        els.chartSourceText.textContent = `正在加载 ${sym} (${tfMeta.label}线)...`;
 
         if (!tdKey) {
-          state.klineData = generateSampleDailyCandles(sym, barCount);
+          state.klineData = generateSampleCandles(sym, tf);
           els.hudLoadingSpinner.classList.add('hidden');
           els.chartSourceDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
-          els.chartSourceText.textContent = `${sym} · 模拟演示数据`;
+          els.chartSourceText.textContent = `${sym} · ${tfMeta.label}线演示数据`;
           renderKlineChartData();
           connectFinnhubRealtime(sym, reqSeq);
           return;
         }
 
         try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=${barCount}&apikey=${encodeURIComponent(tdKey)}`;
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tfMeta.tdInterval)}&outputsize=${barCount}&apikey=${encodeURIComponent(tdKey)}`;
           const resp = await fetch(url);
           const json = await resp.json();
           if (reqSeq !== state.loadReqSeq) return;
@@ -3484,37 +3567,50 @@
               TICKER_NAMES[sym] = json.meta.name;
               updateHudSymbolInfo(sym, json.meta.name);
             }
-            state.klineData = json.values
+            let parsedBars = json.values
               .slice()
               .reverse()
-              .map(v => ({
-                time: v.datetime.slice(0, 10),
-                open: parseFloat(v.open),
-                high: parseFloat(v.high),
-                low: parseFloat(v.low),
-                close: parseFloat(v.close),
-                volume: parseFloat(v.volume) || 0
-              }));
+              .map(v => {
+                let tVal = v.datetime.slice(0, 10);
+                if (tfMeta.intraday) {
+                  // Parse "YYYY-MM-DD HH:MM:SS" into Unix timestamp (seconds)
+                  const iso = v.datetime.includes('T') ? v.datetime : v.datetime.replace(' ', 'T');
+                  const ms = Date.parse(iso);
+                  tVal = Number.isFinite(ms) ? Math.floor(ms / 1000) : tVal;
+                }
+                return {
+                  time: tVal,
+                  open: parseFloat(v.open),
+                  high: parseFloat(v.high),
+                  low: parseFloat(v.low),
+                  close: parseFloat(v.close),
+                  volume: parseFloat(v.volume) || 0
+                };
+              });
+            if (tfMeta.aggregateYearly) {
+              parsedBars = aggregateMonthlyToYearly(parsedBars);
+            }
+            state.klineData = parsedBars;
             els.chartSourceDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0';
-            els.chartSourceText.textContent = `${sym} · 实盘日K (Twelve Data)`;
+            els.chartSourceText.textContent = `${sym} · ${tfMeta.label}线实盘 (Twelve Data)`;
             renderKlineChartData();
             connectFinnhubRealtime(sym, reqSeq);
-            showToast(`已切换至 ${sym}`);
+            showToast(`已切换 ${sym} · ${tfMeta.label}线`);
           } else {
             const msg = (json && json.message) ? json.message : '未找到该美股代码或超出免费请求频率';
             els.chartSourceDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
             els.chartSourceText.textContent = `接口提示: ${msg}`;
-            state.klineData = generateSampleDailyCandles(sym, barCount);
+            state.klineData = generateSampleCandles(sym, tf);
             renderKlineChartData();
             connectFinnhubRealtime(sym, reqSeq);
-            showToast(`未获取到实盘数据，已显示演示图 (${sym})`);
+            showToast(`未获取到实盘数据，已显示${tfMeta.label}线演示图`);
           }
         } catch (err) {
           if (reqSeq !== state.loadReqSeq) return;
           els.hudLoadingSpinner.classList.add('hidden');
           els.chartSourceDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
           els.chartSourceText.textContent = '网络连接异常，已显示演示图';
-          state.klineData = generateSampleDailyCandles(sym, barCount);
+          state.klineData = generateSampleCandles(sym, tf);
           renderKlineChartData();
           showToast('网络请求失败，已切换为演示数据');
         }
