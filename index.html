@@ -154,15 +154,15 @@
               <button type="button" data-tech-toggle="rsi" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition">RSI(14)</button>
               <button type="button" data-tech-toggle="macd" class="tech-toggle px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-600 hover:bg-zinc-200 smooth-transition">MACD</button>
             </div>
-            <div id="kline-line-tags-overlay" class="flex items-center flex-wrap gap-1.5"></div>
           </div>
           <div class="text-[11px] text-zinc-400">
-            双指/滚轮缩放 · 长按(或右键)设点位 · 上下拖动横线可微调
+            双指/滚轮缩放 · 双击(或右键)设点位 · 上下拖动横线可微调
           </div>
 
           <!-- Lightweight Charts Canvas (Much Larger!) -->
           <div id="kline-chart-wrapper" class="relative w-full h-[420px] sm:h-[520px] lg:h-[560px] rounded-lg border border-zinc-200/80 overflow-hidden bg-white smooth-transition">
             <div id="kline-chart-container" class="select-none touch-pan-x touch-pan-y w-full h-full"></div>
+            <div id="kline-line-tags-overlay" class="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 overflow-hidden"></div>
           </div>
 
           <!-- Optional Sub-Pane Chart for RSI / MACD -->
@@ -776,34 +776,34 @@
     </div>
   </div>
 
-  <!-- Long-Press Circular Radial Menu for K-line Price Selection -->
+  <!-- Double-Click Circular Radial Menu for K-line Price Selection -->
   <div id="radial-price-backdrop" class="hidden fixed inset-0 z-50 bg-transparent">
-    <div id="radial-price-menu" class="fixed w-44 h-44 -translate-x-1/2 -translate-y-1/2 pointer-events-auto select-none">
-      <!-- Semi-Transparent Frosted Circular Ring -->
-      <div class="absolute inset-3 rounded-full border border-zinc-300/60 bg-white/30 backdrop-blur-sm shadow-lg"></div>
+    <div id="radial-price-menu" class="fixed w-32 h-32 -translate-x-1/2 -translate-y-1/2 pointer-events-auto select-none">
+      <!-- Subtle Translucent Ring -->
+      <div class="absolute inset-2 rounded-full border border-zinc-400/30 bg-white/15 backdrop-blur-[2px] shadow-sm pointer-events-none"></div>
 
       <!-- Center Hub: Captured Price + Close -->
-      <button id="radial-btn-close" type="button" title="关闭"
-        class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/55 backdrop-blur-sm border border-zinc-300/70 shadow-sm flex flex-col items-center justify-center hover:bg-white/80 smooth-transition">
-        <span id="radial-price-val" class="text-[11px] font-bold tabular-nums text-zinc-900 leading-tight">--</span>
-        <span class="text-[9px] text-zinc-500 leading-tight mt-0.5">取消</span>
+      <button id="radial-btn-close" type="button" title="取消"
+        class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/45 hover:bg-white/75 backdrop-blur-[2px] border border-zinc-300/60 flex flex-col items-center justify-center smooth-transition">
+        <span id="radial-price-val" class="text-[10px] font-bold tabular-nums text-zinc-900 leading-none">--</span>
+        <span class="text-[8px] text-zinc-600 leading-none mt-0.5">取消</span>
       </button>
 
       <!-- Top: 入场 -->
       <button id="radial-btn-entry" type="button"
-        class="absolute left-1/2 top-1 -translate-x-1/2 w-12 h-12 rounded-full bg-zinc-900/70 hover:bg-zinc-900/90 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        class="absolute left-1/2 top-0.5 -translate-x-1/2 w-9 h-9 rounded-full bg-zinc-900/45 hover:bg-zinc-900/80 backdrop-blur-[2px] border border-white/40 active:scale-95 text-white text-[11px] font-semibold shadow-sm flex items-center justify-center smooth-transition">
         入场
       </button>
 
       <!-- Bottom-Right: 止盈 -->
       <button id="radial-btn-tp" type="button"
-        class="absolute right-2 bottom-3 w-12 h-12 rounded-full bg-emerald-600/75 hover:bg-emerald-600/95 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        class="absolute right-1.5 bottom-2 w-9 h-9 rounded-full bg-emerald-600/45 hover:bg-emerald-600/80 backdrop-blur-[2px] border border-white/40 active:scale-95 text-white text-[11px] font-semibold shadow-sm flex items-center justify-center smooth-transition">
         止盈
       </button>
 
       <!-- Bottom-Left: 止损 -->
       <button id="radial-btn-sl" type="button"
-        class="absolute left-2 bottom-3 w-12 h-12 rounded-full bg-rose-600/75 hover:bg-rose-600/95 backdrop-blur-sm active:scale-95 text-white text-xs font-bold shadow-md flex items-center justify-center smooth-transition">
+        class="absolute left-1.5 bottom-2 w-9 h-9 rounded-full bg-rose-600/45 hover:bg-rose-600/80 backdrop-blur-[2px] border border-white/40 active:scale-95 text-white text-[11px] font-semibold shadow-sm flex items-center justify-center smooth-transition">
         止损
       </button>
     </div>
@@ -2839,6 +2839,7 @@
             try { state.subChart.timeScale().setVisibleLogicalRange(range); } catch (e) {}
           }
         });
+        els.klineContainer.addEventListener('wheel', () => requestAnimationFrame(renderChartLineTagOverlay), { passive: true });
 
         state.klineChart = chart;
         state.candleSeries = candleSeries;
@@ -3217,7 +3218,7 @@
         if (candles.length > 140) {
           state.klineChart.timeScale().setVisibleLogicalRange({
             from: candles.length - 120,
-            to: candles.length + 3
+            to: candles.length + 10
           });
         } else {
           state.klineChart.timeScale().fitContent();
@@ -3242,24 +3243,50 @@
 
       function renderChartLineTagOverlay() {
         if (!els.klineTagsOverlay) return;
-        const items = [
-          { key: 'entry', label: '入场', val: parseFloat(els.inputEntry.value), cls: 'bg-zinc-900 text-white border-zinc-800' },
-          { key: 'tp', label: '止盈', val: parseFloat(els.inputTp.value), cls: 'bg-emerald-600 text-white border-emerald-700' },
-          { key: 'sl', label: '止损', val: parseFloat(els.inputSl.value), cls: 'bg-rose-600 text-white border-rose-700' }
+
+        // Measure the exact width of the right price scale so our tags sit immediately to its left without covering price numbers
+        let priceAxisWidth = 54;
+        if (state.klineChart && typeof state.klineChart.priceScale === 'function') {
+          try {
+            const w = state.klineChart.priceScale('right').width();
+            if (Number.isFinite(w) && w > 20) priceAxisWidth = Math.round(w);
+          } catch (e) {}
+        }
+
+        const rawItems = [
+          { key: 'entry', label: '入场', val: parseFloat(els.inputEntry.value), cls: 'bg-zinc-900/75 text-white border-zinc-700/70' },
+          { key: 'tp', label: '止盈', val: parseFloat(els.inputTp.value), cls: 'bg-emerald-600/75 text-white border-emerald-500/70' },
+          { key: 'sl', label: '止损', val: parseFloat(els.inputSl.value), cls: 'bg-rose-600/75 text-white border-rose-500/70' }
         ];
 
-        const html = items.map(item => {
-          if (!Number.isFinite(item.val) || item.val <= 0) return '';
-          return `
-            <span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums ${item.cls}">
-              <span>${item.label} ${fmtPrice(item.val)}</span>
-              <button type="button" data-chart-cancel="${item.key}" title="取消${item.label}"
-                class="w-4 h-4 rounded hover:bg-black/20 flex items-center justify-center text-white/90 hover:text-white leading-none">
-                ×
-              </button>
-            </span>
-          `;
-        }).join('');
+        const containerH = els.klineContainer ? els.klineContainer.clientHeight : 420;
+        const positioned = [];
+
+        rawItems.forEach(item => {
+          if (!Number.isFinite(item.val) || item.val <= 0) return;
+          const y = getPriceCoordinateY(item.val);
+          if (y === null || y < 8 || y > containerH - 28) return;
+          positioned.push({ ...item, y, drawY: y });
+        });
+
+        // Sort top-to-bottom and nudge apart if two labels are vertically too close (< 20px)
+        positioned.sort((a, b) => a.y - b.y);
+        for (let i = 1; i < positioned.length; i++) {
+          if (positioned[i].drawY - positioned[i - 1].drawY < 20) {
+            positioned[i].drawY = Math.min(containerH - 28, positioned[i - 1].drawY + 20);
+          }
+        }
+
+        const html = positioned.map(item => `
+          <div style="top: ${item.drawY.toFixed(1)}px; right: ${priceAxisWidth + 4}px;"
+            class="pointer-events-auto absolute -translate-y-1/2 inline-flex items-center gap-0.5 pl-1.5 pr-1 py-0.5 rounded border backdrop-blur-[2px] shadow-sm text-[10px] font-semibold tabular-nums leading-none ${item.cls}">
+            <span>${item.label} ${fmtPrice(item.val)}</span>
+            <button type="button" data-chart-cancel="${item.key}" title="取消${item.label}"
+              class="w-3.5 h-3.5 rounded hover:bg-black/25 flex items-center justify-center text-white/90 hover:text-white leading-none">
+              ×
+            </button>
+          </div>
+        `).join('');
 
         els.klineTagsOverlay.innerHTML = html;
       }
@@ -3279,17 +3306,17 @@
 
         if (Number.isFinite(entry) && entry > 0) {
           state.planPriceLines.push(state.candleSeries.createPriceLine({
-            price: entry, color: '#18181B', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '入场'
+            price: entry, color: '#18181B', lineWidth: 1.5, lineStyle: 0, axisLabelVisible: true, title: ''
           }));
         }
         if (Number.isFinite(sl) && sl > 0) {
           state.planPriceLines.push(state.candleSeries.createPriceLine({
-            price: sl, color: '#E11D48', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '止损'
+            price: sl, color: '#E11D48', lineWidth: 1.5, lineStyle: 0, axisLabelVisible: true, title: ''
           }));
         }
         if (Number.isFinite(tp) && tp > 0) {
           state.planPriceLines.push(state.candleSeries.createPriceLine({
-            price: tp, color: '#059669', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '止盈'
+            price: tp, color: '#059669', lineWidth: 1.5, lineStyle: 0, axisLabelVisible: true, title: ''
           }));
         }
         renderChartLineTagOverlay();
@@ -3487,7 +3514,7 @@
           renderKlineWithICT();
         });
       });
-      // Long-Press Circular Radial Menu on K-line Chart
+      // Double-Click Circular Radial Menu on K-line Chart
       function getChartPriceAtClientY(clientY) {
         if (!els.klineContainer) return null;
         const rect = els.klineContainer.getBoundingClientRect();
@@ -3512,7 +3539,7 @@
         state.radialPrice = price;
         els.radialPriceVal.textContent = fmtPrice(price);
 
-        const pad = 96;
+        const pad = 72;
         const cx = Math.min(window.innerWidth - pad, Math.max(pad, clientX));
         const cy = Math.min(window.innerHeight - pad, Math.max(pad, clientY));
         els.radialMenu.style.left = `${cx}px`;
@@ -3524,17 +3551,6 @@
         state.radialPrice = null;
         els.radialBackdrop.classList.add('hidden');
       }
-
-      let lpTimer = null;
-      let lpStartX = 0;
-      let lpStartY = 0;
-
-      const cancelLongPress = () => {
-        if (lpTimer) {
-          clearTimeout(lpTimer);
-          lpTimer = null;
-        }
-      };
 
       function autoDetectDirectionFromEntrySl() {
         const entry = parseFloat(els.inputEntry.value);
@@ -3571,10 +3587,15 @@
         return bestKey;
       }
 
+      let lastTapTime = 0;
+      let lastTapX = 0;
+      let lastTapY = 0;
+      let tapDownX = 0;
+      let tapDownY = 0;
+
       els.klineContainer.addEventListener('pointerdown', (e) => {
         if (e.target && e.target.closest && e.target.closest('[data-chart-cancel]')) return;
         if (e.button === 2) return;
-        cancelLongPress();
 
         const hitKey = hitTestPlanLine(e.clientY);
         if (hitKey) {
@@ -3586,12 +3607,8 @@
           return;
         }
 
-        lpStartX = e.clientX;
-        lpStartY = e.clientY;
-        lpTimer = setTimeout(() => {
-          lpTimer = null;
-          openRadialMenu(lpStartX, lpStartY);
-        }, 380);
+        tapDownX = e.clientX;
+        tapDownY = e.clientY;
       });
 
       els.klineContainer.addEventListener('pointermove', (e) => {
@@ -3610,31 +3627,41 @@
         // Hover cursor hint on desktop when near a line
         const hoverHit = hitTestPlanLine(e.clientY);
         els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
-
-        if (!lpTimer) return;
-        if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
-          cancelLongPress();
-        }
+        if (e.buttons) renderChartLineTagOverlay();
       });
 
-      const endDragOrPress = (e) => {
-        cancelLongPress();
+      const endDragOrTap = (e) => {
         if (state.draggingLine) {
           state.draggingLine = null;
           if (state.klineChart) {
             state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
           }
           try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
+          return;
+        }
+
+        if (e && e.type === 'pointerup' && e.button !== 2) {
+          // Ensure it was a tap/click rather than a drag/pan
+          if (Math.hypot(e.clientX - tapDownX, e.clientY - tapDownY) <= 10) {
+            const now = Date.now();
+            if (now - lastTapTime <= 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) <= 28) {
+              lastTapTime = 0;
+              openRadialMenu(e.clientX, e.clientY);
+            } else {
+              lastTapTime = now;
+              lastTapX = e.clientX;
+              lastTapY = e.clientY;
+            }
+          }
         }
       };
 
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
-        els.klineContainer.addEventListener(evt, endDragOrPress);
+        els.klineContainer.addEventListener(evt, endDragOrTap);
       });
 
       els.klineContainer.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        cancelLongPress();
         openRadialMenu(e.clientX, e.clientY);
       });
 
