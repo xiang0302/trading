@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>K线交易工作台升级版 - 完整集成演示</title>
+<style>
+  :root {
+    --bg-page: #f4f5f7;
+    --bg-card: #ffffff;
+    --text-main: #111827;
+    --text-sub: #6b7280;
+    --border-light: rgba(0, 0, 0, 0.08);
+    --entry-color: #1f2937;
+    --tp-color: #059669;
+    --sl-color: #e11d48;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: var(--bg-page);
+    color: var(--text-main);
+    user-select: none;
+  }
+
+  /* =========================================================
+     模块一：顶部双层防拥挤导航栏（状态微条 + 3等宽分段控制器）
+     ========================================================= */
+  .app-top-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(244, 245, 247, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 8px 12px 10px;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  .cloud-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px 8px;
+    font-size: 12px;
+  }
+
+  .app-brand {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text-main);
+  }
+
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(0, 0, 0, 0.05);
+    color: #374151;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+  }
+
+  .main-nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: #e5e7eb;
+    padding: 3px;
+    border-radius: 10px;
+  }
+
+  .nav-tab-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 34px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #4b5563;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .nav-tab-item.active {
+    background: #ffffff;
+    color: #111827;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .nav-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .nav-tab-item.active .nav-badge {
+    background: #111827;
+    color: #ffffff;
+  }
+
+  /* =========================================================
+     K线主卡片与交互区
+     ========================================================= */
+  .container { padding: 12px; max-width: 480px; margin: 0 auto; }
+  .card {
+    background: var(--bg-card);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .price-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 6px;
+    color: #fff;
+  }
+  .price-pill.entry { background: var(--entry-color); }
+  .price-pill.tp { background: var(--tp-color); }
+  .price-pill.sl { background: var(--sl-color); }
+
+  .hint-text {
+    font-size: 11px;
+    color: var(--text-sub);
+    margin-bottom: 8px;
+  }
+
+  /* 图表容器（支持长按唤出透明轮盘 + 触摸/鼠标直接拖动横线） */
+  .chart-wrapper {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+    touch-action: none;
+  }
+
+  canvas#klineCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* =========================================================
+     模块二：透明长按圆形轮盘菜单（不遮挡K线）
+     ========================================================= */
+  .radial-menu {
+    position: absolute;
+    width: 184px;
+    height: 184px;
+    border-radius: 50%;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    pointer-events: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+  }
+
+  .radial-menu.show { display: flex; }
+
+  .radial-center {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    cursor: pointer;
+    text-shadow: 0 0 5px #fff, 0 0 5px #fff;
+  }
+
+  .radial-price { font-size: 14px; font-weight: 800; color: #111827; }
+  .radial-cancel { font-size: 11px; color: #4b5563; margin-top: 2px; font-weight: 600; }
+
+  .radial-btn {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 800;
+    pointer-events: auto;
+    cursor: pointer;
+    text-shadow: 0 0 5px #fff, 0 0 5px #fff;
+  }
+
+  .radial-btn.entry {
+    top: 4px; left: 50%; transform: translateX(-50%);
+    color: var(--entry-color);
+    border: 1.5px solid rgba(31, 41, 55, 0.7);
+  }
+  .radial-btn.sl {
+    bottom: 22px; left: 14px;
+    color: var(--sl-color);
+    border: 1.5px solid rgba(225, 29, 72, 0.7);
+  }
+  .radial-btn.tp {
+    bottom: 22px; right: 14px;
+    color: var(--tp-color);
+    border: 1.5px solid rgba(5, 150, 105, 0.7);
+  }
+
+  /* 底部净盈亏比栏 */
+  .bottom-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f9fafb;
+    border-radius: 10px;
+  }
+  .rr-val { font-size: 18px; font-weight: 800; color: #059669; }
+</style>
+</head>
+<body>
+
+  <!-- 1. 顶部双层导航栏 -->
+  <header class="app-top-header">
+    <div class="cloud-status-bar">
+      <span class="app-brand">NVDA · 实时交易规划</span>
+      <div class="sync-pill" onclick="triggerSync()">
+        <span class="sync-dot"></span>
+        <span id="syncText">云端同步成功</span>
+      </div>
+    </div>
+
+    <nav class="main-nav-tabs">
+      <button class="nav-tab-item active" onclick="switchTab(this)">开仓计算</button>
+      <button class="nav-tab-item" onclick="switchTab(this)">历史数据 <span class="nav-badge">0</span></button>
+      <button class="nav-tab-item" onclick="switchTab(this)">交易规则</button>
+    </nav>
+  </header>
+
+  <!-- 2. 主内容区 -->
+  <div class="container">
+    <div class="card">
+      <div class="tag-row">
+        <span class="price-pill entry" id="pillEntry">入场 230.36</span>
+        <span class="price-pill tp" id="pillTp">止盈 240.29</span>
+        <span class="price-pill sl" id="pillSl">止损 226.64</span>
+      </div>
+      <div class="hint-text">长按图表唤出透明轮盘设点位 · 直接上下拖动图内红/绿/黑横线微调</div>
+
+      <div class="chart-wrapper" id="chartWrapper">
+        <canvas id="klineCanvas"></canvas>
+
+        <!-- 透明长按轮盘 -->
+        <div class="radial-menu" id="radialMenu">
+          <button class="radial-btn entry" onclick="applyRadialPrice('entry')">入场</button>
+          <div class="radial-center" onclick="hideRadial()">
+            <span class="radial-price" id="radialPriceLabel">217.85</span>
+            <span class="radial-cancel">取消</span>
+          </div>
+          <button class="radial-btn sl" onclick="applyRadialPrice('sl')">止损</button>
+          <button class="radial-btn tp" onclick="applyRadialPrice('tp')">止盈</button>
+        </div>
+      </div>
+
+      <div class="bottom-summary">
+        <div>
+          <div style="font-size:11px;color:#6b7280;">净盈亏比 (R:R)</div>
+          <div class="rr-val" id="rrDisplay">2.67 : 1</div>
+        </div>
+        <div style="text-align:right;font-size:12px;">
+          <div style="color:#059669;font-weight:700;" id="profitDisplay">潜在盈利 +9.93</div>
+          <div style="color:#e11d48;font-weight:700;" id="lossDisplay">潜在亏损 -3.72</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function switchTab(el) {
+    document.querySelectorAll('.nav-tab-item').forEach(btn => btn.classList.remove('active'));
+    el.classList.add('active');
+  }
+  function triggerSync() {
+    const t = document.getElementById('syncText');
+    t.textContent = '同步中...';
+    setTimeout(() => { t.textContent = '云端同步成功'; }, 600);
+  }
+
+  const wrapper = document.getElementById('chartWrapper');
+  const canvas = document.getElementById('klineCanvas');
+  const ctx = canvas.getContext('2d');
+  const radialMenu = document.getElementById('radialMenu');
+
+  const MIN_PRICE = 205.00;
+  const MAX_PRICE = 255.00;
+  const RIGHT_AXIS_W = 58;
+
+  let levels = {
+    tp: 240.29,
+    entry: 230.36,
+    sl: 226.64
+  };
+
+  let draggingKey = null;
+  let longPressTimer = null;
+  let pendingRadialPrice = 220.00;
+  let startTouchPos = { x: 0, y: 0 };
+
+  const candles = Array.from({ length: 28 }, (_, i) => {
+    const base = 212 + i * 0.95 + Math.sin(i * 0.7) * 2.5;
+    const open = base;
+    const close = base + (i % 3 === 0 ? -1.8 : 2.1);
+    const high = Math.max(open, close) + 1.4;
+    const low = Math.min(open, close) - 1.3;
+    return { open, close, high, low };
+  });
+
+  function resizeCanvas() {
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawChart();
+  }
+
+  function priceToY(price) {
+    const h = wrapper.clientHeight;
+    const ratio = (price - MIN_PRICE) / (MAX_PRICE - MIN_PRICE);
+    return h - ratio * h;
+  }
+
+  function yToPrice(y) {
+    const h = wrapper.clientHeight;
+    const clampedY = Math.max(8, Math.min(h - 8, y));
+    const ratio = (h - clampedY) / h;
+    return +(MIN_PRICE + ratio * (MAX_PRICE - MIN_PRICE)).toFixed(2);
+  }
+
+  function drawChart() {
+    const w = wrapper.clientWidth;
+    const h = wrapper.clientHeight;
+    const plotW = w - RIGHT_AXIS_W;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = '#f3f4f6';
+    ctx.lineWidth = 1;
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#6b7280';
+    for (let p = 210; p <= 250; p += 5) {
+      const y = priceToY(p);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(plotW, y);
+      ctx.stroke();
+      ctx.fillText(p.toFixed(2), plotW + 8, y + 4);
+    }
+
+    const yEntry = priceToY(levels.entry);
+    const yTp = priceToY(levels.tp);
+    const ySl = priceToY(levels.sl);
+
+    ctx.fillStyle = 'rgba(5, 150, 105, 0.08)';
+    ctx.fillRect(0, Math.min(yEntry, yTp), plotW, Math.abs(yEntry - yTp));
+
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.08)';
+    ctx.fillRect(0, Math.min(yEntry, ySl), plotW, Math.abs(yEntry - ySl));
+
+    const step = plotW / (candles.length + 1);
+    candles.forEach((c, idx) => {
+      const x = step * (idx + 1);
+      const isUp = c.close >= c.open;
+      ctx.strokeStyle = isUp ? '#059669' : '#e11d48';
+      ctx.fillStyle = isUp ? '#059669' : '#e11d48';
+      ctx.lineWidth = 1.2;
+
+      ctx.beginPath();
+      ctx.moveTo(x, priceToY(c.high));
+      ctx.lineTo(x, priceToY(c.low));
+      ctx.stroke();
+
+      const topY = priceToY(Math.max(c.open, c.close));
+      const botY = priceToY(Math.min(c.open, c.close));
+      ctx.fillRect(x - 3, topY, 6, Math.max(2, botY - topY));
+    });
+
+    drawDraggableLine('tp', levels.tp, '止盈', '#059669', plotW);
+    drawDraggableLine('entry', levels.entry, '入场', '#1f2937', plotW);
+    drawDraggableLine('sl', levels.sl, '止损', '#e11d48', plotW);
+
+    updateMetrics();
+  }
+
+  function drawDraggableLine(key, price, label, color, plotW) {
+    const y = priceToY(price);
+    const isActive = draggingKey === key;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isActive ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(plotW, y);
+    ctx.stroke();
+
+    const badgeW = 46;
+    const badgeH = 20;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(plotW - badgeW - 4, y - badgeH / 2, badgeW, badgeH, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(`${label} ↕`, plotW - badgeW + 2, y + 4);
+
+    ctx.fillStyle = color;
+    ctx.fillRect(plotW + 2, y - 10, RIGHT_AXIS_W - 4, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(price.toFixed(2), plotW + 6, y + 4);
+    ctx.restore();
+  }
+
+  function updateMetrics() {
+    document.getElementById('pillEntry').textContent = `入场 ${levels.entry.toFixed(2)}`;
+    document.getElementById('pillTp').textContent = `止盈 ${levels.tp.toFixed(2)}`;
+    document.getElementById('pillSl').textContent = `止损 ${levels.sl.toFixed(2)}`;
+
+    const reward = Math.abs(levels.tp - levels.entry);
+    const risk = Math.abs(levels.entry - levels.sl);
+    const rr = risk > 0 ? (reward / risk).toFixed(2) : '∞';
+
+    document.getElementById('rrDisplay').textContent = `${rr} : 1`;
+    document.getElementById('profitDisplay').textContent = `潜在盈利 +${reward.toFixed(2)}`;
+    document.getElementById('lossDisplay').textContent = `潜在亏损 -${risk.toFixed(2)}`;
+  }
+
+  function hitTestLine(y) {
+    const HIT_TOLERANCE = 18;
+    const candidates = [
+      { key: 'tp', dist: Math.abs(y - priceToY(levels.tp)) },
+      { key: 'entry', dist: Math.abs(y - priceToY(levels.entry)) },
+      { key: 'sl', dist: Math.abs(y - priceToY(levels.sl)) }
+    ].filter(item => item.dist <= HIT_TOLERANCE);
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.dist - b.dist);
+    return candidates[0].key;
+  }
+
+  function getLocalPos(e) {
+    const rect = wrapper.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }
+
+  function onPointerDown(e) {
+    if (e.target.closest('.radial-menu')) return;
+    const pos = getLocalPos(e);
+    startTouchPos = pos;
+
+    const hitKey = hitTestLine(pos.y);
+    if (hitKey) {
+      draggingKey = hitKey;
+      hideRadial();
+      drawChart();
+      return;
+    }
+
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(() => {
+      pendingRadialPrice = yToPrice(pos.y);
+      document.getElementById('radialPriceLabel').textContent = pendingRadialPrice.toFixed(2);
+      radialMenu.style.left = `${Math.max(95, Math.min(wrapper.clientWidth - 95, pos.x))}px`;
+      radialMenu.style.top = `${Math.max(95, Math.min(wrapper.clientHeight - 95, pos.y))}px`;
+      radialMenu.classList.add('show');
+    }, 380);
+  }
+
+  function onPointerMove(e) {
+    const pos = getLocalPos(e);
+    if (Math.hypot(pos.x - startTouchPos.x, pos.y - startTouchPos.y) > 6) {
+      clearTimeout(longPressTimer);
+    }
+
+    if (!draggingKey && !e.touches) {
+      wrapper.style.cursor = hitTestLine(pos.y) ? 'ns-resize' : 'crosshair';
+    }
+
+    if (draggingKey) {
+      e.preventDefault();
+      levels[draggingKey] = yToPrice(pos.y);
+      drawChart();
+    }
+  }
+
+  function onPointerUp() {
+    clearTimeout(longPressTimer);
+    if (draggingKey) {
+      draggingKey = null;
+      drawChart();
+    }
+  }
+
+  function hideRadial() {
+    radialMenu.classList.remove('show');
+  }
+
+  function applyRadialPrice(type) {
+    levels[type] = pendingRadialPrice;
+    hideRadial();
+    drawChart();
+  }
+
+  wrapper.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+
+  wrapper.addEventListener('touchstart', onPointerDown, { passive: false });
+  wrapper.addEventListener('touchmove', onPointerMove, { passive: false });
+  wrapper.addEventListener('touchend', onPointerUp);
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+</script>
+</body>
+</html>
