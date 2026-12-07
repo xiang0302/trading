@@ -1,12 +1,9 @@
-const CACHE_NAME = 'trading-calc-v25';
+const CACHE_NAME = 'trading-calc-v21';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './firebase-config.js',
-  './js/calc-rules.js',
-  './js/indicators-smc.js,
-  ./js/drawing-engine.js',
   './icon-192.svg',
   './icon-512.svg'
 ];

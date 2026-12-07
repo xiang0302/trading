@@ -862,23 +862,16 @@
       </div>
 
       <div class="space-y-1.5 pt-1 border-t border-zinc-800">
-        <span class="text-[11px] font-semibold text-zinc-400 block">ICT 机构订单流与时间价格（FVG / BPR / PDH·PDL / PO3 / Kill Zones）</span>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-struct-toggle="fvg" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>FVG / IFVG / BPR</span>
-            <span class="text-[10px] opacity-70">失衡平衡</span>
+        <span class="text-[11px] font-semibold text-zinc-400 block">ICT 机构流动性与失衡（FVG / IFVG / EQH·EQL / Sweep / OTE）</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-struct-toggle="fvg" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            FVG / IFVG
           </button>
-          <button type="button" data-struct-toggle="liq" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>流动性 / PDH·PDL</span>
-            <span class="text-[10px] opacity-70">猎杀扫荡</span>
+          <button type="button" data-struct-toggle="liq" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            流动性 / Sweep
           </button>
-          <button type="button" data-struct-toggle="ote" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>OTE 0.618-0.705</span>
-            <span class="text-[10px] opacity-70">最佳回撤</span>
-          </button>
-          <button type="button" data-struct-toggle="po3" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>PO3 (AMD) / Kill Zones</span>
-            <span class="text-[10px] opacity-70">三段时段</span>
+          <button type="button" data-struct-toggle="ote" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
+            OTE 0.618-0.705
           </button>
         </div>
       </div>
@@ -1089,7 +1082,7 @@
         klineData: [],
         klinePriceLines: [],
         planPriceLines: [],
-        struct: { bosChoch: false, ob: false, idm: false, swings: false, pdZone: false, fvg: false, liq: false, ote: false, po3: false },
+        struct: { bosChoch: false, ob: false, idm: false, swings: false, pdZone: false, fvg: false, liq: false, ote: false },
         tech: {
           ma: true, ema: false, vwap: false, boll: false, supertrend: false, sar: false,
           macd: false, rsi: false, kdj: false, atr: false, obv: false
@@ -1593,32 +1586,529 @@
       window.addEventListener('orientationchange', () => setTimeout(resizeKlineCharts, 120));
       window.addEventListener('resize', () => requestAnimationFrame(resizeKlineCharts));
 
-      window.__APP_BRIDGE__ = {
-        STORAGE_KEY, PREFS_KEY, RULES_KEY, MARKET_CFG, getTdKey, getFhKey, TICKER_NAMES,
-        state, els,
-        loadStorage, saveTrades, saveRules, savePrefs,
-        fmtNum, fmtPrice, fmtSigned, showToast, escapeHtml,
-        switchTab, updateHudSymbolInfo, updateHudOhlc, updateHudPriceAndChange,
-        updateIndicatorBadgeCount, resizeKlineCharts, toggleLandscapeFullscreen,
-        syncPlanLinesOnChart: (m) => syncPlanLinesOnChart(m)
-      };
-    })();
-  </script>
-  <script src="./js/calc-rules.js"></script>
-  <script>
-    (function () {
-      const {
-        STORAGE_KEY, PREFS_KEY, RULES_KEY, MARKET_CFG, getTdKey, getFhKey, TICKER_NAMES,
-        state, els,
-        loadStorage, saveTrades, saveRules, savePrefs,
-        fmtNum, fmtPrice, fmtSigned, showToast, escapeHtml,
-        switchTab, updateHudSymbolInfo, updateHudOhlc, updateHudPriceAndChange,
-        updateIndicatorBadgeCount, resizeKlineCharts, toggleLandscapeFullscreen,
-        renderLongTermWhitelist, syncFixedCapitalLock, renderRulesSummary, evaluateRules,
-        calcRecommendedQtyForPct, updateCashRecommendations, updateRiskBasedQuantity,
-        applyTargetR, computePlanMetrics, updateClearButtonsVisibility, renderCalculation,
-        setDirection, setQtyMode, getEffectiveFeeInput, setFeeMode
-      } = window.__APP_BRIDGE__;
+      // ==================== RULES & POSITION CALCULATOR LOGIC ====================
+      function renderLongTermWhitelist() {
+        if (!els.ltWhitelistBox) return;
+        const list = Array.isArray(state.rules.longTermHoldings) ? state.rules.longTermHoldings : [];
+        if (els.ltCountBadge) els.ltCountBadge.textContent = `${list.length} 个标的`;
+        if (list.length === 0) {
+          els.ltWhitelistBox.innerHTML = '<span class="text-[11px] text-zinc-500">暂无长期持仓标记</span>';
+          return;
+        }
+        els.ltWhitelistBox.innerHTML = list.map((item, idx) => `
+          <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-md bg-zinc-950 border border-zinc-700 text-xs font-medium text-zinc-200">
+            <span>${escapeHtml(item.symbol)}</span>
+            <span class="text-[11px] text-zinc-500">${item.shares ? `${item.shares}股` : '全部'}</span>
+            <button type="button" data-rm-lt="${idx}" class="w-4 h-4 rounded hover:bg-zinc-800 text-zinc-400 hover:text-rose-400 flex items-center justify-center leading-none">×</button>
+          </span>
+        `).join('');
+      }
+
+      function syncFixedCapitalLock() {
+        const fixedCap = parseFloat(state.rules.fixedCapital);
+        if (Number.isFinite(fixedCap) && fixedCap > 0) {
+          els.inputTotalCapital.value = fixedCap;
+          els.inputTotalCapital.readOnly = true;
+          els.inputTotalCapital.classList.add('opacity-75');
+        } else {
+          els.inputTotalCapital.readOnly = false;
+          els.inputTotalCapital.classList.remove('opacity-75');
+        }
+      }
+
+      function renderRulesSummary() {
+        renderLongTermWhitelist();
+        syncFixedCapitalLock();
+        if (!els.rulesSummaryText) return;
+        const parts = [];
+        if (state.rules.minRR) parts.push(`最低盈亏比 ${state.rules.minRR}:1`);
+        if (state.rules.maxRiskPct) parts.push(`单笔亏损 ≤ ${state.rules.maxRiskPct}%`);
+        if (state.rules.fixedCapital) parts.push(`短线本金 $${state.rules.fixedCapital}`);
+        if (state.rules.maxDaily) parts.push(`每日 ≤ ${state.rules.maxDaily} 笔`);
+        els.rulesSummaryText.textContent = parts.length > 0 ? parts.join(' · ') : '尚未设置限制';
+      }
+
+      function evaluateRules(m) {
+        if (!els.ruleCheckBanner || !els.ruleCheckText) return;
+        const warnings = [];
+        const minRR = parseFloat(state.rules.minRR);
+        const maxRiskPct = parseFloat(state.rules.maxRiskPct);
+        const maxDaily = parseInt(state.rules.maxDaily, 10);
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const cash = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : rawCash;
+
+        let tpSlUnderRule = '';
+        if (m && m.valid && Number.isFinite(minRR) && minRR > 0) {
+          if (!Number.isFinite(m.actualRR) || m.actualRR < minRR) {
+            const cur = Number.isFinite(m.actualRR) ? m.actualRR.toFixed(2) : '0.00';
+            tpSlUnderRule = `止盈止损位不达标：当前盈亏比 ${cur}:1，低于最低标准 ${minRR}:1`;
+            warnings.push(tpSlUnderRule);
+          }
+        }
+        if (els.posRuleAlert && els.posRuleAlertText) {
+          if (tpSlUnderRule) {
+            els.posRuleAlertText.textContent = tpSlUnderRule;
+            els.posRuleAlert.classList.remove('hidden');
+          } else {
+            els.posRuleAlert.classList.add('hidden');
+          }
+        }
+
+        if (m && m.valid && Number.isFinite(maxRiskPct) && maxRiskPct > 0 && Number.isFinite(cash) && cash > 0) {
+          const maxAllowed = cash * (maxRiskPct / 100);
+          if (m.netRisk > maxAllowed + 0.01) {
+            warnings.push(`预计净亏损 ${fmtNum(m.netRisk, 2)} 超出总本金 ${maxRiskPct}% 上限 (${fmtNum(maxAllowed, 2)})`);
+          }
+        }
+
+        if (Number.isFinite(maxDaily) && maxDaily > 0) {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayCount = state.trades.filter(t => (t.createdAt || '').slice(0, 10) === todayStr).length;
+          if (todayCount >= maxDaily) {
+            warnings.push(`今日已记录 ${todayCount} 笔，已达每日上限 (${maxDaily} 笔)`);
+          }
+        }
+
+        const customNote = (state.rules.customNote || '').trim();
+        const hasAnyRule = warnings.length > 0 || (m && m.valid && (Number.isFinite(minRR) || Number.isFinite(maxRiskPct))) || customNote;
+
+        if (!hasAnyRule) {
+          els.ruleCheckBanner.classList.add('hidden');
+          return;
+        }
+
+        els.ruleCheckBanner.classList.remove('hidden');
+        if (warnings.length > 0) {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-amber-800/80 bg-amber-950/60 text-amber-300 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('') + (customNote ? `<div class="text-amber-400/80 pt-0.5">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        } else {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-emerald-800/80 bg-emerald-950/40 text-emerald-300 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = (m && m.valid ? '<div>✓ 当前参数符合交易规则</div>' : '') + (customNote ? `<div class="text-emerald-400/90">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        }
+      }
+
+      function calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, pct) {
+        const maxBudget = cash * leverage;
+        const maxAffordable = entry > 0 ? maxBudget / entry : 0;
+        const maxLoss = capital * (pct / 100);
+        const slDist = Math.abs(entry - sl);
+        let rawQty = 0;
+        if (slDist > 0) {
+          if (state.feeMode === 'fixed') {
+            rawQty = Math.max(0, (maxLoss - feeInput) / slDist);
+          } else {
+            const r = feeInput / 100;
+            const unitRisk = slDist + (entry + sl) * r;
+            rawQty = unitRisk > 0 ? maxLoss / unitRisk : 0;
+          }
+        }
+        const capped = Math.min(rawQty, maxAffordable);
+        const rounded = capped >= 10 ? Math.floor(capped) : Number(capped.toFixed(2));
+        return { qty: Math.max(0, rounded), isCapped: rawQty > maxAffordable && maxAffordable > 0 };
+      }
+
+      function updateCashRecommendations() {
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const capital = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : (Number.isFinite(rawCash) && rawCash > 0 ? rawCash : NaN);
+        const cash = Number.isFinite(rawCash) && rawCash > 0 ? rawCash : capital;
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const leverage = Math.max(1, parseFloat(els.inputLeverage.value) || 1);
+        const feeInput = getEffectiveFeeInput();
+
+        if (!Number.isFinite(capital) || capital <= 0 || !Number.isFinite(entry) || entry <= 0) {
+          els.cashMaxShares.textContent = '填总本金与入场价可算可买上限';
+          els.cashRecBox.classList.add('hidden');
+          return;
+        }
+
+        const maxAffordable = (cash * leverage) / entry;
+        const maxLabel = maxAffordable >= 10 ? Math.floor(maxAffordable) : Number(maxAffordable.toFixed(2));
+        els.cashMaxShares.textContent = `可用现金上限 ${maxLabel} 股/份`;
+
+        if (!Number.isFinite(sl) || sl <= 0 || Math.abs(entry - sl) <= 0) {
+          els.cashRecBox.classList.add('hidden');
+          return;
+        }
+
+        els.cashRecBox.classList.remove('hidden');
+        const rulePct = parseFloat(state.rules.maxRiskPct);
+        const hasRulePct = Number.isFinite(rulePct) && rulePct > 0;
+        const activePct = hasRulePct ? rulePct : 2;
+
+        const ruleMax = calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, activePct);
+        const maxQty = ruleMax.qty;
+        const capRiskAmt = capital * (activePct / 100);
+        const capNote = `亏损上限 ${fmtNum(capRiskAmt, 2)} (总本金${activePct}%)`;
+        els.cashRecHint.textContent = ruleMax.isCapped ? `${capNote} · 已按现金封顶` : capNote;
+        if (els.btnRecMax) {
+          els.btnRecMax.textContent = `${maxQty} 股/份`;
+          els.btnRecMax.dataset.qtyVal = maxQty;
+        }
+
+        const tp = parseFloat(els.inputTp.value);
+        let estRR = NaN;
+        if (Number.isFinite(tp) && tp > 0) {
+          const gRew = state.direction === 'long' ? (tp - entry) : (entry - tp);
+          const gRsk = Math.abs(entry - sl);
+          if (gRsk > 0 && gRew > 0) estRR = gRew / gRsk;
+        }
+
+        let estWinRate = 0.50;
+        if (Number.isFinite(estRR) && estRR > 0) {
+          const beWR = 1 / (1 + estRR);
+          estWinRate = Math.min(0.68, Math.max(0.32, beWR + 0.12));
+        }
+
+        if (els.modelWrHint) {
+          els.modelWrHint.textContent = Number.isFinite(estRR)
+            ? `推算胜率 ${(estWinRate * 100).toFixed(0)}%`
+            : '填止盈位后推算胜率';
+        }
+
+        const roundShare = (val) => val >= 10 ? Math.floor(val) : Number(val.toFixed(2));
+        let edgeFactor = 0.85;
+        if (Number.isFinite(estRR) && estRR > 0) {
+          const ev = estWinRate * estRR - (1 - estWinRate);
+          edgeFactor = ev <= 0 ? 0 : Math.min(1.0, Math.max(0.55, 0.65 + ev * 0.5));
+        }
+
+        const qCons = roundShare(maxQty * 0.50 * edgeFactor);
+        const qNeut = roundShare(maxQty * 0.78 * edgeFactor);
+        const qAggr = maxQty;
+
+        els.recQty1.textContent = `${qCons} 股/份`;
+        els.recQty2.textContent = `${qNeut} 股/份`;
+        els.recQty3.textContent = `${qAggr} 股/份`;
+        els.recQty1.dataset.qtyVal = qCons;
+        els.recQty2.dataset.qtyVal = qNeut;
+        els.recQty3.dataset.qtyVal = qAggr;
+
+        if (hasRulePct && state.qtyMode === 'manual' && !state.qtyManuallyEdited) {
+          const fillVal = qNeut > 0 ? qNeut : maxQty;
+          els.inputQty.value = fillVal > 0 ? fillVal : '';
+          els.qtyAutoBadge.textContent = `已按规则 ${activePct}% 自动填入`;
+          els.qtyAutoBadge.classList.remove('hidden');
+        } else if (state.qtyMode === 'manual') {
+          els.qtyAutoBadge.classList.add('hidden');
+        }
+      }
+
+      function updateRiskBasedQuantity() {
+        if (state.qtyMode !== 'risk') return;
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const maxLoss = parseFloat(els.inputMaxLoss.value);
+        const feeInput = getEffectiveFeeInput();
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0 || !Number.isFinite(maxLoss) || maxLoss <= 0) return;
+        const slDist = Math.abs(entry - sl);
+        if (slDist <= 0) return;
+
+        let suggestedQty = 0;
+        if (state.feeMode === 'fixed') {
+          suggestedQty = Math.max(0, (maxLoss - feeInput) / slDist);
+        } else {
+          const r = feeInput / 100;
+          const unitRisk = slDist + (entry + sl) * r;
+          suggestedQty = unitRisk > 0 ? maxLoss / unitRisk : 0;
+        }
+        if (suggestedQty > 0) els.inputQty.value = Number(suggestedQty.toFixed(4));
+      }
+
+      function applyTargetR(targetR) {
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        const qty = parseFloat(els.inputQty.value) || 1;
+        const feeInput = getEffectiveFeeInput();
+
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0) {
+          showToast('请先填写有效的入场价与止损位');
+          return;
+        }
+        if (state.direction === 'long' && sl >= entry) { showToast('做多模式下，止损位需低于入场价'); return; }
+        if (state.direction === 'short' && sl <= entry) { showToast('做空模式下，止损位需高于入场价'); return; }
+
+        const grossRisk = Math.abs(entry - sl) * qty;
+        let netRisk = grossRisk;
+        let tpPrice = entry;
+
+        if (state.feeMode === 'fixed') {
+          netRisk = grossRisk + feeInput;
+          const requiredGrossReward = targetR * netRisk + feeInput;
+          tpPrice = state.direction === 'long' ? entry + requiredGrossReward / qty : entry - requiredGrossReward / qty;
+        } else {
+          const r = feeInput / 100;
+          const feeAtSl = (entry + sl) * qty * r;
+          netRisk = grossRisk + feeAtSl;
+          const targetNetReward = targetR * netRisk;
+          tpPrice = state.direction === 'long'
+            ? (targetNetReward / qty + entry * (1 + r)) / Math.max(1e-6, 1 - r)
+            : (entry * (1 - r) - targetNetReward / qty) / (1 + r);
+        }
+
+        if (tpPrice > 0 && Number.isFinite(tpPrice)) {
+          els.inputTp.value = Number(tpPrice.toPrecision(6));
+          renderCalculation();
+        }
+      }
+
+      function computePlanMetrics() {
+        const entry = parseFloat(els.inputEntry.value);
+        const qty = parseFloat(els.inputQty.value);
+        const tp = parseFloat(els.inputTp.value);
+        const sl = parseFloat(els.inputSl.value);
+        const feeInput = getEffectiveFeeInput();
+        const leverage = Math.max(1, parseFloat(els.inputLeverage.value) || 1);
+
+        const validBase = Number.isFinite(entry) && entry > 0 && Number.isFinite(qty) && qty > 0 && Number.isFinite(tp) && tp > 0 && Number.isFinite(sl) && sl > 0;
+        if (!validBase) return { valid: false, warning: '请输入有效的入场价、数量、止损位和止盈位。' };
+
+        let warning = '';
+        if (state.direction === 'long') {
+          if (tp <= entry) warning = '做多时，止盈位应高于入场价。';
+          else if (sl >= entry) warning = '做多时，止损位应低于入场价。';
+        } else {
+          if (tp >= entry) warning = '做空时，止盈位应低于入场价。';
+          else if (sl <= entry) warning = '做空时，止损位应高于入场价。';
+        }
+
+        const grossReward = state.direction === 'long' ? (tp - entry) * qty : (entry - tp) * qty;
+        const grossRisk = state.direction === 'long' ? (entry - sl) * qty : (sl - entry) * qty;
+
+        let feeAtTp = 0, feeAtSl = 0;
+        if (state.feeMode === 'fixed') {
+          feeAtTp = feeInput;
+          feeAtSl = feeInput;
+        } else {
+          const r = feeInput / 100;
+          feeAtTp = (entry + tp) * qty * r;
+          feeAtSl = (entry + sl) * qty * r;
+        }
+
+        const netReward = grossReward - feeAtTp;
+        const netRisk = grossRisk + feeAtSl;
+        const nominalRR = grossRisk > 0 ? grossReward / grossRisk : NaN;
+        const actualRR = netRisk > 0 ? netReward / netRisk : NaN;
+        const breakevenWR = (Number.isFinite(actualRR) && actualRR > 0) ? (1 / (1 + actualRR)) * 100 : NaN;
+
+        let breakevenPrice = entry;
+        if (state.feeMode === 'fixed') {
+          breakevenPrice = state.direction === 'long' ? entry + (feeInput / qty) : entry - (feeInput / qty);
+        } else {
+          const r = feeInput / 100;
+          if (state.direction === 'long' && (1 - r) > 0) breakevenPrice = entry * (1 + r) / (1 - r);
+          else if (state.direction === 'short' && (1 + r) > 0) breakevenPrice = entry * (1 - r) / (1 + r);
+        }
+
+        const positionValue = entry * qty;
+        const margin = positionValue / leverage;
+        const tpRoe = margin > 0 ? (netReward / margin) * 100 : 0;
+        const slRoe = margin > 0 ? (-netRisk / margin) * 100 : 0;
+        const estLiqPrice = leverage > 1
+          ? (state.direction === 'long' ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage))
+          : null;
+
+        return {
+          valid: true, warning, entry, qty, tp, sl, leverage,
+          margin, tpRoe, slRoe, estLiqPrice, grossReward, grossRisk,
+          netReward, netRisk, feeAtTp, feeAtSl, nominalRR, actualRR, breakevenWR, breakevenPrice
+        };
+      }
+
+      function updateClearButtonsVisibility() {
+        const hasEntry = els.inputEntry.value.trim() !== '';
+        const hasSl = els.inputSl.value.trim() !== '';
+        const hasTp = els.inputTp.value.trim() !== '';
+        const hasAny = hasEntry || hasSl || hasTp;
+        if (els.hudPlanPill) els.hudPlanPill.classList.toggle('hidden', !hasAny);
+        const map = { entry: hasEntry, sl: hasSl, tp: hasTp };
+        document.querySelectorAll('[data-clear-field]').forEach(btn => {
+          btn.classList.toggle('hidden', !map[btn.getAttribute('data-clear-field')]);
+        });
+      }
+
+      function renderCalculation() {
+        updateClearButtonsVisibility();
+        updateCashRecommendations();
+        updateRiskBasedQuantity();
+        const m = computePlanMetrics();
+
+        if (!m.valid) {
+          const allEmpty = !els.inputEntry.value.trim() && !els.inputTp.value.trim() && !els.inputSl.value.trim();
+          els.calcWarning.classList.toggle('hidden', allEmpty);
+          if (!allEmpty) els.calcWarningText.textContent = m.warning;
+
+          els.resActualRr.textContent = '--';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-zinc-500';
+          els.resRrBadge.textContent = '';
+          els.resNominalRr.textContent = '--';
+          els.rulerSlVal.textContent = '--';
+          els.rulerEntryVal.textContent = '--';
+          els.rulerTpVal.textContent = '--';
+          els.rulerRiskBar.className = 'h-full bg-zinc-700 smooth-transition';
+          els.rulerFeeBar.style.width = '0%';
+          els.rulerRewardBar.className = 'h-full bg-zinc-700 smooth-transition';
+          els.rulerRiskBar.style.width = '50%';
+          els.rulerRewardBar.style.width = '50%';
+          els.rulerRiskPct.textContent = '--';
+          els.rulerRewardPct.textContent = '--';
+          els.resBreakevenPrice.textContent = '--';
+          els.resNetReward.textContent = '--';
+          els.resGrossReward.textContent = '毛利 --';
+          els.resNetRisk.textContent = '--';
+          els.resGrossRisk.textContent = '毛亏 --';
+          els.resBreakevenWr.textContent = '--';
+          els.resEstFee.textContent = '--';
+          els.resFeeImpact.textContent = '输入参数后测算';
+          els.resMargin.textContent = '--';
+          els.resTpRoe.textContent = '--';
+          els.resSlRoe.textContent = '--';
+          els.resLiqWrap.classList.add('hidden');
+          if (els.klineFooterRr) els.klineFooterRr.textContent = '--';
+          if (els.navCalcLabel) els.navCalcLabel.textContent = '开仓计算';
+          evaluateRules(null);
+          syncPlanLinesOnChart(null);
+          return;
+        }
+
+        els.rulerRiskBar.className = 'h-full bg-rose-500 smooth-transition';
+        els.rulerRewardBar.className = 'h-full bg-emerald-500 smooth-transition';
+        els.calcWarning.classList.toggle('hidden', !m.warning);
+        if (m.warning) els.calcWarningText.textContent = m.warning;
+
+        const rrText = Number.isFinite(m.actualRR) ? `${m.actualRR.toFixed(2)} : 1` : '--';
+        els.resActualRr.textContent = rrText;
+        els.resNominalRr.textContent = Number.isFinite(m.nominalRR) ? `${m.nominalRR.toFixed(2)} : 1` : '--';
+        if (els.klineFooterRr) {
+          els.klineFooterRr.textContent = rrText;
+          els.klineFooterRr.className = !Number.isFinite(m.actualRR) || m.actualRR <= 0 ? 'text-rose-400 font-bold' : (m.actualRR >= 1.5 ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold');
+        }
+        if (els.navCalcLabel && Number.isFinite(m.actualRR)) {
+          els.navCalcLabel.textContent = `${m.actualRR.toFixed(2)}R`;
+        }
+
+        if (!Number.isFinite(m.actualRR) || m.actualRR <= 0) {
+          els.resRrBadge.textContent = '负期望';
+          els.resRrBadge.className = 'text-xs font-medium text-rose-400';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-rose-400';
+        } else if (m.actualRR >= 1.5) {
+          els.resRrBadge.textContent = '可行';
+          els.resRrBadge.className = 'text-xs font-medium text-emerald-400';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-emerald-400';
+        } else {
+          els.resRrBadge.textContent = '偏低';
+          els.resRrBadge.className = 'text-xs font-medium text-amber-400';
+          els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-white';
+        }
+
+        els.rulerSlVal.textContent = fmtPrice(m.sl);
+        els.rulerEntryVal.textContent = fmtPrice(m.entry);
+        els.rulerTpVal.textContent = fmtPrice(m.tp);
+
+        const posRisk = Math.max(0, m.grossRisk);
+        const posFeeDrag = Math.min(Math.max(0, m.grossReward), Math.max(0, m.feeAtTp));
+        const posNetReward = Math.max(0, m.grossReward - posFeeDrag);
+        const totalSpan = posRisk + posFeeDrag + posNetReward;
+
+        const riskPct = totalSpan > 0 ? (posRisk / totalSpan) * 100 : 50;
+        const feePct = totalSpan > 0 ? (posFeeDrag / totalSpan) * 100 : 0;
+        const rewardPct = totalSpan > 0 ? (posNetReward / totalSpan) * 100 : 50;
+
+        els.rulerRiskBar.style.width = `${riskPct.toFixed(1)}%`;
+        els.rulerFeeBar.style.width = `${feePct.toFixed(1)}%`;
+        els.rulerRewardBar.style.width = `${rewardPct.toFixed(1)}%`;
+        els.rulerRiskPct.textContent = `${riskPct.toFixed(1)}%`;
+        els.rulerRewardPct.textContent = `${rewardPct.toFixed(1)}%`;
+        els.resBreakevenPrice.textContent = fmtPrice(m.breakevenPrice);
+
+        els.resNetReward.textContent = fmtSigned(m.netReward);
+        els.resGrossReward.textContent = `毛利 ${fmtSigned(m.grossReward)}`;
+        els.resNetRisk.textContent = fmtSigned(-m.netRisk);
+        els.resGrossRisk.textContent = `毛亏 ${fmtSigned(-m.grossRisk)}`;
+        els.resBreakevenWr.textContent = Number.isFinite(m.breakevenWR) ? `${m.breakevenWR.toFixed(1)}%` : '--';
+
+        const avgFee = (m.feeAtTp + m.feeAtSl) / 2;
+        els.resEstFee.textContent = fmtNum(avgFee, 2);
+        if (Number.isFinite(m.nominalRR) && m.nominalRR > 0 && Number.isFinite(m.actualRR)) {
+          const dropPct = Math.max(0, ((m.nominalRR - m.actualRR) / m.nominalRR) * 100);
+          els.resFeeImpact.textContent = `拉低盈亏比 ${dropPct.toFixed(1)}%`;
+        } else {
+          els.resFeeImpact.textContent = '已计入净盈亏';
+        }
+
+        els.resMargin.textContent = `${fmtNum(m.margin, 2)} (${m.leverage}x)`;
+        els.resTpRoe.textContent = `${m.tpRoe >= 0 ? '+' : ''}${m.tpRoe.toFixed(1)}%`;
+        els.resSlRoe.textContent = `${m.slRoe.toFixed(1)}%`;
+        if (m.estLiqPrice !== null) {
+          els.resLiqWrap.classList.remove('hidden');
+          els.resLiqPrice.textContent = fmtPrice(m.estLiqPrice);
+        } else {
+          els.resLiqWrap.classList.add('hidden');
+        }
+
+        evaluateRules(m);
+        syncPlanLinesOnChart(m);
+      }
+
+      function setDirection(dir) {
+        state.direction = dir;
+        if (dir === 'long') {
+          els.btnDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm';
+          els.btnDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-400 hover:text-white';
+        } else {
+          els.btnDirShort.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition bg-rose-600 text-white shadow-sm';
+          els.btnDirLong.className = 'py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-400 hover:text-white';
+        }
+        renderCalculation();
+      }
+
+      function setQtyMode(mode) {
+        state.qtyMode = mode;
+        if (mode === 'manual') {
+          els.btnQtyManual.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm';
+          els.btnQtyRisk.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white';
+          els.riskSizingPanel.classList.add('hidden');
+          els.qtyAutoBadge.classList.add('hidden');
+          els.inputQty.readOnly = false;
+          els.inputQty.classList.remove('opacity-75');
+        } else {
+          els.btnQtyRisk.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm';
+          els.btnQtyManual.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white';
+          els.riskSizingPanel.classList.remove('hidden');
+          els.qtyAutoBadge.classList.remove('hidden');
+          els.inputQty.readOnly = true;
+          els.inputQty.classList.add('opacity-75');
+        }
+        renderCalculation();
+      }
+
+      function getEffectiveFeeInput() {
+        if (state.feeMode === 'fixed') {
+          return (parseFloat(els.inputFee.value) || 0) + (parseFloat(els.inputSellFee.value) || 0);
+        }
+        return parseFloat(els.inputFeeRate.value) || 0;
+      }
+
+      function setFeeMode(mode, persist = true) {
+        state.feeMode = mode;
+        if (mode === 'fixed') {
+          els.btnFeeFixed.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm';
+          els.btnFeeRate.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white';
+          els.feeFixedInputs.classList.remove('hidden');
+          els.feeRateInputs.classList.add('hidden');
+          els.feeHelperText.textContent = '双边总手续费 = 下单手续费 + 预计卖出手续费（自动记忆平时估算值）。';
+        } else {
+          els.btnFeeRate.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm';
+          els.btnFeeFixed.className = 'px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white';
+          els.feeFixedInputs.classList.add('hidden');
+          els.feeRateInputs.classList.remove('hidden');
+          els.feeHelperText.textContent = '按成交额自动计算买入+卖出手续费（例如 0.05 代表万分之五）。';
+        }
+        if (persist) savePrefs();
+        renderCalculation();
+      }
 
       // ==================== JOURNAL RENDERING ====================
       function getVerdictLabel(verdict) {
@@ -1836,58 +2326,882 @@
         '1year': { label: '年',   tdInterval: '1month', outputsize: 240, intraday: false, stepDays: 365, aggregateYearly: true }
       };
 
-      Object.assign(window.__APP_BRIDGE__, { TF_META });
-    })();
-  </script>
-  <script src="./js/indicators-smc.js"></script>
-  <script>
-    (function () {
-      const {
-        STORAGE_KEY, PREFS_KEY, RULES_KEY, MARKET_CFG, getTdKey, getFhKey, TICKER_NAMES,
-        state, els, TF_META,
-        loadStorage, saveTrades, saveRules, savePrefs,
-        fmtNum, fmtPrice, fmtSigned, showToast, escapeHtml,
-        switchTab, updateHudSymbolInfo, updateHudOhlc, updateHudPriceAndChange,
-        updateIndicatorBadgeCount, resizeKlineCharts, toggleLandscapeFullscreen,
-        renderLongTermWhitelist, syncFixedCapitalLock, renderRulesSummary, evaluateRules,
-        calcRecommendedQtyForPct, updateCashRecommendations, updateRiskBasedQuantity,
-        applyTargetR, computePlanMetrics, updateClearButtonsVisibility, renderCalculation,
-        setDirection, setQtyMode, getEffectiveFeeInput, setFeeMode,
-        aggregateMonthlyToYearly, generateSampleCandles,
-        computeSMA, computeEMA, computeVWAP, computeATRValues, computeATRSeries,
-        computeSupertrend, computeParabolicSAR, computeKDJ, computeOBV,
-        computeBOLL, computeRSI, computeMACD, detectStructures, renderStructuresCanvas
-      } = window.__APP_BRIDGE__;
-      Object.assign(window.__APP_BRIDGE__, { renderStructuresCanvas });
-    })();
-  </script>
-  <script src="./js/drawing-engine.js"></script>
-  <script>
-    (function () {
-      const {
-        STORAGE_KEY, PREFS_KEY, RULES_KEY, MARKET_CFG, getTdKey, getFhKey, TICKER_NAMES,
-        state, els, TF_META,
-        loadStorage, saveTrades, saveRules, savePrefs,
-        fmtNum, fmtPrice, fmtSigned, showToast, escapeHtml,
-        switchTab, updateHudSymbolInfo, updateHudOhlc, updateHudPriceAndChange,
-        updateIndicatorBadgeCount, resizeKlineCharts, toggleLandscapeFullscreen,
-        renderLongTermWhitelist, syncFixedCapitalLock, renderRulesSummary, evaluateRules,
-        calcRecommendedQtyForPct, updateCashRecommendations, updateRiskBasedQuantity,
-        applyTargetR, computePlanMetrics, updateClearButtonsVisibility, renderCalculation,
-        setDirection, setQtyMode, getEffectiveFeeInput, setFeeMode,
-        aggregateMonthlyToYearly, generateSampleCandles,
-        computeSMA, computeEMA, computeVWAP, computeATRValues, computeATRSeries,
-        computeSupertrend, computeParabolicSAR, computeKDJ, computeOBV,
-        computeBOLL, computeRSI, computeMACD, detectStructures, renderStructuresCanvas,
-        getChartPriceAtClientY, clientToChartPoint, chartPointToPixel,
-        snapshotDrawingsForUndo, updateDrawUIState, setDrawTool,
-        undoLastDrawing, deleteSelectedOrLastDrawing, clearAllDrawingsForSymbol,
-        distToSegment, hitTestDrawingTarget, drawControlHandle,
-        renderDrawingsCanvas, openRadialMenu, closeRadialMenu,
-        autoDetectDirectionFromEntrySl, hitTestPlanLine
-      } = window.__APP_BRIDGE__;
+      function aggregateMonthlyToYearly(monthlyBars) {
+        const byYear = new Map();
+        monthlyBars.forEach(b => {
+          const yr = String(b.time).slice(0, 4);
+          if (!byYear.has(yr)) {
+            byYear.set(yr, {
+              time: `${yr}-12-31`,
+              open: b.open,
+              high: b.high,
+              low: b.low,
+              close: b.close,
+              volume: b.volume || 0
+            });
+          } else {
+            const agg = byYear.get(yr);
+            if (b.high > agg.high) agg.high = b.high;
+            if (b.low < agg.low) agg.low = b.low;
+            agg.close = b.close;
+            agg.volume += (b.volume || 0);
+          }
+        });
+        return Array.from(byYear.values());
+      }
 
-      function updateTechReadout(candles) {
+      function generateSampleCandles(symbol, tf = '1day') {
+        const meta = TF_META[tf] || TF_META['1day'];
+        const seedMap = { NVDA: 135, GOOG: 180, AAPL: 225, TSLA: 340, SPY: 590, AMZN: 215 };
+        let price = seedMap[symbol] || 120;
+        const candles = [];
+        const total = meta.aggregateYearly ? 22 : Math.min(450, meta.outputsize || 300);
+
+        const times = [];
+        if (meta.intraday) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const alignedNow = nowSec - (nowSec % meta.stepSec);
+          for (let i = total - 1; i >= 0; i--) {
+            times.push(alignedNow - i * meta.stepSec);
+          }
+        } else {
+          const now = new Date();
+          let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          while (times.length < total) {
+            if (tf === '1year') {
+              times.push(`${cursor.getFullYear()}-12-31`);
+              cursor.setFullYear(cursor.getFullYear() - 1);
+            } else if (tf === '1month') {
+              const yyyy = cursor.getFullYear();
+              const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+              times.push(`${yyyy}-${mm}-01`);
+              cursor.setMonth(cursor.getMonth() - 1);
+            } else if (tf === '1week') {
+              const yyyy = cursor.getFullYear();
+              const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+              const dd = String(cursor.getDate()).padStart(2, '0');
+              times.push(`${yyyy}-${mm}-${dd}`);
+              cursor.setDate(cursor.getDate() - 7);
+            } else {
+              if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
+                const yyyy = cursor.getFullYear();
+                const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+                const dd = String(cursor.getDate()).padStart(2, '0');
+                times.push(`${yyyy}-${mm}-${dd}`);
+              }
+              cursor.setDate(cursor.getDate() - 1);
+            }
+          }
+          times.reverse();
+        }
+
+        const volScale = meta.intraday ? Math.sqrt(meta.stepSec / 86400) : (tf === '1week' ? 2.1 : tf === '1month' ? 4.2 : tf === '1year' ? 11 : 1);
+        let seed = (symbol + tf).split('').reduce((a, c) => a + c.charCodeAt(0), 17);
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+
+        for (let i = 0; i < total; i++) {
+          const drift = (rand() - 0.48) * 0.024 * volScale;
+          const vol = price * (0.012 + rand() * 0.016) * volScale;
+          const open = price;
+          const close = Math.max(1, open * (1 + drift) + (rand() - 0.48) * vol * 0.55);
+          const high = Math.max(open, close) + rand() * vol * 0.65;
+          const low = Math.min(open, close) - rand() * vol * 0.65;
+          const volume = Math.round((15000000 + rand() * 35000000) * Math.max(0.2, volScale));
+          candles.push({
+            time: times[i],
+            open: Number(open.toFixed(2)),
+            high: Number(high.toFixed(2)),
+            low: Number(low.toFixed(2)),
+            close: Number(close.toFixed(2)),
+            volume
+          });
+          price = close;
+        }
+        return candles;
+      }
+
+      function computeSMA(candles, period) {
+        const res = [];
+        for (let i = period - 1; i < candles.length; i++) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
+          res.push({ time: candles[i].time, value: Number((sum / period).toFixed(2)) });
+        }
+        return res;
+      }
+
+      function computeEMA(candles, period) {
+        if (!candles || candles.length === 0) return [];
+        const k = 2 / (period + 1);
+        let ema = candles[0].close;
+        return candles.map((c, idx) => {
+          ema = idx === 0 ? c.close : c.close * k + ema * (1 - k);
+          return { time: c.time, value: Number(ema.toFixed(2)) };
+        });
+      }
+
+      function computeVWAP(candles) {
+        if (!candles || candles.length === 0) return [];
+        // Rolling 20-day anchored volume-weighted average price for daily K-lines
+        const windowSize = 20;
+        const res = [];
+        for (let i = 0; i < candles.length; i++) {
+          const start = Math.max(0, i - windowSize + 1);
+          let pvSum = 0;
+          let vSum = 0;
+          for (let j = start; j <= i; j++) {
+            const tp = (candles[j].high + candles[j].low + candles[j].close) / 3;
+            const vol = Math.max(1, candles[j].volume || 1);
+            pvSum += tp * vol;
+            vSum += vol;
+          }
+          res.push({ time: candles[i].time, value: Number((pvSum / vSum).toFixed(2)) });
+        }
+        return res;
+      }
+
+      function computeATRValues(candles, period = 14) {
+        if (candles.length === 0) return [];
+        const trs = candles.map((c, i) => {
+          if (i === 0) return c.high - c.low;
+          const pc = candles[i - 1].close;
+          return Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
+        });
+        const atrs = [];
+        let prevAtr = trs[0];
+        for (let i = 0; i < trs.length; i++) {
+          if (i < period) {
+            let s = 0;
+            for (let j = 0; j <= i; j++) s += trs[j];
+            prevAtr = s / (i + 1);
+          } else {
+            prevAtr = (prevAtr * (period - 1) + trs[i]) / period;
+          }
+          atrs.push(prevAtr);
+        }
+        return atrs;
+      }
+
+      function computeATRSeries(candles, period = 14) {
+        const vals = computeATRValues(candles, period);
+        return candles.slice(period - 1).map((c, idx) => ({
+          time: c.time,
+          value: Number(vals[idx + period - 1].toFixed(2))
+        }));
+      }
+
+      function computeSupertrend(candles, period = 10, mult = 3) {
+        if (candles.length < period + 2) return { line: [], markers: [] };
+        const atr = computeATRValues(candles, period);
+        const line = [];
+        const markers = [];
+        let finalUpper = 0;
+        let finalLower = 0;
+        let trend = 1; // 1 = up, -1 = down
+
+        for (let i = period; i < candles.length; i++) {
+          const c = candles[i];
+          const prevC = candles[i - 1];
+          const hl2 = (c.high + c.low) / 2;
+          const basicUpper = hl2 + mult * atr[i];
+          const basicLower = hl2 - mult * atr[i];
+
+          if (i === period) {
+            finalUpper = basicUpper;
+            finalLower = basicLower;
+            trend = c.close >= hl2 ? 1 : -1;
+          } else {
+            finalUpper = (basicUpper < finalUpper || prevC.close > finalUpper) ? basicUpper : finalUpper;
+            finalLower = (basicLower > finalLower || prevC.close < finalLower) ? basicLower : finalLower;
+            const prevTrend = trend;
+            if (trend === 1 && c.close < finalLower) trend = -1;
+            else if (trend === -1 && c.close > finalUpper) trend = 1;
+
+            if (trend !== prevTrend) {
+              markers.push({
+                time: c.time,
+                position: trend === 1 ? 'belowBar' : 'aboveBar',
+                color: trend === 1 ? '#10B981' : '#F43F5E',
+                shape: trend === 1 ? 'arrowUp' : 'arrowDown',
+                text: trend === 1 ? 'Buy' : 'Sell'
+              });
+            }
+          }
+
+          line.push({
+            time: c.time,
+            value: Number((trend === 1 ? finalLower : finalUpper).toFixed(2)),
+            color: trend === 1 ? '#10B981' : '#F43F5E'
+          });
+        }
+        return { line, markers };
+      }
+
+      function computeParabolicSAR(candles, step = 0.02, maxAf = 0.2) {
+        if (candles.length < 5) return [];
+        const res = [];
+        let isLong = candles[1].close >= candles[0].close;
+        let sar = isLong ? candles[0].low : candles[0].high;
+        let ep = isLong ? candles[1].high : candles[1].low;
+        let af = step;
+
+        for (let i = 1; i < candles.length; i++) {
+          const c = candles[i];
+          sar = sar + af * (ep - sar);
+          if (isLong) {
+            if (i >= 2) sar = Math.min(sar, candles[i - 1].low, candles[i - 2].low);
+            if (c.low < sar) {
+              isLong = false;
+              sar = ep;
+              ep = c.low;
+              af = step;
+            } else if (c.high > ep) {
+              ep = c.high;
+              af = Math.min(maxAf, af + step);
+            }
+          } else {
+            if (i >= 2) sar = Math.max(sar, candles[i - 1].high, candles[i - 2].high);
+            if (c.high > sar) {
+              isLong = true;
+              sar = ep;
+              ep = c.high;
+              af = step;
+            } else if (c.low < ep) {
+              ep = c.low;
+              af = Math.min(maxAf, af + step);
+            }
+          }
+          res.push({
+            time: c.time,
+            value: Number(sar.toFixed(2)),
+            color: isLong ? 'rgba(16, 185, 129, 0.85)' : 'rgba(244, 63, 94, 0.85)'
+          });
+        }
+        return res;
+      }
+
+      function computeKDJ(candles, n = 9) {
+        if (candles.length < n) return { k: [], d: [], j: [] };
+        const kArr = [], dArr = [], jArr = [];
+        let prevK = 50, prevD = 50;
+        for (let i = n - 1; i < candles.length; i++) {
+          let lowN = Infinity, highN = -Infinity;
+          for (let j = i - n + 1; j <= i; j++) {
+            if (candles[j].low < lowN) lowN = candles[j].low;
+            if (candles[j].high > highN) highN = candles[j].high;
+          }
+          const rsv = highN === lowN ? 50 : ((candles[i].close - lowN) / (highN - lowN)) * 100;
+          const k = (2 / 3) * prevK + (1 / 3) * rsv;
+          const d = (2 / 3) * prevD + (1 / 3) * k;
+          const jVal = 3 * k - 2 * d;
+          prevK = k;
+          prevD = d;
+          const t = candles[i].time;
+          kArr.push({ time: t, value: Number(k.toFixed(2)) });
+          dArr.push({ time: t, value: Number(d.toFixed(2)) });
+          jArr.push({ time: t, value: Number(jVal.toFixed(2)) });
+        }
+        return { k: kArr, d: dArr, j: jArr };
+      }
+
+      function computeOBV(candles) {
+        if (candles.length === 0) return [];
+        let obv = 0;
+        return candles.map((c, i) => {
+          if (i > 0) {
+            const vol = c.volume || 0;
+            if (c.close > candles[i - 1].close) obv += vol;
+            else if (c.close < candles[i - 1].close) obv -= vol;
+          }
+          return { time: c.time, value: Number((obv / 1e6).toFixed(2)) };
+        });
+      }
+
+      function computeBOLL(candles, period = 20, mult = 2) {
+        const upper = [], mid = [], lower = [];
+        for (let i = period - 1; i < candles.length; i++) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += candles[j].close;
+          const mean = sum / period;
+          let sq = 0;
+          for (let j = i - period + 1; j <= i; j++) sq += Math.pow(candles[j].close - mean, 2);
+          const std = Math.sqrt(sq / period);
+          const t = candles[i].time;
+          mid.push({ time: t, value: Number(mean.toFixed(2)) });
+          upper.push({ time: t, value: Number((mean + mult * std).toFixed(2)) });
+          lower.push({ time: t, value: Number((mean - mult * std).toFixed(2)) });
+        }
+        return { upper, mid, lower };
+      }
+
+      function computeRSI(candles, period = 14) {
+        if (candles.length <= period) return [];
+        const res = [];
+        let gainSum = 0, lossSum = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          if (diff >= 0) gainSum += diff; else lossSum -= diff;
+        }
+        let avgGain = gainSum / period;
+        let avgLoss = lossSum / period;
+        const firstRsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        res.push({ time: candles[period].time, value: Number(firstRsi.toFixed(2)) });
+
+        for (let i = period + 1; i < candles.length; i++) {
+          const diff = candles[i].close - candles[i - 1].close;
+          const g = diff > 0 ? diff : 0;
+          const l = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + g) / period;
+          avgLoss = (avgLoss * (period - 1) + l) / period;
+          const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+          res.push({ time: candles[i].time, value: Number(rsi.toFixed(2)) });
+        }
+        return res;
+      }
+
+      function computeMACD(candles, fast = 12, slow = 26, signal = 9) {
+        if (candles.length < slow) return { dif: [], dea: [], hist: [] };
+        const emaVal = (arr, p) => {
+          const k = 2 / (p + 1);
+          let prev = arr[0].close;
+          return arr.map((c, idx) => {
+            prev = idx === 0 ? c.close : c.close * k + prev * (1 - k);
+            return prev;
+          });
+        };
+        const emaFast = emaVal(candles, fast);
+        const emaSlow = emaVal(candles, slow);
+        const difRaw = candles.map((c, i) => ({ time: c.time, value: emaFast[i] - emaSlow[i] }));
+        const kSig = 2 / (signal + 1);
+        let prevDea = difRaw[0].value;
+        const dif = [], dea = [], hist = [];
+        difRaw.forEach((d, i) => {
+          prevDea = i === 0 ? d.value : d.value * kSig + prevDea * (1 - kSig);
+          const hVal = (d.value - prevDea) * 2;
+          if (i >= slow - 1) {
+            dif.push({ time: d.time, value: Number(d.value.toFixed(3)) });
+            dea.push({ time: d.time, value: Number(prevDea.toFixed(3)) });
+            hist.push({ time: d.time, value: Number(hVal.toFixed(3)), color: hVal >= 0 ? 'rgba(16, 185, 129, 0.65)' : 'rgba(244, 63, 94, 0.65)' });
+          }
+        });
+        return { dif, dea, hist };
+      }
+
+      function detectStructures(candles) {
+        const len = candles.length;
+        if (len < 12) {
+          return { structures: [], orderBlocks: [], breakerBlocks: [], inducements: [], fvgs: [], liquidity: [], sweeps: [], ote: null, swingLabels: [] };
+        }
+
+        const atrArr = computeATRValues(candles, 14);
+        const bodySize = (c) => Math.abs(c.close - c.open);
+
+        // 1. Swing Highs & Swing Lows (2-bar fractal confirmation)
+        const swingHighs = [];
+        const swingLows = [];
+        for (let i = 2; i < len - 2; i++) {
+          const h = candles[i].high;
+          if (h >= candles[i - 1].high && h >= candles[i - 2].high && h >= candles[i + 1].high && h >= candles[i + 2].high) {
+            swingHighs.push({ idx: i, price: h, time: candles[i].time });
+          }
+          const l = candles[i].low;
+          if (l <= candles[i - 1].low && l <= candles[i - 2].low && l <= candles[i + 1].low && l <= candles[i + 2].low) {
+            swingLows.push({ idx: i, price: l, time: candles[i].time });
+          }
+        }
+
+        // 2. Standard SMC Market Structure (Close-confirmed BOS, CHoCH, MSS) + Displacement-validated OB & Breaker Blocks
+        const structures = [];
+        const rawOBs = [];
+        const startScan = Math.max(5, len - 160);
+        let trendDir = 1; // 1 = bullish, -1 = bearish
+        let lastHigh = null;
+        let lastLow = null;
+
+        for (let i = startScan; i < len; i++) {
+          const prevHighs = swingHighs.filter(s => s.idx < i);
+          const prevLows = swingLows.filter(s => s.idx < i);
+          const candHigh = prevHighs.length ? prevHighs[prevHighs.length - 1] : null;
+          const candLow = prevLows.length ? prevLows[prevLows.length - 1] : null;
+
+          // Bullish Break: strictly Candle Body Close above Swing High (wick-only pierce is a Sweep, not BOS!)
+          if (candHigh && candHigh !== lastHigh && candles[i].close > candHigh.price) {
+            const isReversal = trendDir === -1;
+            const hasDisplacement = bodySize(candles[i]) >= (atrArr[i] || 0) * 1.15;
+            const kind = isReversal ? (hasDisplacement ? 'MSS' : 'CHoCH') : 'BOS';
+            structures.push({
+              kind,
+              dir: 'bull',
+              price: candHigh.price,
+              startIdx: candHigh.idx,
+              endIdx: i
+            });
+
+            // Bullish Order Block: last down-close candle before the displacement leg that broke candHigh
+            let obIdx = -1;
+            for (let k = i - 1; k >= Math.max(0, candHigh.idx); k--) {
+              if (candles[k].close < candles[k].open) { obIdx = k; break; }
+            }
+            if (obIdx !== -1) {
+              const obBar = candles[obIdx];
+              rawOBs.push({
+                dir: 'bull',
+                top: Math.max(obBar.open, obBar.close), // body-to-wick precision zone
+                wickTop: obBar.high,
+                bottom: obBar.low,
+                startIdx: obIdx,
+                breakIdx: i,
+                hasDisplacement
+              });
+            }
+            trendDir = 1;
+            lastHigh = candHigh;
+          }
+
+          // Bearish Break: strictly Candle Body Close below Swing Low
+          if (candLow && candLow !== lastLow && candles[i].close < candLow.price) {
+            const isReversal = trendDir === 1;
+            const hasDisplacement = bodySize(candles[i]) >= (atrArr[i] || 0) * 1.15;
+            const kind = isReversal ? (hasDisplacement ? 'MSS' : 'CHoCH') : 'BOS';
+            structures.push({
+              kind,
+              dir: 'bear',
+              price: candLow.price,
+              startIdx: candLow.idx,
+              endIdx: i
+            });
+
+            // Bearish Order Block: last up-close candle before the displacement leg that broke candLow
+            let obIdx = -1;
+            for (let k = i - 1; k >= Math.max(0, candLow.idx); k--) {
+              if (candles[k].close > candles[k].open) { obIdx = k; break; }
+            }
+            if (obIdx !== -1) {
+              const obBar = candles[obIdx];
+              rawOBs.push({
+                dir: 'bear',
+                top: obBar.high,
+                bottom: Math.min(obBar.open, obBar.close),
+                wickBot: obBar.low,
+                startIdx: obIdx,
+                breakIdx: i,
+                hasDisplacement
+              });
+            }
+            trendDir = -1;
+            lastLow = candLow;
+          }
+        }
+
+        // 3. Classify Order Blocks into Active Unmitigated OBs vs Flipped Breaker Blocks
+        const orderBlocks = [];
+        const breakerBlocks = [];
+        rawOBs.forEach(ob => {
+          let violatedIdx = -1;
+          for (let j = ob.breakIdx + 1; j < len; j++) {
+            if (ob.dir === 'bull' && candles[j].close < ob.bottom) { violatedIdx = j; break; }
+            if (ob.dir === 'bear' && candles[j].close > ob.top) { violatedIdx = j; break; }
+          }
+          if (violatedIdx === -1) {
+            // Valid unmitigated OB (prioritize displacement OBs)
+            orderBlocks.push(ob);
+          } else {
+            // Violated by body close -> Flips polarity into a Breaker Block!
+            const flippedDir = ob.dir === 'bull' ? 'bear' : 'bull';
+            const stillValidBreaker = !candles.slice(violatedIdx + 1).some(c =>
+              flippedDir === 'bear' ? c.close > ob.top : c.close < ob.bottom
+            );
+            if (stillValidBreaker) {
+              breakerBlocks.push({
+                dir: flippedDir,
+                top: ob.top,
+                bottom: ob.bottom,
+                startIdx: violatedIdx
+              });
+            }
+          }
+        });
+
+        // 4. Inducement (IDM): Internal minor pullback pivot sitting right in front of an active OB/POI
+        const inducements = [];
+        const curPrice = candles[len - 1].close;
+        orderBlocks.slice(-3).forEach(ob => {
+          if (ob.dir === 'bull') {
+            // Look for minor internal swing low above the Bull OB that lures early longs before sweeping into OB
+            const internalLows = swingLows.filter(s => s.idx > ob.breakIdx && s.price > ob.top);
+            if (internalLows.length > 0) {
+              const idm = internalLows[internalLows.length - 1];
+              const swept = candles.slice(idm.idx + 1).some(c => c.low < idm.price);
+              inducements.push({ dir: 'bull', price: idm.price, startIdx: idm.idx, swept });
+            }
+          } else {
+            const internalHighs = swingHighs.filter(s => s.idx > ob.breakIdx && s.price < ob.bottom);
+            if (internalHighs.length > 0) {
+              const idm = internalHighs[internalHighs.length - 1];
+              const swept = candles.slice(idm.idx + 1).some(c => c.high > idm.price);
+              inducements.push({ dir: 'bear', price: idm.price, startIdx: idm.idx, swept });
+            }
+          }
+        });
+
+        // 5. ICT Fair Value Gaps (FVG) & Inversion FVGs (IFVG)
+        const fvgs = [];
+        for (let i = Math.max(2, len - 120); i < len; i++) {
+          const c1 = candles[i - 2];
+          const c3 = candles[i];
+          if (c1.high < c3.low) {
+            let invIdx = -1;
+            let mitigated = false;
+            for (let j = i + 1; j < len; j++) {
+              if (candles[j].close < c1.high) { invIdx = j; break; }
+              if (candles[j].low <= c1.high) { mitigated = true; }
+            }
+            if (invIdx === -1 && !mitigated) {
+              fvgs.push({ kind: 'FVG', dir: 'bull', top: c3.low, bottom: c1.high, startIdx: i - 1 });
+            } else if (invIdx !== -1 && curPrice <= c3.low) {
+              fvgs.push({ kind: 'IFVG', dir: 'bear', top: c3.low, bottom: c1.high, startIdx: invIdx });
+            }
+          }
+          if (c1.low > c3.high) {
+            let invIdx = -1;
+            let mitigated = false;
+            for (let j = i + 1; j < len; j++) {
+              if (candles[j].close > c1.low) { invIdx = j; break; }
+              if (candles[j].high >= c1.low) { mitigated = true; }
+            }
+            if (invIdx === -1 && !mitigated) {
+              fvgs.push({ kind: 'FVG', dir: 'bear', top: c1.low, bottom: c3.high, startIdx: i - 1 });
+            } else if (invIdx !== -1 && curPrice >= c3.high) {
+              fvgs.push({ kind: 'IFVG', dir: 'bull', top: c1.low, bottom: c3.high, startIdx: invIdx });
+            }
+          }
+        }
+
+        // 6. ICT / SMC Liquidity Pools: BSL, SSL, Equal Highs (EQH), Equal Lows (EQL) & Liquidity Sweeps (Turtle Soup)
+        const liquidity = [];
+        const sweeps = [];
+        const eqTol = Math.max(0.25, curPrice * 0.0035);
+
+        // Equal Highs (EQH)
+        const recentSH = swingHighs.slice(-8);
+        for (let a = 0; a < recentSH.length; a++) {
+          for (let b = a + 1; b < recentSH.length; b++) {
+            if (Math.abs(recentSH[a].price - recentSH[b].price) <= eqTol) {
+              const avgP = (recentSH[a].price + recentSH[b].price) / 2;
+              if (!liquidity.some(l => l.label === 'EQH' && Math.abs(l.price - avgP) <= eqTol)) {
+                liquidity.push({ label: 'EQH', price: avgP, startIdx: recentSH[a].idx, color: '#F59E0B' });
+              }
+            }
+          }
+        }
+        // Equal Lows (EQL)
+        const recentSL = swingLows.slice(-8);
+        for (let a = 0; a < recentSL.length; a++) {
+          for (let b = a + 1; b < recentSL.length; b++) {
+            if (Math.abs(recentSL[a].price - recentSL[b].price) <= eqTol) {
+              const avgP = (recentSL[a].price + recentSL[b].price) / 2;
+              if (!liquidity.some(l => l.label === 'EQL' && Math.abs(l.price - avgP) <= eqTol)) {
+                liquidity.push({ label: 'EQL', price: avgP, startIdx: recentSL[a].idx, color: '#38BDF8' });
+              }
+            }
+          }
+        }
+
+        const latestHigh = swingHighs.length ? swingHighs[swingHighs.length - 1] : null;
+        const latestLow = swingLows.length ? swingLows[swingLows.length - 1] : null;
+        if (latestHigh) liquidity.push({ label: 'BSL', price: latestHigh.price, startIdx: latestHigh.idx, color: '#F59E0B' });
+        if (latestLow) liquidity.push({ label: 'SSL', price: latestLow.price, startIdx: latestLow.idx, color: '#38BDF8' });
+
+        // Detect Liquidity Sweeps on recent 35 bars: wick pierces a prior swing high/low, but candle closes back inside
+        for (let i = Math.max(5, len - 35); i < len; i++) {
+          const c = candles[i];
+          const pH = swingHighs.filter(s => s.idx < i - 1).slice(-2);
+          pH.forEach(sh => {
+            if (c.high > sh.price && c.close < sh.price && c.open < sh.price) {
+              sweeps.push({ idx: i, price: c.high, dir: 'bear', label: 'BSL Sweep' });
+            }
+          });
+          const pL = swingLows.filter(s => s.idx < i - 1).slice(-2);
+          pL.forEach(sl => {
+            if (c.low < sl.price && c.close > sl.price && c.open > sl.price) {
+              sweeps.push({ idx: i, price: c.low, dir: 'bull', label: 'SSL Sweep' });
+            }
+          });
+        }
+
+        // 7. ICT OTE (0.618 - 0.705) & Premium/Discount Dealing Range (last 45 bars)
+        const rStart = Math.max(0, len - 45);
+        let rHigh = -Infinity, rLow = Infinity;
+        for (let i = rStart; i < len; i++) {
+          if (candles[i].high > rHigh) rHigh = candles[i].high;
+          if (candles[i].low < rLow) rLow = candles[i].low;
+        }
+        const span = rHigh - rLow;
+        const ote = {
+          startIdx: rStart,
+          high: rHigh,
+          low: rLow,
+          eq50: rLow + span * 0.5,
+          oteTop: rHigh - span * 0.618,
+          oteBot: rHigh - span * 0.705
+        };
+
+        // 8. Swing High / Low Market Structure Tags (HH / HL / LH / LL)
+        const swingLabels = [];
+        const shList = swingHighs.slice(-6);
+        for (let i = 1; i < shList.length; i++) {
+          swingLabels.push({
+            idx: shList[i].idx,
+            price: shList[i].price,
+            type: 'H',
+            tag: shList[i].price >= shList[i - 1].price ? 'HH' : 'LH'
+          });
+        }
+        const slList = swingLows.slice(-6);
+        for (let i = 1; i < slList.length; i++) {
+          swingLabels.push({
+            idx: slList[i].idx,
+            price: slList[i].price,
+            type: 'L',
+            tag: slList[i].price >= slList[i - 1].price ? 'HL' : 'LL'
+          });
+        }
+
+        return {
+          structures: structures.slice(-6),
+          orderBlocks: orderBlocks.slice(-3),
+          breakerBlocks: breakerBlocks.slice(-2),
+          inducements: inducements.slice(-3),
+          fvgs: fvgs.slice(-4),
+          liquidity: liquidity.slice(-4),
+          sweeps: sweeps.slice(-3),
+          ote,
+          swingLabels
+        };
+      }
+
+      function renderStructuresCanvas(ctx, w, h) {
+        const sCfg = state.struct;
+        if (!sCfg || !state.klineChart || !state.candleSeries || state.klineData.length < 12) return;
+        const anyActive = sCfg.bosChoch || sCfg.ob || sCfg.idm || sCfg.swings || sCfg.pdZone || sCfg.fvg || sCfg.liq || sCfg.ote;
+        if (!anyActive) return;
+
+        const det = detectStructures(state.klineData);
+        const ts = state.klineChart.timeScale();
+        const xOfIdx = (idx) => {
+          const c = state.klineData[Math.max(0, Math.min(state.klineData.length - 1, idx))];
+          return c ? ts.timeToCoordinate(c.time) : null;
+        };
+        const yOfPrice = (p) => state.candleSeries.priceToCoordinate(p);
+        const rightEdge = Math.max(40, w - 54);
+
+        ctx.save();
+        ctx.font = 'bold 9px Inter, sans-serif';
+
+        // 1. Premium & Discount Zones (50% Equilibrium)
+        if (sCfg.pdZone && det.ote) {
+          const x1 = xOfIdx(det.ote.startIdx);
+          const yHigh = yOfPrice(det.ote.high);
+          const y50 = yOfPrice(det.ote.eq50);
+          const yLow = yOfPrice(det.ote.low);
+          if (x1 !== null && yHigh !== null && y50 !== null && yLow !== null) {
+            const boxW = Math.max(12, rightEdge - x1);
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+            ctx.fillRect(x1, Math.min(yHigh, y50), boxW, Math.abs(y50 - yHigh));
+            ctx.fillStyle = '#FDA4AF';
+            ctx.fillText('Premium 溢价区 (宜空)', x1 + 4, Math.min(yHigh, y50) + 10);
+
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+            ctx.fillRect(x1, Math.min(y50, yLow), boxW, Math.abs(yLow - y50));
+            ctx.fillStyle = '#6EE7B7';
+            ctx.fillText('Discount 折价区 (宜多)', x1 + 4, Math.max(y50, yLow) - 4);
+
+            ctx.strokeStyle = 'rgba(212, 212, 216, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y50);
+            ctx.lineTo(rightEdge, y50);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#D4D4D8';
+            ctx.fillText('50% EQ', rightEdge - 42, y50 - 3);
+          }
+        }
+
+        // 2. Swing Labels (HH / HL / LH / LL)
+        if (sCfg.swings && Array.isArray(det.swingLabels)) {
+          det.swingLabels.forEach(sw => {
+            const x = xOfIdx(sw.idx);
+            const y = yOfPrice(sw.price);
+            if (x === null || y === null) return;
+            const isBullTag = sw.tag === 'HH' || sw.tag === 'HL';
+            ctx.fillStyle = isBullTag ? '#34D399' : '#FB7185';
+            ctx.fillText(sw.tag, x - 7, sw.type === 'H' ? y - 5 : y + 11);
+          });
+        }
+
+        // 3. SMC Order Blocks + Breaker Blocks
+        if (sCfg.ob) {
+          det.orderBlocks.forEach(ob => {
+            const x1 = xOfIdx(ob.startIdx);
+            const y1 = yOfPrice(ob.top);
+            const y2 = yOfPrice(ob.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(4, Math.abs(y2 - y1));
+            const isBull = ob.dir === 'bull';
+            ctx.fillStyle = isBull ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)';
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.strokeStyle = isBull ? 'rgba(16, 185, 129, 0.65)' : 'rgba(244, 63, 94, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.fillStyle = isBull ? '#34D399' : '#FB7185';
+            ctx.fillText(isBull ? 'Bull OB' : 'Bear OB', x1 + 3, topY + Math.min(10, boxH - 2));
+          });
+
+          det.breakerBlocks.forEach(bb => {
+            const x1 = xOfIdx(bb.startIdx);
+            const y1 = yOfPrice(bb.top);
+            const y2 = yOfPrice(bb.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(4, Math.abs(y2 - y1));
+            const isBull = bb.dir === 'bull';
+            ctx.fillStyle = isBull ? 'rgba(45, 212, 191, 0.15)' : 'rgba(251, 113, 133, 0.15)';
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.strokeStyle = isBull ? '#2DD4BF' : '#FB7185';
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([3, 2]);
+            ctx.strokeRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.setLineDash([]);
+            ctx.fillStyle = isBull ? '#5EEAD4' : '#FDA4AF';
+            ctx.fillText(isBull ? 'Bull Breaker' : 'Bear Breaker', x1 + 3, topY + Math.min(10, boxH - 2));
+          });
+        }
+
+        // 4. SMC Inducement (IDM)
+        if (sCfg.idm && Array.isArray(det.inducements)) {
+          det.inducements.forEach(idm => {
+            const x1 = xOfIdx(idm.startIdx);
+            const y = yOfPrice(idm.price);
+            if (x1 === null || y === null) return;
+            ctx.strokeStyle = idm.swept ? 'rgba(161, 161, 170, 0.6)' : '#FBBF24';
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(Math.min(rightEdge, x1 + 70), y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = idm.swept ? '#A1A1AA' : '#FBBF24';
+            ctx.fillText(idm.swept ? 'IDM(已扫)' : 'IDM 诱导', x1 + 2, idm.dir === 'bull' ? y + 10 : y - 3);
+          });
+        }
+
+        // 5. ICT FVG & IFVG
+        if (sCfg.fvg) {
+          det.fvgs.forEach(f => {
+            const x1 = xOfIdx(f.startIdx);
+            const y1 = yOfPrice(f.top);
+            const y2 = yOfPrice(f.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(3, Math.abs(y2 - y1));
+            const isInv = f.kind === 'IFVG';
+            ctx.fillStyle = f.dir === 'bull'
+              ? (isInv ? 'rgba(45, 212, 191, 0.16)' : 'rgba(56, 189, 248, 0.16)')
+              : (isInv ? 'rgba(244, 114, 182, 0.16)' : 'rgba(251, 146, 60, 0.16)');
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.fillStyle = f.dir === 'bull' ? '#7DD3FC' : '#FDBA74';
+            ctx.fillText(f.kind, x1 + 3, topY + Math.min(10, boxH - 1));
+          });
+        }
+
+        // 6. ICT OTE Zone & 50% Equilibrium
+        if (sCfg.ote && det.ote) {
+          const x1 = xOfIdx(det.ote.startIdx);
+          const yTop = yOfPrice(det.ote.oteTop);
+          const yBot = yOfPrice(det.ote.oteBot);
+          const y50 = yOfPrice(det.ote.eq50);
+          if (x1 !== null && yTop !== null && yBot !== null) {
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.15)';
+            ctx.fillRect(x1, Math.min(yTop, yBot), Math.max(12, rightEdge - x1), Math.max(3, Math.abs(yBot - yTop)));
+            ctx.fillStyle = '#D8B4FE';
+            ctx.fillText('OTE 0.618-0.705', x1 + 4, Math.min(yTop, yBot) - 3);
+          }
+          if (x1 !== null && y50 !== null) {
+            ctx.strokeStyle = 'rgba(161, 161, 170, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y50);
+            ctx.lineTo(rightEdge, y50);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#A1A1AA';
+            ctx.fillText('50% EQ', x1 + 4, y50 - 3);
+          }
+        }
+
+        // 7. ICT / SMC Liquidity Pools (BSL, SSL, EQH, EQL) & Liquidity Sweeps
+        if (sCfg.liq) {
+          det.liquidity.forEach(lp => {
+            const x1 = xOfIdx(lp.startIdx);
+            const y = yOfPrice(lp.price);
+            if (x1 === null || y === null) return;
+            ctx.strokeStyle = lp.color;
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash(lp.label === 'EQH' || lp.label === 'EQL' ? [4, 2] : []);
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(rightEdge, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = lp.color;
+            ctx.fillText(`${lp.label} ${fmtPrice(lp.price)}`, x1 + 3, y - 3);
+          });
+
+          if (Array.isArray(det.sweeps)) {
+            det.sweeps.forEach(sw => {
+              const x = xOfIdx(sw.idx);
+              const y = yOfPrice(sw.price);
+              if (x === null || y === null) return;
+              ctx.fillStyle = sw.dir === 'bull' ? '#38BDF8' : '#F59E0B';
+              ctx.fillText(`⚡${sw.label}`, x - 18, sw.dir === 'bull' ? y + 11 : y - 4);
+            });
+          }
+        }
+
+        // 8. SMC BOS / CHoCH / MSS Structure Lines
+        if (sCfg.bosChoch) {
+          det.structures.forEach(st => {
+            const x1 = xOfIdx(st.startIdx);
+            const x2 = xOfIdx(st.endIdx);
+            const y = yOfPrice(st.price);
+            if (x1 === null || x2 === null || y === null) return;
+            const col = st.dir === 'bull' ? '#10B981' : '#F43F5E';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = st.kind === 'MSS' ? 1.8 : (st.kind === 'CHoCH' ? 1.5 : 1.1);
+            ctx.setLineDash(st.kind === 'BOS' ? [] : [3, 2]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(x2, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = col;
+            const midX = (x1 + x2) / 2;
+            ctx.fillText(st.kind, midX - 10, st.dir === 'bull' ? y - 4 : y + 10);
+          });
+        }
+
+        ctx.restore();
+      }
+
+            function updateTechReadout(candles) {
         if (!els.klineTechReadout) return;
         const parts = [];
         if (state.tech.ma) {
@@ -2585,6 +3899,826 @@
         } else {
           switchTab('calc');
         }
+      });
+
+      // ==================== DRAWING ENGINE (POINT-TO-POINT + MOVE/RESIZE HANDLES) ====================
+      const TOOL_NAMES = {
+        brush: '画笔涂鸦',
+        trendline: '趋势线',
+        ray: '延伸射线',
+        hline: '水平线',
+        rect: '矩形区间',
+        fib: '斐波那契'
+      };
+      const TWO_POINT_TOOLS = ['trendline', 'ray', 'rect', 'fib'];
+
+      function getChartPriceAtClientY(clientY) {
+        if (!els.klineContainer) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const localY = clientY - rect.top;
+        if (state.candleSeries) {
+          const p = state.candleSeries.coordinateToPrice(localY);
+          if (Number.isFinite(p) && p > 0) return Number(p.toFixed(2));
+        }
+        return null;
+      }
+
+      function clientToChartPoint(clientX, clientY) {
+        if (!els.klineContainer || !state.klineChart || !state.candleSeries) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const logical = state.klineChart.timeScale().coordinateToLogical(x);
+        const price = state.candleSeries.coordinateToPrice(y);
+        if (logical === null || !Number.isFinite(logical) || !Number.isFinite(price)) return null;
+        return { logical, price, x, y };
+      }
+
+      function chartPointToPixel(pt) {
+        if (!state.klineChart || !state.candleSeries) return null;
+        const x = state.klineChart.timeScale().logicalToCoordinate(pt.logical);
+        const y = state.candleSeries.priceToCoordinate(pt.price);
+        if (x === null || y === null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+        return { x, y };
+      }
+
+      function snapshotDrawingsForUndo() {
+        state.drawUndoStack.push(JSON.stringify(state.drawings));
+        if (state.drawUndoStack.length > 40) state.drawUndoStack.shift();
+      }
+
+      function updateDrawUIState() {
+        const currentList = state.drawings.filter(d => d.symbol === state.currentSymbol);
+        if (els.drawCountBadge) els.drawCountBadge.textContent = `${currentList.length} 条`;
+
+        const active = Boolean(state.drawTool);
+        if (els.hudDrawBar) {
+          els.hudDrawBar.classList.toggle('hidden', !active && !state.selectedDrawingId);
+        }
+        if (els.hudDrawModeLabel) {
+          if (active) {
+            if (TWO_POINT_TOOLS.includes(state.drawTool)) {
+              els.hudDrawModeLabel.textContent = state.awaitingSecondClick
+                ? `${TOOL_NAMES[state.drawTool]}: 请点第2个点`
+                : `${TOOL_NAMES[state.drawTool]}: 请点第1个点`;
+            } else {
+              els.hudDrawModeLabel.textContent = `${TOOL_NAMES[state.drawTool] || '画线'}中`;
+            }
+            els.hudDrawModeLabel.className = 'text-sky-400 font-semibold mr-0.5';
+          } else if (state.selectedDrawingId) {
+            els.hudDrawModeLabel.textContent = '已选中(可拖动调整)';
+            els.hudDrawModeLabel.className = 'text-amber-400 font-semibold mr-0.5';
+          }
+        }
+        if (els.btnDrawDone) {
+          els.btnDrawDone.textContent = active ? '完成' : '取消选中';
+        }
+        document.querySelectorAll('.draw-tool-btn').forEach(btn => {
+          const t = btn.getAttribute('data-draw-tool');
+          if (t === state.drawTool) {
+            btn.classList.remove('bg-zinc-800', 'text-zinc-200');
+            btn.classList.add('bg-sky-600', 'text-white');
+          } else {
+            btn.classList.remove('bg-sky-600', 'text-white');
+            btn.classList.add('bg-zinc-800', 'text-zinc-200');
+          }
+        });
+      }
+
+      function setDrawTool(tool) {
+        state.drawTool = tool;
+        state.activeDraft = null;
+        state.awaitingSecondClick = false;
+        state.draggingDrawing = null;
+        if (tool) state.selectedDrawingId = null;
+        if (state.klineChart) {
+          state.klineChart.applyOptions({ handleScroll: !tool, handleScale: !tool });
+        }
+        els.klineContainer.style.cursor = tool ? 'crosshair' : '';
+        updateDrawUIState();
+        renderDrawingsCanvas();
+      }
+
+      function undoLastDrawing() {
+        if (state.activeDraft && state.awaitingSecondClick) {
+          state.activeDraft = null;
+          state.awaitingSecondClick = false;
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('已取消当前起点');
+          return;
+        }
+        if (state.drawUndoStack.length === 0) {
+          showToast('没有可撤回的步骤');
+          return;
+        }
+        try {
+          state.drawings = JSON.parse(state.drawUndoStack.pop());
+          state.selectedDrawingId = null;
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('已撤回上一步');
+        } catch (e) {}
+      }
+
+      function deleteSelectedOrLastDrawing() {
+        if (state.activeDraft && state.awaitingSecondClick) {
+          state.activeDraft = null;
+          state.awaitingSecondClick = false;
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('已取消未完成画线');
+          return;
+        }
+        const symDrawings = state.drawings.filter(d => d.symbol === state.currentSymbol);
+        if (symDrawings.length === 0) {
+          showToast('当前图表没有画线');
+          return;
+        }
+        snapshotDrawingsForUndo();
+        if (state.selectedDrawingId) {
+          state.drawings = state.drawings.filter(d => d.id !== state.selectedDrawingId);
+          state.selectedDrawingId = null;
+          showToast('已删除选中画线');
+        } else {
+          const lastId = symDrawings[symDrawings.length - 1].id;
+          state.drawings = state.drawings.filter(d => d.id !== lastId);
+          showToast('已删除最近一条画线');
+        }
+        updateDrawUIState();
+        renderDrawingsCanvas();
+      }
+
+      function clearAllDrawingsForSymbol() {
+        const hasAny = state.drawings.some(d => d.symbol === state.currentSymbol);
+        state.activeDraft = null;
+        state.awaitingSecondClick = false;
+        if (!hasAny) {
+          updateDrawUIState();
+          renderDrawingsCanvas();
+          showToast('当前图表没有画线');
+          return;
+        }
+        snapshotDrawingsForUndo();
+        state.drawings = state.drawings.filter(d => d.symbol !== state.currentSymbol);
+        state.selectedDrawingId = null;
+        updateDrawUIState();
+        renderDrawingsCanvas();
+        showToast(`已清空 ${state.currentSymbol} 全部画线`);
+      }
+
+      function distToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      // Hit-test either an anchor handle ('p0' / 'p1') of the selected drawing or the body ('move') of any drawing
+      function hitTestDrawingTarget(clientX, clientY) {
+        if (!els.klineContainer) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+        const w = rect.width;
+        const list = state.drawings.filter(d => d.symbol === state.currentSymbol);
+
+        // 1. First check anchor handles on currently selected drawing (larger radius 20px for easy mobile grab)
+        if (state.selectedDrawingId) {
+          const sel = list.find(d => d.id === state.selectedDrawingId);
+          if (sel && sel.points && sel.points.length >= 2 && sel.type !== 'brush') {
+            const p0 = chartPointToPixel(sel.points[0]);
+            const p1 = chartPointToPixel(sel.points[1]);
+            if (p0 && Math.hypot(px - p0.x, py - p0.y) <= 20) return { id: sel.id, mode: 'p0' };
+            if (p1 && Math.hypot(px - p1.x, py - p1.y) <= 20) return { id: sel.id, mode: 'p1' };
+          }
+        }
+
+        // 2. Check body of drawings from newest to oldest
+        const tol = 15;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const d = list[i];
+          if (d.type === 'hline') {
+            const p1 = chartPointToPixel(d.points[0]);
+            if (p1 && Math.abs(py - p1.y) <= tol) return { id: d.id, mode: 'move' };
+          } else if (d.type === 'trendline' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              if (distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return { id: d.id, mode: 'move' };
+            }
+          } else if (d.type === 'ray' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              const scale = Math.abs(dx) > 1 ? Math.max(1, (w - p1.x) / dx) : 1;
+              const rx = p1.x + dx * scale;
+              const ry = p1.y + dy * scale;
+              if (distToSegment(px, py, p1.x, p1.y, rx, ry) <= tol) return { id: d.id, mode: 'move' };
+            }
+          } else if (d.type === 'rect' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              const minX = Math.min(p1.x, p2.x) - 8, maxX = Math.max(p1.x, p2.x) + 8;
+              const minY = Math.min(p1.y, p2.y) - 8, maxY = Math.max(p1.y, p2.y) + 8;
+              if (px >= minX && px <= maxX && py >= minY && py <= maxY) return { id: d.id, mode: 'move' };
+            }
+          } else if (d.type === 'fib' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              if (Math.hypot(px - p1.x, py - p1.y) <= 18) return { id: d.id, mode: 'p0' };
+              if (Math.hypot(px - p2.x, py - p2.y) <= 18) return { id: d.id, mode: 'p1' };
+              const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x, minX + 60);
+              if (px >= minX - 10 && px <= maxX + 10) {
+                const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+                for (const lv of levels) {
+                  const ly = p1.y + (p2.y - p1.y) * lv;
+                  if (Math.abs(py - ly) <= tol) return { id: d.id, mode: 'move' };
+                }
+              }
+            }
+          } else if (d.type === 'brush' && d.points.length >= 2) {
+            for (let j = 1; j < d.points.length; j++) {
+              const p1 = chartPointToPixel(d.points[j - 1]);
+              const p2 = chartPointToPixel(d.points[j]);
+              if (p1 && p2 && distToSegment(px, py, p1.x, p1.y, p2.x, p2.y) <= tol) return { id: d.id, mode: 'move' };
+            }
+          }
+        }
+        return null;
+      }
+
+      function drawControlHandle(ctx, pt, color) {
+        if (!pt) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0F1115';
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = color || '#38BDF8';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function renderDrawingsCanvas() {
+        const canvas = els.drawCanvas;
+        if (!canvas || !els.klineContainer) return;
+        const dpr = window.devicePixelRatio || 1;
+        const w = els.klineContainer.clientWidth;
+        const h = els.klineContainer.clientHeight;
+        if (w <= 0 || h <= 0) return;
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        renderStructuresCanvas(ctx, w, h);
+
+        const allToDraw = state.drawings.filter(d => d.symbol === state.currentSymbol);
+        if (state.activeDraft) allToDraw.push(state.activeDraft);
+
+        allToDraw.forEach(d => {
+          const isSelected = d.id === state.selectedDrawingId || d === state.activeDraft;
+          const col = d.color || '#38BDF8';
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.lineWidth = isSelected ? 2.5 : 1.8;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          if (d.type === 'brush' && d.points.length > 0) {
+            ctx.beginPath();
+            let started = false;
+            d.points.forEach(pt => {
+              const px = chartPointToPixel(pt);
+              if (!px) return;
+              if (!started) { ctx.moveTo(px.x, px.y); started = true; }
+              else { ctx.lineTo(px.x, px.y); }
+            });
+            ctx.stroke();
+          } else if (d.type === 'hline' && d.points.length >= 1) {
+            const p1 = chartPointToPixel(d.points[0]);
+            if (p1) {
+              ctx.beginPath();
+              ctx.moveTo(0, p1.y);
+              ctx.lineTo(w - 52, p1.y);
+              ctx.stroke();
+              ctx.font = '10px Inter, sans-serif';
+              ctx.fillText(fmtPrice(d.points[0].price), 8, p1.y - 4);
+              if (isSelected) drawControlHandle(ctx, { x: Math.min(w - 80, Math.max(60, p1.x)), y: p1.y }, col);
+            }
+          } else if (d.type === 'trendline' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.stroke();
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
+            }
+          } else if (d.type === 'ray' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              let ex = p2.x, ey = p2.y;
+              if (Math.abs(dx) > 0.5) {
+                const targetX = dx > 0 ? w : 0;
+                const t = (targetX - p1.x) / dx;
+                if (t > 0) { ex = targetX; ey = p1.y + dy * t; }
+              }
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
+            }
+          } else if (d.type === 'rect' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              const rx = Math.min(p1.x, p2.x);
+              const ry = Math.min(p1.y, p2.y);
+              const rw = Math.abs(p2.x - p1.x);
+              const rh = Math.abs(p2.y - p1.y);
+              ctx.globalAlpha = 0.14;
+              ctx.fillRect(rx, ry, rw, rh);
+              ctx.globalAlpha = 1;
+              ctx.strokeRect(rx, ry, rw, rh);
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
+            }
+          } else if (d.type === 'fib' && d.points.length >= 2) {
+            const p1 = chartPointToPixel(d.points[0]);
+            const p2 = chartPointToPixel(d.points[1]);
+            if (p1 && p2) {
+              const x1 = Math.min(p1.x, p2.x);
+              const x2 = Math.max(p1.x, p2.x, x1 + 60);
+              const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+              ctx.font = '9px Inter, sans-serif';
+              levels.forEach(lv => {
+                const ly = p1.y + (p2.y - p1.y) * lv;
+                const lPrice = d.points[0].price + (d.points[1].price - d.points[0].price) * lv;
+                ctx.globalAlpha = lv === 0.618 || lv === 0.5 ? 0.95 : 0.6;
+                ctx.beginPath();
+                ctx.moveTo(x1, ly);
+                ctx.lineTo(x2, ly);
+                ctx.stroke();
+                ctx.fillText(`${(lv * 100).toFixed(1)}% (${fmtPrice(lPrice)})`, x1 + 3, ly - 2);
+              });
+              ctx.globalAlpha = 1;
+              if (isSelected) {
+                drawControlHandle(ctx, p1, col);
+                drawControlHandle(ctx, p2, col);
+              }
+            }
+          }
+          ctx.restore();
+        });
+      }
+
+      // Drawing Sheet & Toolbar Listeners
+      els.btnOpenDrawSheet.addEventListener('click', () => {
+        updateDrawUIState();
+        els.modalDrawTools.classList.remove('hidden');
+      });
+      els.btnCloseDrawSheet.addEventListener('click', () => els.modalDrawTools.classList.add('hidden'));
+      els.modalDrawTools.addEventListener('click', (e) => {
+        if (e.target === els.modalDrawTools) els.modalDrawTools.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.draw-tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tool = btn.getAttribute('data-draw-tool');
+          els.modalDrawTools.classList.add('hidden');
+          setDrawTool(tool);
+          if (TWO_POINT_TOOLS.includes(tool)) {
+            showToast(`已选${TOOL_NAMES[tool]}：先点击起点，再点击终点`);
+          } else {
+            showToast(`已选择${TOOL_NAMES[tool]}`);
+          }
+        });
+      });
+
+      document.querySelectorAll('.draw-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.drawColor = btn.getAttribute('data-draw-color');
+          document.querySelectorAll('.draw-color-btn').forEach(b => {
+            b.classList.remove('ring-2', 'ring-white');
+            b.classList.add('opacity-75');
+          });
+          btn.classList.add('ring-2', 'ring-white');
+          btn.classList.remove('opacity-75');
+          if (state.selectedDrawingId) {
+            const target = state.drawings.find(d => d.id === state.selectedDrawingId);
+            if (target) {
+              snapshotDrawingsForUndo();
+              target.color = state.drawColor;
+              renderDrawingsCanvas();
+            }
+          }
+        });
+      });
+
+      els.btnDrawUndo.addEventListener('click', undoLastDrawing);
+      els.btnSheetUndo.addEventListener('click', undoLastDrawing);
+      els.btnDrawDelSelected.addEventListener('click', deleteSelectedOrLastDrawing);
+      els.btnSheetDelete.addEventListener('click', deleteSelectedOrLastDrawing);
+      els.btnSheetClearAll.addEventListener('click', clearAllDrawingsForSymbol);
+      els.btnDrawDone.addEventListener('click', () => {
+        state.selectedDrawingId = null;
+        setDrawTool(null);
+      });
+
+      // Radial Menu (Long-Press -> Entry / TP / SL)
+      function openRadialMenu(clientX, clientY) {
+        const price = getChartPriceAtClientY(clientY);
+        if (!Number.isFinite(price) || price <= 0) return;
+        state.radialPrice = price;
+        els.radialPriceVal.textContent = fmtPrice(price);
+
+        const pad = 72;
+        const cx = Math.min(window.innerWidth - pad, Math.max(pad, clientX));
+        const cy = Math.min(window.innerHeight - pad, Math.max(pad, clientY));
+        els.radialMenu.style.left = `${cx}px`;
+        els.radialMenu.style.top = `${cy}px`;
+        els.radialBackdrop.classList.remove('hidden');
+      }
+
+      function closeRadialMenu() {
+        state.radialPrice = null;
+        els.radialBackdrop.classList.add('hidden');
+      }
+
+      function autoDetectDirectionFromEntrySl() {
+        const entry = parseFloat(els.inputEntry.value);
+        const sl = parseFloat(els.inputSl.value);
+        if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(sl) || sl <= 0 || entry === sl) return;
+        const detected = sl < entry ? 'long' : 'short';
+        if (state.direction !== detected) {
+          setDirection(detected);
+          showToast(detected === 'long' ? '已自动切换为做多' : '已自动切换为做空');
+        }
+      }
+
+      function hitTestPlanLine(clientY) {
+        if (!els.klineContainer) return null;
+        const rect = els.klineContainer.getBoundingClientRect();
+        const localY = clientY - rect.top;
+        const candidates = [
+          { key: 'entry', val: parseFloat(els.inputEntry.value) },
+          { key: 'sl', val: parseFloat(els.inputSl.value) },
+          { key: 'tp', val: parseFloat(els.inputTp.value) }
+        ];
+        let bestKey = null;
+        let bestDist = 14;
+        candidates.forEach(c => {
+          if (!Number.isFinite(c.val) || c.val <= 0) return;
+          const y = getPriceCoordinateY(c.val);
+          if (y === null) return;
+          const dist = Math.abs(localY - y);
+          if (dist <= bestDist) {
+            bestDist = dist;
+            bestKey = c.key;
+          }
+        });
+        return bestKey;
+      }
+
+      let lpTimer = null, lpStartX = 0, lpStartY = 0;
+      let lastTapTime = 0, lastTapX = 0, lastTapY = 0, tapDownX = 0, tapDownY = 0;
+
+      const cancelLongPress = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+      };
+
+      els.klineContainer.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        cancelLongPress();
+
+        // 1. Active Drawing Tool Mode
+        if (state.drawTool) {
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          if (!pt) return;
+
+          // Single-tap Horizontal Line
+          if (state.drawTool === 'hline') {
+            snapshotDrawingsForUndo();
+            const newId = 'drw_' + Date.now();
+            state.drawings.push({
+              id: newId,
+              symbol: state.currentSymbol,
+              type: 'hline',
+              color: state.drawColor,
+              points: [pt]
+            });
+            state.selectedDrawingId = newId;
+            setDrawTool(null);
+            showToast('水平线已放置，可直接拖动调整位置');
+            return;
+          }
+
+          // Point-to-Point Two-Click Tools (Trendline, Ray, Rect, Fib)
+          if (TWO_POINT_TOOLS.includes(state.drawTool)) {
+            if (!state.awaitingSecondClick) {
+              // Step 1: Set Anchor Point 1
+              state.activeDraft = {
+                id: 'drw_' + Date.now(),
+                symbol: state.currentSymbol,
+                type: state.drawTool,
+                color: state.drawColor,
+                points: [pt, { ...pt }]
+              };
+              state.awaitingSecondClick = true;
+              updateDrawUIState();
+              renderDrawingsCanvas();
+              showToast('已固定起点，请点击第2个点确定终点');
+            } else if (state.activeDraft) {
+              // Step 2: Set Anchor Point 2 & Finish
+              state.activeDraft.points[1] = pt;
+              snapshotDrawingsForUndo();
+              const finished = state.activeDraft;
+              state.drawings.push(finished);
+              state.activeDraft = null;
+              state.awaitingSecondClick = false;
+              state.selectedDrawingId = finished.id;
+              setDrawTool(null);
+              showToast('已画好，点击或拖动圆点可微调位置');
+            }
+            return;
+          }
+
+          // Freehand Brush Stroke
+          try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+          state.activeDraft = {
+            id: 'drw_' + Date.now(),
+            symbol: state.currentSymbol,
+            type: 'brush',
+            color: state.drawColor,
+            points: [pt]
+          };
+          renderDrawingsCanvas();
+          return;
+        }
+
+        // 2. When NOT in drawTool mode: check if grabbing a selected drawing or hitting a drawing to select & move
+        const drwHit = hitTestDrawingTarget(e.clientX, e.clientY);
+        if (drwHit && (drwHit.id === state.selectedDrawingId || drwHit.mode === 'p0' || drwHit.mode === 'p1')) {
+          const target = state.drawings.find(d => d.id === drwHit.id);
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          if (target && pt) {
+            snapshotDrawingsForUndo();
+            state.selectedDrawingId = target.id;
+            state.draggingDrawing = {
+              id: target.id,
+              mode: drwHit.mode,
+              startLogical: pt.logical,
+              startPrice: pt.price,
+              origPoints: target.points.map(p => ({ ...p }))
+            };
+            if (state.klineChart) state.klineChart.applyOptions({ handleScroll: false, handleScale: false });
+            try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+            updateDrawUIState();
+            renderDrawingsCanvas();
+            return;
+          }
+        }
+
+        // 3. Check if dragging an existing Entry / SL / TP line
+        const hitKey = hitTestPlanLine(e.clientY);
+        if (hitKey) {
+          state.draggingLine = hitKey;
+          if (state.klineChart) state.klineChart.applyOptions({ handleScroll: false, handleScale: false });
+          try { els.klineContainer.setPointerCapture(e.pointerId); } catch (err) {}
+          return;
+        }
+
+        // 4. Track tap for double-click (Drawing Tools) & single tap (Select Drawing) & long-press (Entry/TP/SL)
+        tapDownX = e.clientX;
+        tapDownY = e.clientY;
+        lpStartX = e.clientX;
+        lpStartY = e.clientY;
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          openRadialMenu(lpStartX, lpStartY);
+        }, 380);
+      });
+
+      els.klineContainer.addEventListener('pointermove', (e) => {
+        // Preview Point-to-Point second anchor or Brush stroke
+        if (state.activeDraft) {
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          if (pt) {
+            if (state.activeDraft.type === 'brush') {
+              state.activeDraft.points.push(pt);
+            } else if (state.awaitingSecondClick) {
+              state.activeDraft.points[1] = pt;
+            }
+            renderDrawingsCanvas();
+          }
+          return;
+        }
+
+        // Move / Resize an existing drawing
+        if (state.draggingDrawing) {
+          const pt = clientToChartPoint(e.clientX, e.clientY);
+          const target = state.drawings.find(d => d.id === state.draggingDrawing.id);
+          if (pt && target) {
+            const { mode, startLogical, startPrice, origPoints } = state.draggingDrawing;
+            if (mode === 'p0' && target.points.length >= 1) {
+              target.points[0] = { ...target.points[0], logical: pt.logical, price: pt.price };
+            } else if (mode === 'p1' && target.points.length >= 2) {
+              target.points[1] = { ...target.points[1], logical: pt.logical, price: pt.price };
+            } else {
+              const dLog = pt.logical - startLogical;
+              const dPrice = pt.price - startPrice;
+              target.points = origPoints.map(op => ({
+                ...op,
+                logical: op.logical + dLog,
+                price: op.price + dPrice
+              }));
+            }
+            renderDrawingsCanvas();
+          }
+          return;
+        }
+
+        // Dragging Entry / SL / TP line
+        if (state.draggingLine) {
+          const newPrice = getChartPriceAtClientY(e.clientY);
+          if (Number.isFinite(newPrice) && newPrice > 0) {
+            if (state.draggingLine === 'entry') els.inputEntry.value = newPrice;
+            else if (state.draggingLine === 'sl') els.inputSl.value = newPrice;
+            else if (state.draggingLine === 'tp') els.inputTp.value = newPrice;
+            autoDetectDirectionFromEntrySl();
+            renderCalculation();
+          }
+          return;
+        }
+
+        if (lpTimer && Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
+          cancelLongPress();
+        }
+
+        if (!state.drawTool) {
+          const hoverDrw = hitTestDrawingTarget(e.clientX, e.clientY);
+          if (hoverDrw) {
+            els.klineContainer.style.cursor = hoverDrw.mode === 'move' ? 'move' : 'grab';
+          } else {
+            const hoverHit = hitTestPlanLine(e.clientY);
+            els.klineContainer.style.cursor = hoverHit ? 'ns-resize' : '';
+          }
+        }
+      });
+
+      const endDragOrTap = (e) => {
+        cancelLongPress();
+
+        // Finish Brush stroke (two-point tools wait for second click!)
+        if (state.activeDraft && state.activeDraft.type === 'brush') {
+          const draft = state.activeDraft;
+          state.activeDraft = null;
+          try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
+          if (draft.points.length >= 2) {
+            snapshotDrawingsForUndo();
+            state.drawings.push(draft);
+            state.selectedDrawingId = draft.id;
+            setDrawTool(null);
+          }
+          renderDrawingsCanvas();
+          return;
+        }
+
+        // Finish Moving/Resizing an existing drawing
+        if (state.draggingDrawing) {
+          state.draggingDrawing = null;
+          if (state.klineChart) state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
+          try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
+          renderDrawingsCanvas();
+          return;
+        }
+
+        if (state.draggingLine) {
+          state.draggingLine = null;
+          if (state.klineChart) state.klineChart.applyOptions({ handleScroll: true, handleScale: true });
+          try { if (e && e.pointerId !== undefined) els.klineContainer.releasePointerCapture(e.pointerId); } catch (err) {}
+          return;
+        }
+
+        if (e && e.type === 'pointerup' && e.button !== 2 && !state.drawTool) {
+          if (Math.hypot(e.clientX - tapDownX, e.clientY - tapDownY) <= 10) {
+            const now = Date.now();
+            if (now - lastTapTime <= 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) <= 28) {
+              // Double-Click / Double-Tap -> Open Drawing Tools Sheet
+              lastTapTime = 0;
+              updateDrawUIState();
+              els.modalDrawTools.classList.remove('hidden');
+            } else {
+              lastTapTime = now;
+              lastTapX = e.clientX;
+              lastTapY = e.clientY;
+              // Single tap selects/deselects a drawing so user can drag endpoints or move/delete it
+              const hitDrw = hitTestDrawingTarget(e.clientX, e.clientY);
+              const nextId = hitDrw ? hitDrw.id : null;
+              if (nextId !== state.selectedDrawingId) {
+                state.selectedDrawingId = nextId;
+                updateDrawUIState();
+                renderDrawingsCanvas();
+                if (nextId) showToast('已选中画线，可拖动圆点或线条调整位置');
+              }
+            }
+          }
+        }
+      };
+
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+        els.klineContainer.addEventListener(evt, endDragOrTap);
+      });
+
+      els.klineContainer.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      els.radialBackdrop.addEventListener('click', (e) => {
+        if (e.target === els.radialBackdrop) closeRadialMenu();
+      });
+      els.radialBtnClose.addEventListener('click', closeRadialMenu);
+
+      els.radialBtnEntry.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputEntry.value = state.radialPrice;
+          autoDetectDirectionFromEntrySl();
+          renderCalculation();
+          showToast(`已设入场价: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+      els.radialBtnTp.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputTp.value = state.radialPrice;
+          renderCalculation();
+          showToast(`已设止盈位: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+      els.radialBtnSl.addEventListener('click', () => {
+        if (state.radialPrice) {
+          els.inputSl.value = state.radialPrice;
+          autoDetectDirectionFromEntrySl();
+          renderCalculation();
+          showToast(`已设止损位: ${state.radialPrice}`);
+        }
+        closeRadialMenu();
+      });
+
+      els.btnClearPlanLines.addEventListener('click', () => {
+        state.qtyManuallyEdited = false;
+        els.inputEntry.value = '';
+        els.inputSl.value = '';
+        els.inputTp.value = '';
+        renderCalculation();
+        showToast('已清除点位');
+      });
+
+      document.querySelectorAll('[data-clear-field]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-clear-field');
+          if (f === 'entry') els.inputEntry.value = '';
+          else if (f === 'sl') els.inputSl.value = '';
+          else if (f === 'tp') els.inputTp.value = '';
+          renderCalculation();
+        });
       });
 
       // ==================== OTHER FORM & JOURNAL LISTENERS ====================
