@@ -150,7 +150,7 @@
 
         <!-- Right: Drawing Tools + Indicators + Use Last Price + Landscape/Fullscreen -->
         <div class="flex items-center gap-0.5 shrink-0">
-          <button id="btn-open-struct-sheet" type="button" title="SMC / ICT / 支撑阻力结构"
+          <button id="btn-open-struct-sheet" type="button" title="SMC / ICT 机构订单流结构"
             class="px-1.5 py-1 rounded hover:bg-zinc-800 text-[11px] font-medium text-amber-400 flex items-center gap-0.5 shrink-0 smooth-transition">
             <i data-lucide="layers" class="w-3.5 h-3.5 shrink-0"></i>
             <span>结构</span>
@@ -821,12 +821,12 @@
     </div>
   </div>
 
-  <!-- ==================== SMC / ICT / SSR STRUCTURE SHEET ==================== -->
+  <!-- ==================== SMC / ICT STRUCTURE SHEET ==================== -->
   <div id="modal-structures" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-[#161920] rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-zinc-700 space-y-3.5 max-h-[82dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="text-sm font-bold text-white">SMC / ICT / 支撑阻力结构</span>
+          <span class="text-sm font-bold text-white">SMC / ICT 机构订单流结构</span>
           <span id="struct-count-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 tabular-nums">0 开启</span>
           <button id="btn-reset-structures" type="button" class="text-[11px] text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800">全部关闭</button>
         </div>
@@ -836,48 +836,44 @@
       </div>
 
       <div class="space-y-1.5">
-        <span class="text-[11px] font-semibold text-zinc-400 block">SMC 聪明钱结构（BOS / CHoCH / OB / 摆动结构）</span>
+        <span class="text-[11px] font-semibold text-zinc-400 block">SMC 聪明钱核心结构（BOS / CHoCH / MSS / OB / Breaker / IDM）</span>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" data-struct-toggle="bosChoch" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>BOS / CHoCH 结构线</span>
-            <span class="text-[10px] opacity-70">SMC</span>
+            <span>BOS / CHoCH / MSS</span>
+            <span class="text-[10px] opacity-70">实体破位</span>
           </button>
           <button type="button" data-struct-toggle="ob" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>Order Block 订单块</span>
-            <span class="text-[10px] opacity-70">供需区</span>
+            <span>OB / Breaker 破坏块</span>
+            <span class="text-[10px] opacity-70">供需反转</span>
+          </button>
+          <button type="button" data-struct-toggle="idm" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>IDM 诱导点</span>
+            <span class="text-[10px] opacity-70">猎杀前哨</span>
           </button>
           <button type="button" data-struct-toggle="swings" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
             <span>HH/HL/LH/LL 拐点</span>
-            <span class="text-[10px] opacity-70">波段</span>
+            <span class="text-[10px] opacity-70">波段结构</span>
           </button>
-          <button type="button" data-struct-toggle="pdZone" class="struct-toggle px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-            <span>溢价 / 折价区间</span>
-            <span class="text-[10px] opacity-70">P/D</span>
+          <button type="button" data-struct-toggle="pdZone" class="struct-toggle col-span-2 px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
+            <span>Premium / Discount 溢价与折价区间（50% 均衡）</span>
+            <span class="text-[10px] opacity-70">P/D 定价</span>
           </button>
         </div>
       </div>
 
       <div class="space-y-1.5 pt-1 border-t border-zinc-800">
-        <span class="text-[11px] font-semibold text-zinc-400 block">ICT 机构订单流（FVG / BSL·SSL / OTE）</span>
+        <span class="text-[11px] font-semibold text-zinc-400 block">ICT 机构流动性与失衡（FVG / IFVG / EQH·EQL / Sweep / OTE）</span>
         <div class="grid grid-cols-3 gap-2">
           <button type="button" data-struct-toggle="fvg" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
-            FVG 缺口
+            FVG / IFVG
           </button>
           <button type="button" data-struct-toggle="liq" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
-            BSL/SSL 流动性
+            流动性 / Sweep
           </button>
           <button type="button" data-struct-toggle="ote" class="struct-toggle px-2.5 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-center">
             OTE 0.618-0.705
           </button>
         </div>
-      </div>
-
-      <div class="space-y-1.5 pt-1 border-t border-zinc-800">
-        <span class="text-[11px] font-semibold text-zinc-400 block">关键支撑与阻力位（SSR / S&amp;R）</span>
-        <button type="button" data-struct-toggle="ssr" class="struct-toggle w-full px-3 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-left flex items-center justify-between">
-          <span>SSR 自动关键支撑 / 阻力水平带</span>
-          <span class="text-[10px] opacity-70">支撑阻力</span>
-        </button>
       </div>
     </div>
   </div>
@@ -1086,7 +1082,7 @@
         klineData: [],
         klinePriceLines: [],
         planPriceLines: [],
-        struct: { bosChoch: false, ob: false, swings: false, pdZone: false, fvg: false, liq: false, ote: false, ssr: false },
+        struct: { bosChoch: false, ob: false, idm: false, swings: false, pdZone: false, fvg: false, liq: false, ote: false },
         tech: {
           ma: true, ema: false, vwap: false, boll: false, supertrend: false, sar: false,
           macd: false, rsi: false, kdj: false, atr: false, obv: false
@@ -2696,11 +2692,14 @@
 
       function detectStructures(candles) {
         const len = candles.length;
-        if (len < 10) {
-          return { structures: [], orderBlocks: [], fvgs: [], liquidity: [], ote: null, ssrLevels: [] };
+        if (len < 12) {
+          return { structures: [], orderBlocks: [], breakerBlocks: [], inducements: [], fvgs: [], liquidity: [], sweeps: [], ote: null, swingLabels: [] };
         }
 
-        // 1. Identify swing highs & swing lows (window = 2)
+        const atrArr = computeATRValues(candles, 14);
+        const bodySize = (c) => Math.abs(c.close - c.open);
+
+        // 1. Swing Highs & Swing Lows (2-bar fractal confirmation)
         const swingHighs = [];
         const swingLows = [];
         for (let i = 2; i < len - 2; i++) {
@@ -2714,10 +2713,10 @@
           }
         }
 
-        // 2. Detect SMC BOS & CHoCH over recent 140 bars
+        // 2. Standard SMC Market Structure (Close-confirmed BOS, CHoCH, MSS) + Displacement-validated OB & Breaker Blocks
         const structures = [];
-        const orderBlocks = [];
-        const startScan = Math.max(5, len - 140);
+        const rawOBs = [];
+        const startScan = Math.max(5, len - 160);
         let trendDir = 1; // 1 = bullish, -1 = bearish
         let lastHigh = null;
         let lastLow = null;
@@ -2728,84 +2727,212 @@
           const candHigh = prevHighs.length ? prevHighs[prevHighs.length - 1] : null;
           const candLow = prevLows.length ? prevLows[prevLows.length - 1] : null;
 
+          // Bullish Break: strictly Candle Body Close above Swing High (wick-only pierce is a Sweep, not BOS!)
           if (candHigh && candHigh !== lastHigh && candles[i].close > candHigh.price) {
-            const isChoch = trendDir === -1;
+            const isReversal = trendDir === -1;
+            const hasDisplacement = bodySize(candles[i]) >= (atrArr[i] || 0) * 1.15;
+            const kind = isReversal ? (hasDisplacement ? 'MSS' : 'CHoCH') : 'BOS';
             structures.push({
-              kind: isChoch ? 'CHoCH' : 'BOS',
+              kind,
               dir: 'bull',
               price: candHigh.price,
               startIdx: candHigh.idx,
               endIdx: i
             });
-            // Bullish Order Block: last bearish candle before the impulsive move
-            let obBar = candles[Math.max(0, i - 1)];
+
+            // Bullish Order Block: last down-close candle before the displacement leg that broke candHigh
+            let obIdx = -1;
             for (let k = i - 1; k >= Math.max(0, candHigh.idx); k--) {
-              if (candles[k].close < candles[k].open) { obBar = candles[k]; break; }
+              if (candles[k].close < candles[k].open) { obIdx = k; break; }
             }
-            orderBlocks.push({
-              dir: 'bull',
-              top: obBar.high,
-              bottom: obBar.low,
-              startIdx: candHigh.idx
-            });
+            if (obIdx !== -1) {
+              const obBar = candles[obIdx];
+              rawOBs.push({
+                dir: 'bull',
+                top: Math.max(obBar.open, obBar.close), // body-to-wick precision zone
+                wickTop: obBar.high,
+                bottom: obBar.low,
+                startIdx: obIdx,
+                breakIdx: i,
+                hasDisplacement
+              });
+            }
             trendDir = 1;
             lastHigh = candHigh;
           }
 
+          // Bearish Break: strictly Candle Body Close below Swing Low
           if (candLow && candLow !== lastLow && candles[i].close < candLow.price) {
-            const isChoch = trendDir === 1;
+            const isReversal = trendDir === 1;
+            const hasDisplacement = bodySize(candles[i]) >= (atrArr[i] || 0) * 1.15;
+            const kind = isReversal ? (hasDisplacement ? 'MSS' : 'CHoCH') : 'BOS';
             structures.push({
-              kind: isChoch ? 'CHoCH' : 'BOS',
+              kind,
               dir: 'bear',
               price: candLow.price,
               startIdx: candLow.idx,
               endIdx: i
             });
-            // Bearish Order Block: last bullish candle before the impulsive drop
-            let obBar = candles[Math.max(0, i - 1)];
+
+            // Bearish Order Block: last up-close candle before the displacement leg that broke candLow
+            let obIdx = -1;
             for (let k = i - 1; k >= Math.max(0, candLow.idx); k--) {
-              if (candles[k].close > candles[k].open) { obBar = candles[k]; break; }
+              if (candles[k].close > candles[k].open) { obIdx = k; break; }
             }
-            orderBlocks.push({
-              dir: 'bear',
-              top: obBar.high,
-              bottom: obBar.low,
-              startIdx: candLow.idx
-            });
+            if (obIdx !== -1) {
+              const obBar = candles[obIdx];
+              rawOBs.push({
+                dir: 'bear',
+                top: obBar.high,
+                bottom: Math.min(obBar.open, obBar.close),
+                wickBot: obBar.low,
+                startIdx: obIdx,
+                breakIdx: i,
+                hasDisplacement
+              });
+            }
             trendDir = -1;
             lastLow = candLow;
           }
         }
 
-        // 3. Detect ICT Fair Value Gaps (FVG)
+        // 3. Classify Order Blocks into Active Unmitigated OBs vs Flipped Breaker Blocks
+        const orderBlocks = [];
+        const breakerBlocks = [];
+        rawOBs.forEach(ob => {
+          let violatedIdx = -1;
+          for (let j = ob.breakIdx + 1; j < len; j++) {
+            if (ob.dir === 'bull' && candles[j].close < ob.bottom) { violatedIdx = j; break; }
+            if (ob.dir === 'bear' && candles[j].close > ob.top) { violatedIdx = j; break; }
+          }
+          if (violatedIdx === -1) {
+            // Valid unmitigated OB (prioritize displacement OBs)
+            orderBlocks.push(ob);
+          } else {
+            // Violated by body close -> Flips polarity into a Breaker Block!
+            const flippedDir = ob.dir === 'bull' ? 'bear' : 'bull';
+            const stillValidBreaker = !candles.slice(violatedIdx + 1).some(c =>
+              flippedDir === 'bear' ? c.close > ob.top : c.close < ob.bottom
+            );
+            if (stillValidBreaker) {
+              breakerBlocks.push({
+                dir: flippedDir,
+                top: ob.top,
+                bottom: ob.bottom,
+                startIdx: violatedIdx
+              });
+            }
+          }
+        });
+
+        // 4. Inducement (IDM): Internal minor pullback pivot sitting right in front of an active OB/POI
+        const inducements = [];
+        const curPrice = candles[len - 1].close;
+        orderBlocks.slice(-3).forEach(ob => {
+          if (ob.dir === 'bull') {
+            // Look for minor internal swing low above the Bull OB that lures early longs before sweeping into OB
+            const internalLows = swingLows.filter(s => s.idx > ob.breakIdx && s.price > ob.top);
+            if (internalLows.length > 0) {
+              const idm = internalLows[internalLows.length - 1];
+              const swept = candles.slice(idm.idx + 1).some(c => c.low < idm.price);
+              inducements.push({ dir: 'bull', price: idm.price, startIdx: idm.idx, swept });
+            }
+          } else {
+            const internalHighs = swingHighs.filter(s => s.idx > ob.breakIdx && s.price < ob.bottom);
+            if (internalHighs.length > 0) {
+              const idm = internalHighs[internalHighs.length - 1];
+              const swept = candles.slice(idm.idx + 1).some(c => c.high > idm.price);
+              inducements.push({ dir: 'bear', price: idm.price, startIdx: idm.idx, swept });
+            }
+          }
+        });
+
+        // 5. ICT Fair Value Gaps (FVG) & Inversion FVGs (IFVG)
         const fvgs = [];
         for (let i = Math.max(2, len - 120); i < len; i++) {
           const c1 = candles[i - 2];
           const c3 = candles[i];
           if (c1.high < c3.low) {
-            let filled = false;
+            let invIdx = -1;
+            let mitigated = false;
             for (let j = i + 1; j < len; j++) {
-              if (candles[j].low <= c1.high) { filled = true; break; }
+              if (candles[j].close < c1.high) { invIdx = j; break; }
+              if (candles[j].low <= c1.high) { mitigated = true; }
             }
-            if (!filled) fvgs.push({ dir: 'bull', top: c3.low, bottom: c1.high, startIdx: i - 1 });
+            if (invIdx === -1 && !mitigated) {
+              fvgs.push({ kind: 'FVG', dir: 'bull', top: c3.low, bottom: c1.high, startIdx: i - 1 });
+            } else if (invIdx !== -1 && curPrice <= c3.low) {
+              fvgs.push({ kind: 'IFVG', dir: 'bear', top: c3.low, bottom: c1.high, startIdx: invIdx });
+            }
           }
           if (c1.low > c3.high) {
-            let filled = false;
+            let invIdx = -1;
+            let mitigated = false;
             for (let j = i + 1; j < len; j++) {
-              if (candles[j].high >= c1.low) { filled = true; break; }
+              if (candles[j].close > c1.low) { invIdx = j; break; }
+              if (candles[j].high >= c1.low) { mitigated = true; }
             }
-            if (!filled) fvgs.push({ dir: 'bear', top: c1.low, bottom: c3.high, startIdx: i - 1 });
+            if (invIdx === -1 && !mitigated) {
+              fvgs.push({ kind: 'FVG', dir: 'bear', top: c1.low, bottom: c3.high, startIdx: i - 1 });
+            } else if (invIdx !== -1 && curPrice >= c3.high) {
+              fvgs.push({ kind: 'IFVG', dir: 'bull', top: c1.low, bottom: c3.high, startIdx: invIdx });
+            }
           }
         }
 
-        // 4. Liquidity pools (BSL / SSL) from recent swing high & low
+        // 6. ICT / SMC Liquidity Pools: BSL, SSL, Equal Highs (EQH), Equal Lows (EQL) & Liquidity Sweeps (Turtle Soup)
         const liquidity = [];
-        const recentHigh = swingHighs.length ? swingHighs[swingHighs.length - 1] : null;
-        const recentLow = swingLows.length ? swingLows[swingLows.length - 1] : null;
-        if (recentHigh) liquidity.push({ label: 'BSL', price: recentHigh.price, startIdx: recentHigh.idx, color: '#F59E0B' });
-        if (recentLow) liquidity.push({ label: 'SSL', price: recentLow.price, startIdx: recentLow.idx, color: '#38BDF8' });
+        const sweeps = [];
+        const eqTol = Math.max(0.25, curPrice * 0.0035);
 
-        // 5. ICT OTE (Optimal Trade Entry 0.618 - 0.705 & 50% Equilibrium) on last 45 bars
+        // Equal Highs (EQH)
+        const recentSH = swingHighs.slice(-8);
+        for (let a = 0; a < recentSH.length; a++) {
+          for (let b = a + 1; b < recentSH.length; b++) {
+            if (Math.abs(recentSH[a].price - recentSH[b].price) <= eqTol) {
+              const avgP = (recentSH[a].price + recentSH[b].price) / 2;
+              if (!liquidity.some(l => l.label === 'EQH' && Math.abs(l.price - avgP) <= eqTol)) {
+                liquidity.push({ label: 'EQH', price: avgP, startIdx: recentSH[a].idx, color: '#F59E0B' });
+              }
+            }
+          }
+        }
+        // Equal Lows (EQL)
+        const recentSL = swingLows.slice(-8);
+        for (let a = 0; a < recentSL.length; a++) {
+          for (let b = a + 1; b < recentSL.length; b++) {
+            if (Math.abs(recentSL[a].price - recentSL[b].price) <= eqTol) {
+              const avgP = (recentSL[a].price + recentSL[b].price) / 2;
+              if (!liquidity.some(l => l.label === 'EQL' && Math.abs(l.price - avgP) <= eqTol)) {
+                liquidity.push({ label: 'EQL', price: avgP, startIdx: recentSL[a].idx, color: '#38BDF8' });
+              }
+            }
+          }
+        }
+
+        const latestHigh = swingHighs.length ? swingHighs[swingHighs.length - 1] : null;
+        const latestLow = swingLows.length ? swingLows[swingLows.length - 1] : null;
+        if (latestHigh) liquidity.push({ label: 'BSL', price: latestHigh.price, startIdx: latestHigh.idx, color: '#F59E0B' });
+        if (latestLow) liquidity.push({ label: 'SSL', price: latestLow.price, startIdx: latestLow.idx, color: '#38BDF8' });
+
+        // Detect Liquidity Sweeps on recent 35 bars: wick pierces a prior swing high/low, but candle closes back inside
+        for (let i = Math.max(5, len - 35); i < len; i++) {
+          const c = candles[i];
+          const pH = swingHighs.filter(s => s.idx < i - 1).slice(-2);
+          pH.forEach(sh => {
+            if (c.high > sh.price && c.close < sh.price && c.open < sh.price) {
+              sweeps.push({ idx: i, price: c.high, dir: 'bear', label: 'BSL Sweep' });
+            }
+          });
+          const pL = swingLows.filter(s => s.idx < i - 1).slice(-2);
+          pL.forEach(sl => {
+            if (c.low < sl.price && c.close > sl.price && c.open > sl.price) {
+              sweeps.push({ idx: i, price: c.low, dir: 'bull', label: 'SSL Sweep' });
+            }
+          });
+        }
+
+        // 7. ICT OTE (0.618 - 0.705) & Premium/Discount Dealing Range (last 45 bars)
         const rStart = Math.max(0, len - 45);
         let rHigh = -Infinity, rLow = Infinity;
         for (let i = rStart; i < len; i++) {
@@ -2822,64 +2949,44 @@
           oteBot: rHigh - span * 0.705
         };
 
-        // Classify recent swing highs (HH vs LH) and swing lows (HL vs LL)
+        // 8. Swing High / Low Market Structure Tags (HH / HL / LH / LL)
         const swingLabels = [];
-        const recentSH = swingHighs.slice(-6);
-        for (let i = 1; i < recentSH.length; i++) {
+        const shList = swingHighs.slice(-6);
+        for (let i = 1; i < shList.length; i++) {
           swingLabels.push({
-            idx: recentSH[i].idx,
-            price: recentSH[i].price,
+            idx: shList[i].idx,
+            price: shList[i].price,
             type: 'H',
-            tag: recentSH[i].price >= recentSH[i - 1].price ? 'HH' : 'LH'
+            tag: shList[i].price >= shList[i - 1].price ? 'HH' : 'LH'
           });
         }
-        const recentSL = swingLows.slice(-6);
-        for (let i = 1; i < recentSL.length; i++) {
+        const slList = swingLows.slice(-6);
+        for (let i = 1; i < slList.length; i++) {
           swingLabels.push({
-            idx: recentSL[i].idx,
-            price: recentSL[i].price,
+            idx: slList[i].idx,
+            price: slList[i].price,
             type: 'L',
-            tag: recentSL[i].price >= recentSL[i - 1].price ? 'HL' : 'LL'
+            tag: slList[i].price >= slList[i - 1].price ? 'HL' : 'LL'
           });
         }
-
-        // 6. SSR (Support / Resistance Key Levels) clustered from swing pivots
-        const pivots = [
-          ...swingHighs.slice(-10).map(p => ({ price: p.price, kind: 'R' })),
-          ...swingLows.slice(-10).map(p => ({ price: p.price, kind: 'S' }))
-        ];
-        const ssrLevels = [];
-        const curPrice = candles[len - 1].close;
-        const clusterTol = Math.max(0.5, curPrice * 0.012);
-        pivots.forEach(pv => {
-          const existing = ssrLevels.find(s => Math.abs(s.price - pv.price) <= clusterTol);
-          if (existing) {
-            existing.count += 1;
-            existing.price = (existing.price * (existing.count - 1) + pv.price) / existing.count;
-          } else {
-            ssrLevels.push({ price: pv.price, count: 1, kind: pv.price >= curPrice ? '阻力' : '支撑' });
-          }
-        });
-        const topSsr = ssrLevels
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 4)
-          .map(s => ({ ...s, kind: s.price >= curPrice ? '阻力' : '支撑' }));
 
         return {
           structures: structures.slice(-6),
-          orderBlocks: orderBlocks.slice(-4),
-          fvgs: fvgs.slice(-3),
-          liquidity,
+          orderBlocks: orderBlocks.slice(-3),
+          breakerBlocks: breakerBlocks.slice(-2),
+          inducements: inducements.slice(-3),
+          fvgs: fvgs.slice(-4),
+          liquidity: liquidity.slice(-4),
+          sweeps: sweeps.slice(-3),
           ote,
-          swingLabels,
-          ssrLevels: topSsr
+          swingLabels
         };
       }
 
       function renderStructuresCanvas(ctx, w, h) {
         const sCfg = state.struct;
-        if (!sCfg || !state.klineChart || !state.candleSeries || state.klineData.length < 10) return;
-        const anyActive = sCfg.bosChoch || sCfg.ob || sCfg.swings || sCfg.pdZone || sCfg.fvg || sCfg.liq || sCfg.ote || sCfg.ssr;
+        if (!sCfg || !state.klineChart || !state.candleSeries || state.klineData.length < 12) return;
+        const anyActive = sCfg.bosChoch || sCfg.ob || sCfg.idm || sCfg.swings || sCfg.pdZone || sCfg.fvg || sCfg.liq || sCfg.ote;
         if (!anyActive) return;
 
         const det = detectStructures(state.klineData);
@@ -2894,7 +3001,7 @@
         ctx.save();
         ctx.font = 'bold 9px Inter, sans-serif';
 
-        // SMC / ICT Premium & Discount Zones (Top 50% Premium vs Bottom 50% Discount)
+        // 1. Premium & Discount Zones (50% Equilibrium)
         if (sCfg.pdZone && det.ote) {
           const x1 = xOfIdx(det.ote.startIdx);
           const yHigh = yOfPrice(det.ote.high);
@@ -2902,19 +3009,16 @@
           const yLow = yOfPrice(det.ote.low);
           if (x1 !== null && yHigh !== null && y50 !== null && yLow !== null) {
             const boxW = Math.max(12, rightEdge - x1);
-            // Premium (top half)
             ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
             ctx.fillRect(x1, Math.min(yHigh, y50), boxW, Math.abs(y50 - yHigh));
             ctx.fillStyle = '#FDA4AF';
-            ctx.fillText('Premium 溢价区', x1 + 4, Math.min(yHigh, y50) + 10);
+            ctx.fillText('Premium 溢价区 (宜空)', x1 + 4, Math.min(yHigh, y50) + 10);
 
-            // Discount (bottom half)
             ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
             ctx.fillRect(x1, Math.min(y50, yLow), boxW, Math.abs(yLow - y50));
             ctx.fillStyle = '#6EE7B7';
-            ctx.fillText('Discount 折价区', x1 + 4, Math.max(y50, yLow) - 4);
+            ctx.fillText('Discount 折价区 (宜多)', x1 + 4, Math.max(y50, yLow) - 4);
 
-            // 50% Equilibrium line
             ctx.strokeStyle = 'rgba(212, 212, 216, 0.45)';
             ctx.lineWidth = 1;
             ctx.setLineDash([3, 3]);
@@ -2923,10 +3027,12 @@
             ctx.lineTo(rightEdge, y50);
             ctx.stroke();
             ctx.setLineDash([]);
+            ctx.fillStyle = '#D4D4D8';
+            ctx.fillText('50% EQ', rightEdge - 42, y50 - 3);
           }
         }
 
-        // SMC Swing High / Low Labels (HH / HL / LH / LL)
+        // 2. Swing Labels (HH / HL / LH / LL)
         if (sCfg.swings && Array.isArray(det.swingLabels)) {
           det.swingLabels.forEach(sw => {
             const x = xOfIdx(sw.idx);
@@ -2938,26 +3044,7 @@
           });
         }
 
-        // SSR Support & Resistance zones/lines
-        if (sCfg.ssr) {
-          det.ssrLevels.forEach(lvl => {
-            const y = yOfPrice(lvl.price);
-            if (y === null || !Number.isFinite(y)) return;
-            const isRes = lvl.kind === '阻力';
-            ctx.strokeStyle = isRes ? 'rgba(244, 63, 94, 0.55)' : 'rgba(16, 185, 129, 0.55)';
-            ctx.lineWidth = 1.2;
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(rightEdge, y);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = isRes ? '#FDA4AF' : '#6EE7B7';
-            ctx.fillText(`${lvl.kind} ${fmtPrice(lvl.price)}`, 8, y - 3);
-          });
-        }
-
-        // SMC Order Blocks
+        // 3. SMC Order Blocks + Breaker Blocks
         if (sCfg.ob) {
           det.orderBlocks.forEach(ob => {
             const x1 = xOfIdx(ob.startIdx);
@@ -2967,17 +3054,55 @@
             const topY = Math.min(y1, y2);
             const boxH = Math.max(4, Math.abs(y2 - y1));
             const isBull = ob.dir === 'bull';
-            ctx.fillStyle = isBull ? 'rgba(16, 185, 129, 0.14)' : 'rgba(244, 63, 94, 0.14)';
+            ctx.fillStyle = isBull ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)';
             ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
-            ctx.strokeStyle = isBull ? 'rgba(16, 185, 129, 0.55)' : 'rgba(244, 63, 94, 0.55)';
-            ctx.lineWidth = 0.9;
+            ctx.strokeStyle = isBull ? 'rgba(16, 185, 129, 0.65)' : 'rgba(244, 63, 94, 0.65)';
+            ctx.lineWidth = 1;
             ctx.strokeRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
             ctx.fillStyle = isBull ? '#34D399' : '#FB7185';
             ctx.fillText(isBull ? 'Bull OB' : 'Bear OB', x1 + 3, topY + Math.min(10, boxH - 2));
           });
+
+          det.breakerBlocks.forEach(bb => {
+            const x1 = xOfIdx(bb.startIdx);
+            const y1 = yOfPrice(bb.top);
+            const y2 = yOfPrice(bb.bottom);
+            if (x1 === null || y1 === null || y2 === null) return;
+            const topY = Math.min(y1, y2);
+            const boxH = Math.max(4, Math.abs(y2 - y1));
+            const isBull = bb.dir === 'bull';
+            ctx.fillStyle = isBull ? 'rgba(45, 212, 191, 0.15)' : 'rgba(251, 113, 133, 0.15)';
+            ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.strokeStyle = isBull ? '#2DD4BF' : '#FB7185';
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([3, 2]);
+            ctx.strokeRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
+            ctx.setLineDash([]);
+            ctx.fillStyle = isBull ? '#5EEAD4' : '#FDA4AF';
+            ctx.fillText(isBull ? 'Bull Breaker' : 'Bear Breaker', x1 + 3, topY + Math.min(10, boxH - 2));
+          });
         }
 
-        // ICT FVG
+        // 4. SMC Inducement (IDM)
+        if (sCfg.idm && Array.isArray(det.inducements)) {
+          det.inducements.forEach(idm => {
+            const x1 = xOfIdx(idm.startIdx);
+            const y = yOfPrice(idm.price);
+            if (x1 === null || y === null) return;
+            ctx.strokeStyle = idm.swept ? 'rgba(161, 161, 170, 0.6)' : '#FBBF24';
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y);
+            ctx.lineTo(Math.min(rightEdge, x1 + 70), y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = idm.swept ? '#A1A1AA' : '#FBBF24';
+            ctx.fillText(idm.swept ? 'IDM(已扫)' : 'IDM 诱导', x1 + 2, idm.dir === 'bull' ? y + 10 : y - 3);
+          });
+        }
+
+        // 5. ICT FVG & IFVG
         if (sCfg.fvg) {
           det.fvgs.forEach(f => {
             const x1 = xOfIdx(f.startIdx);
@@ -2986,21 +3111,24 @@
             if (x1 === null || y1 === null || y2 === null) return;
             const topY = Math.min(y1, y2);
             const boxH = Math.max(3, Math.abs(y2 - y1));
-            ctx.fillStyle = f.dir === 'bull' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(251, 146, 60, 0.16)';
+            const isInv = f.kind === 'IFVG';
+            ctx.fillStyle = f.dir === 'bull'
+              ? (isInv ? 'rgba(45, 212, 191, 0.16)' : 'rgba(56, 189, 248, 0.16)')
+              : (isInv ? 'rgba(244, 114, 182, 0.16)' : 'rgba(251, 146, 60, 0.16)');
             ctx.fillRect(x1, topY, Math.max(12, rightEdge - x1), boxH);
             ctx.fillStyle = f.dir === 'bull' ? '#7DD3FC' : '#FDBA74';
-            ctx.fillText('FVG', x1 + 3, topY + Math.min(10, boxH - 1));
+            ctx.fillText(f.kind, x1 + 3, topY + Math.min(10, boxH - 1));
           });
         }
 
-        // ICT OTE Zone & 50% Equilibrium
+        // 6. ICT OTE Zone & 50% Equilibrium
         if (sCfg.ote && det.ote) {
           const x1 = xOfIdx(det.ote.startIdx);
           const yTop = yOfPrice(det.ote.oteTop);
           const yBot = yOfPrice(det.ote.oteBot);
           const y50 = yOfPrice(det.ote.eq50);
           if (x1 !== null && yTop !== null && yBot !== null) {
-            ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.15)';
             ctx.fillRect(x1, Math.min(yTop, yBot), Math.max(12, rightEdge - x1), Math.max(3, Math.abs(yBot - yTop)));
             ctx.fillStyle = '#D8B4FE';
             ctx.fillText('OTE 0.618-0.705', x1 + 4, Math.min(yTop, yBot) - 3);
@@ -3019,7 +3147,7 @@
           }
         }
 
-        // ICT Liquidity Pools (BSL / SSL)
+        // 7. ICT / SMC Liquidity Pools (BSL, SSL, EQH, EQL) & Liquidity Sweeps
         if (sCfg.liq) {
           det.liquidity.forEach(lp => {
             const x1 = xOfIdx(lp.startIdx);
@@ -3027,16 +3155,28 @@
             if (x1 === null || y === null) return;
             ctx.strokeStyle = lp.color;
             ctx.lineWidth = 1.2;
+            ctx.setLineDash(lp.label === 'EQH' || lp.label === 'EQL' ? [4, 2] : []);
             ctx.beginPath();
             ctx.moveTo(x1, y);
             ctx.lineTo(rightEdge, y);
             ctx.stroke();
+            ctx.setLineDash([]);
             ctx.fillStyle = lp.color;
             ctx.fillText(`${lp.label} ${fmtPrice(lp.price)}`, x1 + 3, y - 3);
           });
+
+          if (Array.isArray(det.sweeps)) {
+            det.sweeps.forEach(sw => {
+              const x = xOfIdx(sw.idx);
+              const y = yOfPrice(sw.price);
+              if (x === null || y === null) return;
+              ctx.fillStyle = sw.dir === 'bull' ? '#38BDF8' : '#F59E0B';
+              ctx.fillText(`⚡${sw.label}`, x - 18, sw.dir === 'bull' ? y + 11 : y - 4);
+            });
+          }
         }
 
-        // SMC BOS / CHoCH Lines
+        // 8. SMC BOS / CHoCH / MSS Structure Lines
         if (sCfg.bosChoch) {
           det.structures.forEach(st => {
             const x1 = xOfIdx(st.startIdx);
@@ -3045,8 +3185,8 @@
             if (x1 === null || x2 === null || y === null) return;
             const col = st.dir === 'bull' ? '#10B981' : '#F43F5E';
             ctx.strokeStyle = col;
-            ctx.lineWidth = st.kind === 'CHoCH' ? 1.5 : 1.1;
-            ctx.setLineDash(st.kind === 'CHoCH' ? [3, 2] : []);
+            ctx.lineWidth = st.kind === 'MSS' ? 1.8 : (st.kind === 'CHoCH' ? 1.5 : 1.1);
+            ctx.setLineDash(st.kind === 'BOS' ? [] : [3, 2]);
             ctx.beginPath();
             ctx.moveTo(x1, y);
             ctx.lineTo(x2, y);
@@ -3061,7 +3201,7 @@
         ctx.restore();
       }
 
-      function updateTechReadout(candles) {
+            function updateTechReadout(candles) {
         if (!els.klineTechReadout) return;
         const parts = [];
         if (state.tech.ma) {
