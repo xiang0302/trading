@@ -1,7 +1,7 @@
 {
   "name": "交易盈亏比计算与记录",
   "short_name": "交易计算",
-  "description": "美股日K线、总本金风控定股数、盈亏比测算与规则管理",
+  "description": "盈亏比计算、仓位风控测算与历史交易数据记录",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
