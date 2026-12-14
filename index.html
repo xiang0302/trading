@@ -26,8 +26,8 @@
       font-variant-numeric: tabular-nums;
     }
     .card-box {
-      background: #161920;
-      border: 1px solid #262A34;
+      background: transparent;
+      border: none;
     }
     .smooth-transition {
       transition: all 0.18s ease;
@@ -52,10 +52,10 @@
 
     <!-- ==================== VIEW 1: POSITION & R:R CALCULATOR ==================== -->
     <section id="view-calc" class="flex-1 min-h-0 overflow-y-auto bg-[#0F1115] px-3 sm:px-6 py-4">
-      <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pb-6">
+      <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start pb-8">
 
         <!-- Left Column: Input Form -->
-        <div class="lg:col-span-6 card-box rounded-xl p-4 space-y-4">
+        <div class="lg:col-span-6 py-1 space-y-5">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold text-white">开仓参数</h2>
             <button id="btn-reset-form" type="button" class="text-xs font-medium text-zinc-400 hover:text-white flex items-center gap-1 px-2 py-1 rounded-md hover:bg-zinc-800 smooth-transition">
@@ -86,7 +86,7 @@
 
           <!-- Entry, Stop Loss & Take Profit -->
           <div class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label for="input-entry" class="text-xs font-medium text-zinc-400">入场价</label>
@@ -124,7 +124,7 @@
           </div>
 
           <!-- Position Sizing & Leverage -->
-          <div class="p-3 rounded-lg bg-zinc-900/90 border border-zinc-800 space-y-2.5">
+          <div class="pt-4 border-t border-zinc-800/80 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold text-zinc-200">仓位与股数推荐</span>
               <div class="flex items-center bg-zinc-800 p-0.5 rounded-md">
@@ -146,38 +146,43 @@
                 <div>
                   <label for="input-total-capital" class="block text-[10px] text-zinc-400 mb-1">账户总本金 (算单笔亏损%)</label>
                   <input id="input-total-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="如：100000"
-                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                 </div>
                 <div>
                   <label for="input-total-cash" class="block text-[10px] text-zinc-400 mb-1">可用现金 (限最多买几股 · 留空同本金)</label>
                   <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空默认等于总本金"
-                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                 </div>
               </div>
 
+                            <div id="pos-rule-alert" class="hidden p-2.5 rounded-lg bg-amber-950/60 border border-amber-800/80 text-amber-300 text-[11px] flex items-start gap-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400"></i>
+                <span id="pos-rule-alert-text"></span>
+              </div>
+
               <div id="cash-rec-box" class="hidden space-y-2 pt-1">
-                <div class="p-2 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2 text-[11px]">
+                <div class="py-1.5 flex items-center justify-between gap-2 text-[11px] border-b border-zinc-800/60">
                   <div>
-                    <span class="text-zinc-400">风控最多可买:</span>
+                    <span class="text-zinc-400">规则最多可买:</span>
                     <button type="button" id="btn-rec-max" class="ml-1 font-bold tabular-nums text-white underline hover:text-zinc-300">--</button>
                   </div>
                   <span id="cash-rec-hint" class="text-zinc-500 tabular-nums text-right"></span>
                 </div>
 
                 <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                  <span>按模型推算胜率推荐（均不超上限）：</span>
+                  <span>按模型推算胜率推荐（均不超规则上限）：</span>
                   <span id="model-wr-hint" class="font-medium text-zinc-200 tabular-nums">--</span>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5">
-                  <button type="button" id="btn-rec-1" class="p-2 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-600 text-left smooth-transition">
+                  <button type="button" id="btn-rec-1" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
                     <span class="block text-[10px] text-zinc-400">保守推荐</span>
                     <strong id="rec-qty-1" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
                   </button>
-                  <button type="button" id="btn-rec-2" class="p-2 rounded-lg border border-emerald-600/70 bg-emerald-950/30 hover:bg-emerald-950/50 text-left smooth-transition">
+                  <button type="button" id="btn-rec-2" class="p-2 rounded-lg bg-emerald-950/40 hover:bg-emerald-950/60 ring-1 ring-emerald-500/40 text-left smooth-transition">
                     <span id="rec-label-2" class="block text-[10px] font-semibold text-emerald-400">中性推荐</span>
                     <strong id="rec-qty-2" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
                   </button>
-                  <button type="button" id="btn-rec-3" class="p-2 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-600 text-left smooth-transition">
+                  <button type="button" id="btn-rec-3" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
                     <span class="block text-[10px] text-zinc-400">积极推荐</span>
                     <strong id="rec-qty-3" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
                   </button>
@@ -189,17 +194,17 @@
               <div>
                 <label for="input-capital" class="block text-[11px] text-zinc-400 mb-1">总资金(可选)</label>
                 <input id="input-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="10000"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-950 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
               </div>
               <div>
                 <label for="input-risk-pct" class="block text-[11px] text-zinc-400 mb-1">占总本金 %</label>
                 <input id="input-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="2"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-950 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
               </div>
               <div>
                 <label for="input-max-loss" class="block text-[11px] text-rose-400 mb-1">最大亏损额</label>
                 <input id="input-max-loss" type="number" inputmode="decimal" step="any" min="0" placeholder="金额"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-rose-900 bg-zinc-950 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500" />
+                  class="w-full px-2.5 py-1.5 rounded-md border border-rose-900 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500" />
               </div>
             </div>
 
@@ -210,18 +215,18 @@
                   <span id="qty-auto-badge" class="hidden ml-1 text-[10px] font-semibold text-zinc-200 bg-zinc-800 px-1 rounded">已反推</span>
                 </label>
                 <input id="input-qty" type="number" inputmode="decimal" step="any" min="0" placeholder="如：1"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
               </div>
               <div>
                 <label for="input-leverage" class="block text-[11px] text-zinc-400 mb-1">杠杆倍数 (默认 1x)</label>
                 <input id="input-leverage" type="number" inputmode="decimal" step="any" min="1" placeholder="1"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
               </div>
             </div>
           </div>
 
           <!-- Fee Settings -->
-          <div class="p-3 rounded-lg bg-zinc-900/90 border border-zinc-800 space-y-2">
+          <div class="pt-4 border-t border-zinc-800/80 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <label for="input-fee" class="text-xs font-semibold text-zinc-200">
                 手续费
@@ -240,18 +245,18 @@
               <div>
                 <label for="input-fee" class="block text-[11px] text-zinc-400 mb-1">下单手续费 (已知)</label>
                 <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
               </div>
               <div>
                 <label for="input-sell-fee" class="block text-[11px] text-zinc-400 mb-1">预计卖出费 (按平时估算)</label>
                 <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
               </div>
             </div>
             <div id="fee-rate-inputs" class="hidden space-y-2">
               <div class="relative">
                 <input id="input-fee-rate" type="number" inputmode="decimal" step="any" min="0" placeholder="0.05"
-                  class="w-full pl-3 pr-20 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  class="w-full pl-3 pr-20 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                 <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">% / 单边</span>
               </div>
               <div id="fee-rate-presets" class="flex items-center gap-1.5 flex-wrap">
@@ -268,11 +273,16 @@
             <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-400"></i>
             <span id="calc-warning-text"></span>
           </div>
+
+          <div id="rule-check-banner" class="hidden p-2.5 rounded-lg border text-xs flex items-start gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div id="rule-check-text" class="space-y-0.5"></div>
+          </div>
         </div>
 
         <!-- Right Column: Real-Time Calculation -->
-        <div id="calc-results-anchor" class="lg:col-span-6 space-y-4">
-          <div class="card-box rounded-xl p-4 sm:p-5 space-y-4">
+        <div id="calc-results-anchor" class="lg:col-span-6 pt-5 border-t border-zinc-800/80 lg:pt-1 lg:border-t-0 lg:border-l lg:border-zinc-800/80 lg:pl-8 space-y-5">
+          <div class="space-y-5">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <span class="text-xs font-medium text-zinc-400">实际盈亏比（已扣手续费）</span>
@@ -287,7 +297,7 @@
               </div>
             </div>
 
-            <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2">
+            <div class="pt-4 border-t border-zinc-800/70 space-y-2.5">
               <div class="flex items-center justify-between text-[11px] font-medium">
                 <span class="text-rose-400">止损 <span id="ruler-sl-val" class="tabular-nums">--</span></span>
                 <span class="text-zinc-300">入场 <span id="ruler-entry-val" class="tabular-nums">--</span></span>
@@ -305,30 +315,30 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+            <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
+              <div class="py-1">
                 <span class="text-[11px] text-zinc-400 block">预计净盈利 (止盈)</span>
                 <span id="res-net-reward" class="text-lg font-bold tabular-nums text-emerald-400 mt-0.5 block">--</span>
                 <span id="res-gross-reward" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛利 --</span>
               </div>
-              <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+              <div class="py-1">
                 <span class="text-[11px] text-zinc-400 block">预计净亏损 (止损)</span>
                 <span id="res-net-risk" class="text-lg font-bold tabular-nums text-rose-400 mt-0.5 block">--</span>
                 <span id="res-gross-risk" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛亏 --</span>
               </div>
-              <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+              <div class="py-1">
                 <span class="text-[11px] text-zinc-400 block">最低保本胜率</span>
                 <span id="res-breakeven-wr" class="text-base font-bold tabular-nums text-white mt-0.5 block">--</span>
                 <span class="text-[11px] text-zinc-500 block mt-0.5">胜率高于此值即盈利</span>
               </div>
-              <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+              <div class="py-1">
                 <span class="text-[11px] text-zinc-400 block">预计双边手续费</span>
                 <span id="res-est-fee" class="text-base font-bold tabular-nums text-amber-400 mt-0.5 block">--</span>
                 <span id="res-fee-impact" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">输入参数后测算</span>
               </div>
             </div>
 
-            <div class="p-3 rounded-lg bg-zinc-900 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+            <div class="pt-4 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
               <div>保证金 <strong id="res-margin" class="tabular-nums text-white">--</strong></div>
               <div>
                 ROE <strong id="res-tp-roe" class="tabular-nums text-emerald-400">--</strong> / <strong id="res-sl-roe" class="tabular-nums text-rose-400">--</strong>
@@ -344,8 +354,8 @@
 
     <!-- ==================== VIEW 2: HISTORY & ANALYTICS ==================== -->
     <section id="view-journal" class="hidden flex-1 min-h-0 overflow-y-auto bg-[#0F1115] px-3 sm:px-6 py-4">
-      <div class="max-w-5xl mx-auto space-y-4 pb-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-box p-4 rounded-xl">
+      <div class="max-w-5xl mx-auto space-y-2 pb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
           <div>
             <h2 class="text-sm sm:text-base font-bold text-white">历史交易数据</h2>
             <p class="text-xs text-zinc-400 mt-0.5">按年/月/日查看历史成交与真实手续费</p>
@@ -364,23 +374,23 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="card-box p-4 rounded-xl">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 py-3 border-b border-zinc-800/80">
+          <div class="py-1">
             <span class="text-xs text-zinc-400">累计净盈亏</span>
             <div id="kpi-total-pnl" class="text-xl font-bold tabular-nums text-white mt-1">0.00</div>
             <span id="kpi-total-fees" class="text-[11px] text-zinc-500 tabular-nums mt-1 block">总手续费 0.00</span>
           </div>
-          <div class="card-box p-4 rounded-xl">
+          <div class="py-1">
             <span class="text-xs text-zinc-400">胜率</span>
             <div id="kpi-win-rate" class="text-xl font-bold tabular-nums text-white mt-1">0.0%</div>
             <span id="kpi-win-loss-count" class="text-[11px] text-zinc-500 tabular-nums mt-1 block">0 胜 / 0 负 / 0 平</span>
           </div>
-          <div class="card-box p-4 rounded-xl">
+          <div class="py-1">
             <span class="text-xs text-zinc-400">平均盈亏比 / 实现 R</span>
             <div id="kpi-avg-r" class="text-xl font-bold tabular-nums text-white mt-1">0.00R</div>
             <span id="kpi-planned-rr" class="text-[11px] text-zinc-500 tabular-nums mt-1 block">计划平均 0.00 : 1</span>
           </div>
-          <div class="card-box p-4 rounded-xl">
+          <div class="py-1">
             <span class="text-xs text-zinc-400">做多 / 做空净盈亏</span>
             <div id="kpi-dir-split" class="text-sm font-bold tabular-nums text-white mt-1.5 space-y-0.5">
               <div>多: <span id="kpi-long-pnl" class="text-zinc-300">0.00</span></div>
@@ -389,7 +399,7 @@
           </div>
         </div>
 
-        <div class="card-box p-4 sm:p-5 rounded-xl">
+        <div class="py-4 border-b border-zinc-800/80">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-bold text-white">累计净盈亏走势</h3>
             <span class="text-[11px] text-zinc-500">按平仓时间排序</span>
@@ -402,7 +412,7 @@
           </div>
         </div>
 
-        <div class="card-box rounded-xl p-3.5 space-y-3">
+        <div class="py-4 border-b border-zinc-800/80 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               <button type="button" data-filter="all" class="filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-900 smooth-transition shrink-0">全部</button>
@@ -439,14 +449,102 @@
           </div>
         </div>
 
-        <div id="journal-list" class="space-y-2.5"></div>
+        <div id="journal-list" class="divide-y divide-zinc-800/70"></div>
+      </div>
+    </section>
+
+
+    <!-- ==================== VIEW 3: TRADING RULES ==================== -->
+    <section id="view-rules" class="hidden flex-1 min-h-0 overflow-y-auto bg-[#0F1115] px-3 sm:px-6 py-4">
+      <div class="max-w-3xl mx-auto space-y-5 pb-6">
+        <div class="py-1 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4">
+            <div>
+              <h2 class="text-base font-bold text-white">我的交易规则</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">在此统一设定风控标准与纪律要求，开仓计算时会自动校验并按规则推荐仓位股数</p>
+            </div>
+            <span id="rules-summary-text" class="px-2.5 py-1 rounded-md bg-zinc-800 text-xs font-medium text-zinc-300">尚未设置限制</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="rule-min-rr" class="block text-sm font-semibold text-zinc-200 mb-1.5">最低盈亏比（如 1.5 表示 1.5 : 1）</label>
+              <input id="rule-min-rr" type="number" inputmode="decimal" step="any" min="0" placeholder="不限"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+            </div>
+            <div>
+              <label for="rule-max-risk-pct" class="block text-sm font-semibold text-zinc-200 mb-1.5">每笔亏损不超过总本金的 %（如 2）</label>
+              <input id="rule-max-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="如 2"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+            </div>
+            <div>
+              <label for="rule-max-daily" class="block text-sm font-semibold text-zinc-200 mb-1.5">每日最多开仓笔数</label>
+              <input id="rule-max-daily" type="number" inputmode="numeric" step="1" min="1" placeholder="不限"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+            </div>
+            <div>
+              <label for="rule-default-fee" class="block text-sm font-semibold text-zinc-200 mb-1.5">平时预计卖出手续费（美金）</label>
+              <input id="rule-default-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="3"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+            </div>
+          </div>
+
+          <div>
+            <label for="rule-custom-note" class="block text-xs font-medium text-zinc-300 mb-1.5">个人交易铁律 / 进场前自检提醒（可选）</label>
+            <textarea id="rule-custom-note" rows="3" placeholder="例如：&#10;1. 只做日K关键反转信号 + 期权墙附近的机会；&#10;2. 不追涨，绝不移动止损扩大亏损。"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-xs leading-relaxed text-zinc-200 focus:outline-none focus:border-zinc-400"></textarea>
+          </div>
+
+          <div class="pt-4 border-t border-zinc-800 space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">资金隔离：长期持仓 vs 交易本金</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">把长线底仓和短线交易资金彻底分开</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="rule-fixed-capital" class="block text-sm font-semibold text-zinc-200 mb-1.5">专用于短线交易的固定本金（可选）</label>
+                <input id="rule-fixed-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="留空则按计算器本金计算"
+                  class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+              </div>
+              <div class="flex flex-col justify-between">
+                <div>
+                  <span class="block text-sm font-semibold text-zinc-200 mb-1.5">历史数据隔离</span>
+                  <label class="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+                    <input id="rule-exclude-lt-history" type="checkbox" checked class="w-4 h-4 rounded border-zinc-600 bg-zinc-900 text-emerald-500" />
+                    <span>在「历史数据」统计中自动排除下方长期持仓标的</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-zinc-200">长期持仓白名单（不计入短线统计）</span>
+                <span id="lt-count-badge" class="text-[11px] text-zinc-500 tabular-nums">0 个标的</span>
+              </div>
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <input id="input-lt-symbol" type="text" placeholder="股票代码，如 QQQ、BRK.B"
+                  class="flex-1 min-w-[120px] px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold uppercase text-white focus:outline-none focus:border-zinc-400" />
+                <input id="input-lt-shares" type="number" inputmode="decimal" step="any" min="0" placeholder="股数（留空=全部）"
+                  class="w-36 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+                <button id="btn-add-lt" type="button" class="px-3.5 py-2 rounded-lg bg-white text-zinc-900 text-xs font-semibold hover:bg-zinc-200 smooth-transition shrink-0">添加</button>
+              </div>
+              <div id="lt-whitelist-box" class="flex flex-wrap gap-1.5 pt-1"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+            <button id="btn-reset-rules" type="button" class="px-4 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 smooth-transition">清空规则</button>
+            <button id="btn-save-rules" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold bg-white text-zinc-900 hover:bg-zinc-200 smooth-transition">保存规则</button>
+          </div>
+        </div>
       </div>
     </section>
 
   </main>
 
   <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
-  <nav id="tv-bottom-nav" class="h-12 bg-[#0F1115] border-t border-zinc-800/90 px-2 pb-safe grid grid-cols-3 items-center shrink-0 z-30" aria-label="主导航">
+  <nav id="tv-bottom-nav" class="h-12 bg-[#0F1115] border-t border-zinc-800/90 px-2 pb-safe grid grid-cols-4 items-center shrink-0 z-30" aria-label="主导航">
     <button id="tab-btn-calc" type="button" class="flex flex-col items-center justify-center gap-0.5 py-1 text-white smooth-transition">
       <i data-lucide="calculator" class="w-4 h-4"></i>
       <span id="nav-calc-label" class="text-[10px] font-semibold">开仓计算</span>
@@ -456,6 +554,11 @@
       <i data-lucide="history" class="w-4 h-4"></i>
       <span class="text-[10px] font-medium">历史数据</span>
       <span id="nav-trade-count" class="hidden">0</span>
+    </button>
+
+    <button id="tab-btn-rules" type="button" class="flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition">
+      <i data-lucide="shield-check" class="w-4 h-4"></i>
+      <span class="text-[10px] font-medium">交易规则</span>
     </button>
 
     <button id="btn-cloud-sync" type="button" class="relative flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition">
@@ -533,6 +636,7 @@
     (function () {
       const STORAGE_KEY = 'trade_rr_journal_v1';
       const PREFS_KEY = 'trade_rr_prefs_v1';
+      const RULES_KEY = 'trade_rr_rules_v1';
 
       const state = {
         activeTab: 'calc',
@@ -550,14 +654,17 @@
         qtyManuallyEdited: false,
         fbUser: null,
         fbDb: null,
-        fbAuth: null
+        fbAuth: null,
+        rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] }
       };
 
       const els = {
         tabBtnCalc: document.getElementById('tab-btn-calc'),
         tabBtnJournal: document.getElementById('tab-btn-journal'),
+        tabBtnRules: document.getElementById('tab-btn-rules'),
         viewCalc: document.getElementById('view-calc'),
         viewJournal: document.getElementById('view-journal'),
+        viewRules: document.getElementById('view-rules'),
         navTradeCount: document.getElementById('nav-trade-count'),
         navCalcLabel: document.getElementById('nav-calc-label'),
 
@@ -570,6 +677,8 @@
         inputSl: document.getElementById('input-sl'),
         inputTotalCapital: document.getElementById('input-total-capital'),
         inputTotalCash: document.getElementById('input-total-cash'),
+        posRuleAlert: document.getElementById('pos-rule-alert'),
+        posRuleAlertText: document.getElementById('pos-rule-alert-text'),
         cashMaxShares: document.getElementById('cash-max-shares'),
         cashRecBox: document.getElementById('cash-rec-box'),
         cashRecHint: document.getElementById('cash-rec-hint'),
@@ -657,6 +766,25 @@
         btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
         btnConfirmOk: document.getElementById('btn-confirm-ok'),
 
+        // Rules
+        ruleCheckBanner: document.getElementById('rule-check-banner'),
+        ruleCheckText: document.getElementById('rule-check-text'),
+        rulesSummaryText: document.getElementById('rules-summary-text'),
+        ruleMinRr: document.getElementById('rule-min-rr'),
+        ruleMaxRiskPct: document.getElementById('rule-max-risk-pct'),
+        ruleMaxDaily: document.getElementById('rule-max-daily'),
+        ruleDefaultFee: document.getElementById('rule-default-fee'),
+        ruleCustomNote: document.getElementById('rule-custom-note'),
+        btnResetRules: document.getElementById('btn-reset-rules'),
+        btnSaveRules: document.getElementById('btn-save-rules'),
+        ruleFixedCapital: document.getElementById('rule-fixed-capital'),
+        ruleExcludeLtHistory: document.getElementById('rule-exclude-lt-history'),
+        ltCountBadge: document.getElementById('lt-count-badge'),
+        inputLtSymbol: document.getElementById('input-lt-symbol'),
+        inputLtShares: document.getElementById('input-lt-shares'),
+        btnAddLt: document.getElementById('btn-add-lt'),
+        ltWhitelistBox: document.getElementById('lt-whitelist-box'),
+
         // Cloud Sync
         btnCloudSync: document.getElementById('btn-cloud-sync'),
         cloudStatusDot: document.getElementById('cloud-status-dot'),
@@ -684,6 +812,25 @@
             if (Array.isArray(parsed)) state.trades = parsed;
           }
           const prefsRaw = localStorage.getItem(PREFS_KEY);
+          const rulesRaw = localStorage.getItem(RULES_KEY);
+          if (rulesRaw) {
+            const parsedRules = JSON.parse(rulesRaw);
+            if (parsedRules && typeof parsedRules === 'object') {
+              state.rules = { ...state.rules, ...parsedRules };
+            }
+          }
+          if (els.ruleMinRr) {
+            els.ruleMinRr.value = state.rules.minRR || '';
+            els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
+            els.ruleMaxDaily.value = state.rules.maxDaily || '';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleCustomNote.value = state.rules.customNote || '';
+            if (els.ruleFixedCapital) {
+              els.ruleFixedCapital.value = state.rules.fixedCapital || '';
+              els.ruleExcludeLtHistory.checked = state.rules.excludeLtHistory !== false;
+            }
+            if (!Array.isArray(state.rules.longTermHoldings)) state.rules.longTermHoldings = [];
+          }
           if (prefsRaw) {
             const prefs = JSON.parse(prefsRaw);
             if (prefs.feeMode) setFeeMode(prefs.feeMode, false);
@@ -693,6 +840,8 @@
             }
             if (prefs.sellFeeValue !== undefined && prefs.sellFeeValue !== '') {
               els.inputSellFee.value = prefs.sellFeeValue;
+            } else if (state.rules.defaultFee !== undefined && state.rules.defaultFee !== '') {
+              els.inputSellFee.value = state.rules.defaultFee;
             }
             if (prefs.feeRateValue !== undefined && prefs.feeRateValue !== '') {
               els.inputFeeRate.value = prefs.feeRateValue;
@@ -712,6 +861,11 @@
 
       function saveTrades() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades)); } catch (e) {}
+        scheduleCloudPush();
+      }
+
+      function saveRules() {
+        try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {}
         scheduleCloudPush();
       }
 
@@ -767,12 +921,14 @@
         state.activeTab = tab;
         els.viewCalc.classList.toggle('hidden', tab !== 'calc');
         els.viewJournal.classList.toggle('hidden', tab !== 'journal');
+        els.viewRules.classList.toggle('hidden', tab !== 'rules');
 
         const activeCls = 'flex flex-col items-center justify-center gap-0.5 py-1 text-white smooth-transition';
         const idleCls = 'flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition';
 
         els.tabBtnCalc.className = tab === 'calc' ? activeCls : idleCls;
         els.tabBtnJournal.className = tab === 'journal' ? activeCls : idleCls;
+        els.tabBtnRules.className = tab === 'rules' ? activeCls : idleCls;
 
         if (tab === 'journal') {
           renderJournal();
@@ -781,8 +937,110 @@
 
       els.tabBtnCalc.addEventListener('click', () => switchTab('calc'));
       els.tabBtnJournal.addEventListener('click', () => switchTab('journal'));
+      els.tabBtnRules.addEventListener('click', () => switchTab('rules'));
 
       // ==================== POSITION CALCULATOR LOGIC ====================
+      function renderLongTermWhitelist() {
+        if (!els.ltWhitelistBox) return;
+        const list = Array.isArray(state.rules.longTermHoldings) ? state.rules.longTermHoldings : [];
+        if (els.ltCountBadge) els.ltCountBadge.textContent = `${list.length} 个标的`;
+        if (list.length === 0) {
+          els.ltWhitelistBox.innerHTML = '<span class="text-[11px] text-zinc-500">暂无长期持仓标记</span>';
+          return;
+        }
+        els.ltWhitelistBox.innerHTML = list.map((item, idx) => `
+          <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-md bg-zinc-950 border border-zinc-700 text-xs font-medium text-zinc-200">
+            <span>${escapeHtml(item.symbol)}</span>
+            <span class="text-[11px] text-zinc-500">${item.shares ? `${item.shares}股` : '全部'}</span>
+            <button type="button" data-rm-lt="${idx}" class="w-4 h-4 rounded hover:bg-zinc-800 text-zinc-400 hover:text-rose-400 flex items-center justify-center leading-none">×</button>
+          </span>
+        `).join('');
+      }
+
+      function syncFixedCapitalLock() {
+        const fixedCap = parseFloat(state.rules.fixedCapital);
+        if (Number.isFinite(fixedCap) && fixedCap > 0) {
+          els.inputTotalCapital.value = fixedCap;
+          els.inputTotalCapital.readOnly = true;
+          els.inputTotalCapital.classList.add('opacity-75');
+        } else {
+          els.inputTotalCapital.readOnly = false;
+          els.inputTotalCapital.classList.remove('opacity-75');
+        }
+      }
+
+      function renderRulesSummary() {
+        renderLongTermWhitelist();
+        syncFixedCapitalLock();
+        if (!els.rulesSummaryText) return;
+        const parts = [];
+        if (state.rules.minRR) parts.push(`最低盈亏比 ${state.rules.minRR}:1`);
+        if (state.rules.maxRiskPct) parts.push(`单笔亏损 ≤ ${state.rules.maxRiskPct}%`);
+        if (state.rules.fixedCapital) parts.push(`短线本金 $${state.rules.fixedCapital}`);
+        if (state.rules.maxDaily) parts.push(`每日 ≤ ${state.rules.maxDaily} 笔`);
+        els.rulesSummaryText.textContent = parts.length > 0 ? parts.join(' · ') : '尚未设置限制';
+      }
+
+      function evaluateRules(m) {
+        if (!els.ruleCheckBanner || !els.ruleCheckText) return;
+        const warnings = [];
+        const minRR = parseFloat(state.rules.minRR);
+        const maxRiskPct = parseFloat(state.rules.maxRiskPct);
+        const maxDaily = parseInt(state.rules.maxDaily, 10);
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const cash = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : rawCash;
+
+        let tpSlUnderRule = '';
+        if (m && m.valid && Number.isFinite(minRR) && minRR > 0) {
+          if (!Number.isFinite(m.actualRR) || m.actualRR < minRR) {
+            const cur = Number.isFinite(m.actualRR) ? m.actualRR.toFixed(2) : '0.00';
+            tpSlUnderRule = `止盈止损位不达标：当前盈亏比 ${cur}:1，低于最低标准 ${minRR}:1`;
+            warnings.push(tpSlUnderRule);
+          }
+        }
+        if (els.posRuleAlert && els.posRuleAlertText) {
+          if (tpSlUnderRule) {
+            els.posRuleAlertText.textContent = tpSlUnderRule;
+            els.posRuleAlert.classList.remove('hidden');
+          } else {
+            els.posRuleAlert.classList.add('hidden');
+          }
+        }
+
+        if (m && m.valid && Number.isFinite(maxRiskPct) && maxRiskPct > 0 && Number.isFinite(cash) && cash > 0) {
+          const maxAllowed = cash * (maxRiskPct / 100);
+          if (m.netRisk > maxAllowed + 0.01) {
+            warnings.push(`预计净亏损 ${fmtNum(m.netRisk, 2)} 超出总本金 ${maxRiskPct}% 上限 (${fmtNum(maxAllowed, 2)})`);
+          }
+        }
+
+        if (Number.isFinite(maxDaily) && maxDaily > 0) {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayCount = state.trades.filter(t => (t.createdAt || '').slice(0, 10) === todayStr).length;
+          if (todayCount >= maxDaily) {
+            warnings.push(`今日已记录 ${todayCount} 笔，已达每日上限 (${maxDaily} 笔)`);
+          }
+        }
+
+        const customNote = (state.rules.customNote || '').trim();
+        const hasAnyRule = warnings.length > 0 || (m && m.valid && (Number.isFinite(minRR) || Number.isFinite(maxRiskPct))) || customNote;
+
+        if (!hasAnyRule) {
+          els.ruleCheckBanner.classList.add('hidden');
+          return;
+        }
+
+        els.ruleCheckBanner.classList.remove('hidden');
+        if (warnings.length > 0) {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-amber-800/80 bg-amber-950/60 text-amber-300 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('') + (customNote ? `<div class="text-amber-400/80 pt-0.5">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        } else {
+          els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-emerald-800/80 bg-emerald-950/40 text-emerald-300 text-xs flex items-start gap-2';
+          els.ruleCheckText.innerHTML = (m && m.valid ? '<div>✓ 当前参数符合交易规则</div>' : '') + (customNote ? `<div class="text-emerald-400/90">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+        }
+      }
+
       function calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, pct) {
         const maxBudget = cash * leverage;
         const maxAffordable = entry > 0 ? maxBudget / entry : 0;
@@ -829,7 +1087,9 @@
         }
 
         els.cashRecBox.classList.remove('hidden');
-        const activePct = 2;
+        const rulePct = parseFloat(state.rules.maxRiskPct);
+        const hasRulePct = Number.isFinite(rulePct) && rulePct > 0;
+        const activePct = hasRulePct ? rulePct : 2;
 
         const ruleMax = calcRecommendedQtyForPct(capital, cash, entry, sl, leverage, feeInput, activePct);
         const maxQty = ruleMax.qty;
@@ -878,6 +1138,15 @@
         els.recQty1.dataset.qtyVal = qCons;
         els.recQty2.dataset.qtyVal = qNeut;
         els.recQty3.dataset.qtyVal = qAggr;
+
+        if (hasRulePct && state.qtyMode === 'manual' && !state.qtyManuallyEdited) {
+          const fillVal = qNeut > 0 ? qNeut : maxQty;
+          els.inputQty.value = fillVal > 0 ? fillVal : '';
+          els.qtyAutoBadge.textContent = `已按规则 ${activePct}% 自动填入`;
+          els.qtyAutoBadge.classList.remove('hidden');
+        } else if (state.qtyMode === 'manual') {
+          els.qtyAutoBadge.classList.add('hidden');
+        }
       }
 
       function updateRiskBasedQuantity() {
@@ -1060,6 +1329,7 @@
           els.resSlRoe.textContent = '--';
           els.resLiqWrap.classList.add('hidden');
           if (els.navCalcLabel) els.navCalcLabel.textContent = '开仓计算';
+          evaluateRules(null);
           return;
         }
 
@@ -1133,6 +1403,8 @@
         } else {
           els.resLiqWrap.classList.add('hidden');
         }
+
+        evaluateRules(m);
       }
 
       function setDirection(dir) {
@@ -1200,7 +1472,12 @@
       }
 
       function renderJournal() {
-        const activeTrades = state.trades;
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const activeTrades = ltSet.size > 0
+          ? state.trades.filter(t => !ltSet.has(String(t.symbol || '').trim().toUpperCase()))
+          : state.trades;
         const closed = activeTrades.filter(t => t.status === 'closed');
         const sortedClosed = [...closed].sort((a, b) => new Date(a.closedAt || a.createdAt) - new Date(b.closedAt || b.createdAt));
 
@@ -1306,7 +1583,13 @@
         els.btnResetDateFilter.classList.toggle('hidden', !hasDateFilter);
 
         const q = state.searchQuery.trim().toLowerCase();
-        const filtered = state.trades.filter(t => {
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const baseList = ltSet.size > 0
+          ? state.trades.filter(t => !ltSet.has(String(t.symbol || '').trim().toUpperCase()))
+          : state.trades;
+        const filtered = baseList.filter(t => {
           if (state.filter === 'open' && t.status !== 'open') return false;
           if (state.filter === 'win' && (t.status !== 'closed' || (t.realNetPnl || 0) <= 0)) return false;
           if (state.filter === 'loss' && (t.status !== 'closed' || (t.realNetPnl || 0) >= 0)) return false;
@@ -1330,7 +1613,7 @@
         els.filteredSummary.innerHTML = `共 <strong class="text-white">${filtered.length}</strong> 笔${closedFiltered.length > 0 ? ` · 已平仓净盈亏 <strong class="${pnlCls}">${fmtSigned(filteredPnl)}</strong>` : ''}`;
 
         if (filtered.length === 0) {
-          els.journalList.innerHTML = '<div class="card-box rounded-xl p-8 text-center text-xs text-zinc-500">暂无符合条件的交易记录。</div>';
+          els.journalList.innerHTML = '<div class="py-12 text-center text-xs text-zinc-500">暂无符合条件的交易记录。</div>';
           return;
         }
 
@@ -1344,7 +1627,7 @@
             : (batchCount > 0 ? `已平部分 (${batchCount}批)` : '持仓中');
 
           return `
-            <article class="card-box rounded-xl p-4 space-y-2.5">
+            <article class="py-4 space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="flex items-center flex-wrap gap-2">
                   <span class="text-sm font-bold text-white">${escapeHtml(t.symbol)}</span>
@@ -1364,7 +1647,7 @@
                   }
                 </div>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-zinc-900 p-2.5 rounded-lg border border-zinc-800 tabular-nums">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-2 text-xs pt-1 tabular-nums">
                 <div><span class="text-zinc-500 block text-[10px]">入场价</span><strong class="text-zinc-200">${fmtPrice(t.entry)}</strong></div>
                 <div><span class="text-zinc-500 block text-[10px]">止盈 / 止损</span><strong class="text-zinc-200">${fmtPrice(t.tp)} / ${fmtPrice(t.sl)}</strong></div>
                 <div><span class="text-zinc-500 block text-[10px]">出场价</span><strong class="text-white">${exitDisplay}</strong></div>
@@ -1380,11 +1663,80 @@
 
       function renderAllViews() {
         els.navTradeCount.textContent = state.trades.length;
+        renderRulesSummary();
         renderJournal();
         if (window.lucide) lucide.createIcons();
       }
 
       // ==================== EVENT LISTENERS ====================
+      function applyAndSaveRulesFromInputs(showMsg = false) {
+        state.rules = {
+          ...state.rules,
+          minRR: els.ruleMinRr.value.trim(),
+          maxRiskPct: els.ruleMaxRiskPct.value.trim(),
+          maxDaily: els.ruleMaxDaily.value.trim(),
+          defaultFee: els.ruleDefaultFee.value.trim(),
+          customNote: els.ruleCustomNote.value.trim(),
+          fixedCapital: els.ruleFixedCapital ? els.ruleFixedCapital.value.trim() : '',
+          excludeLtHistory: els.ruleExcludeLtHistory ? els.ruleExcludeLtHistory.checked : true
+        };
+        if (state.rules.defaultFee !== '') {
+          els.inputSellFee.value = state.rules.defaultFee;
+          savePrefs();
+        }
+        state.qtyManuallyEdited = false;
+        saveRules();
+        renderRulesSummary();
+        renderCalculation();
+        if (showMsg) showToast('交易规则已保存并生效');
+      }
+
+      [els.ruleMinRr, els.ruleMaxRiskPct, els.ruleMaxDaily, els.ruleDefaultFee, els.ruleCustomNote, els.ruleFixedCapital, els.ruleExcludeLtHistory].forEach(inp => {
+        if (inp) inp.addEventListener('input', () => applyAndSaveRulesFromInputs(false));
+      });
+      els.btnSaveRules.addEventListener('click', () => applyAndSaveRulesFromInputs(true));
+      els.btnResetRules.addEventListener('click', () => {
+        state.rules = { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
+        els.ruleMinRr.value = '';
+        els.ruleMaxRiskPct.value = '';
+        els.ruleMaxDaily.value = '';
+        els.ruleDefaultFee.value = '3';
+        els.ruleCustomNote.value = '';
+        if (els.ruleFixedCapital) els.ruleFixedCapital.value = '';
+        if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = true;
+        saveRules();
+        renderRulesSummary();
+        renderCalculation();
+        renderJournal();
+        showToast('已清空交易规则');
+      });
+
+      els.btnAddLt.addEventListener('click', () => {
+        const sym = (els.inputLtSymbol.value || '').trim().toUpperCase();
+        if (!sym) { showToast('请输入要隔离的股票代码'); return; }
+        const sharesVal = els.inputLtShares.value.trim();
+        const shares = sharesVal ? parseFloat(sharesVal) : null;
+        const list = Array.isArray(state.rules.longTermHoldings) ? state.rules.longTermHoldings : [];
+        const existing = list.find(x => x.symbol === sym);
+        if (existing) existing.shares = Number.isFinite(shares) && shares > 0 ? shares : null;
+        else list.push({ symbol: sym, shares: Number.isFinite(shares) && shares > 0 ? shares : null });
+        state.rules.longTermHoldings = list;
+        els.inputLtSymbol.value = '';
+        els.inputLtShares.value = '';
+        saveRules();
+        renderRulesSummary();
+        renderJournal();
+        showToast(`已将 ${sym} 加入长期持仓白名单`);
+      });
+
+      els.ltWhitelistBox.addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('[data-rm-lt]');
+        if (!rmBtn) return;
+        state.rules.longTermHoldings.splice(Number(rmBtn.getAttribute('data-rm-lt')), 1);
+        saveRules();
+        renderRulesSummary();
+        renderJournal();
+      });
       document.querySelectorAll('[data-clear-field]').forEach(btn => {
         btn.addEventListener('click', () => {
           const f = btn.getAttribute('data-clear-field');
@@ -1662,6 +2014,7 @@
         try {
           const docRef = state.fbDb.collection('trading_users').doc(state.fbUser.uid);
           await docRef.set({
+            rules: state.rules,
             prefs: {
               feeMode: state.feeMode,
               feeValue: els.inputFee.value,
@@ -1686,6 +2039,17 @@
           const snap = await state.fbDb.collection('trading_users').doc(state.fbUser.uid).get();
           if (!snap.exists) { await pushToCloud(true); return; }
           const data = snap.data();
+          if (data.rules) {
+            state.rules = { ...state.rules, ...data.rules };
+            try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {}
+            els.ruleMinRr.value = state.rules.minRR || '';
+            els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
+            els.ruleMaxDaily.value = state.rules.maxDaily || '';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleCustomNote.value = state.rules.customNote || '';
+            if (els.ruleFixedCapital) els.ruleFixedCapital.value = state.rules.fixedCapital || '';
+            if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = state.rules.excludeLtHistory !== false;
+          }
           if (data.prefs) {
             try { localStorage.setItem(PREFS_KEY, JSON.stringify(data.prefs)); } catch (e) {}
             if (data.prefs.feeMode) setFeeMode(data.prefs.feeMode, false);
