@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, date
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -50,45 +50,76 @@ def load_universe() -> dict:
     }
 
 
+def _to_date(val) -> date | None:
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    if hasattr(val, "date") and callable(val.date):
+        return val.date()
+    if isinstance(val, str):
+        try:
+            return pd.to_datetime(val).date()
+        except Exception:
+            return None
+    return None
+
+
 def has_upcoming_earnings(symbol: str, days_ahead: int = EARNINGS_BLACKOUT_DAYS) -> bool:
     try:
         tk = yf.Ticker(symbol)
         cal = tk.calendar
-        if not cal:
+        if cal is None:
             return False
-        earnings_dates = cal.get("Earnings Date", [])
-        if not isinstance(earnings_dates, list):
-            earnings_dates = [earnings_dates]
+
+        raw_dates = []
+        if isinstance(cal, dict):
+            val = cal.get("Earnings Date", [])
+            raw_dates = val if isinstance(val, (list, tuple)) else [val]
+        elif isinstance(cal, pd.DataFrame):
+            if cal.empty:
+                return False
+            if "Earnings Date" in cal.index:
+                raw_dates = cal.loc["Earnings Date"].tolist()
+            elif "Earnings Date" in cal.columns:
+                raw_dates = cal["Earnings Date"].tolist()
+        else:
+            return False
+
         now_date = datetime.now(timezone.utc).date()
         limit_date = now_date + timedelta(days=days_ahead + 3)
-        for dt in earnings_dates:
-            if hasattr(dt, "date"):
-                dt = dt.date()
-            if now_date <= dt <= limit_date:
+        for item in raw_dates:
+            dt = _to_date(item)
+            if dt is not None and now_date <= dt <= limit_date:
                 return True
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[{symbol}] 财报日期检查异常（已跳过）: {e}")
     return False
 
 
 def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["Return"] = df["Close"].pct_change()
+    df["LogReturn"] = np.log(df["Close"] / df["Close"].shift(1))
     df["SMA20"] = df["Close"].rolling(20).mean()
     df["SMA50"] = df["Close"].rolling(50).mean()
     df["SMA200"] = df["Close"].rolling(200).mean()
 
+    # Wilder 平滑 RSI（与 TradingView / Moomoo 等主流软件一致）
     delta = df["Close"].diff()
-    gain = delta.clip(lower=0).rolling(14).mean()
-    loss = -delta.clip(upper=0).rolling(14).mean()
+    gain = delta.clip(lower=0).ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
     rs = gain / loss.replace(0, np.nan)
     df["RSI"] = 100 - (100 / (1 + rs))
 
+    # Wilder 平滑 ATR
     high_low = df["High"] - df["Low"]
     high_close = (df["High"] - df["Close"].shift()).abs()
     low_close = (df["Low"] - df["Close"].shift()).abs()
     tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
-    df["ATR"] = tr.rolling(ATR_PERIOD).mean()
+    df["ATR"] = tr.ewm(alpha=1 / ATR_PERIOD, min_periods=ATR_PERIOD, adjust=False).mean()
 
     return df
 
@@ -106,7 +137,7 @@ def evaluate_setup(df: pd.DataFrame) -> tuple[float, str]:
         return -1.0, ""
 
     # 轨道 B：超级蓝筹极端超卖反弹
-    if rsi < 30.0 and close > prev["Close"]:
+    if rsi < 30.0 and close > float(prev["Close"]):
         oversold_score = 65.0 + (30.0 - rsi) * 1.5
         return min(round(oversold_score, 1), 95.0), f"极端超卖止跌 (RSI {rsi:.1f})"
 
@@ -138,7 +169,7 @@ def evaluate_setup(df: pd.DataFrame) -> tuple[float, str]:
         score += 15.0
         tags.append("回踩50日线")
 
-    if close > prev["Close"] or close > float(latest["Open"]):
+    if close > float(prev["Close"]) or close > float(latest["Open"]):
         score += 5.0
 
     return round(score, 1), " + ".join(tags)
@@ -148,7 +179,7 @@ def filter_correlated_candidates(candidates: list[dict], dfs: dict[str, pd.DataF
     candidates.sort(key=lambda x: x["tech_score"], reverse=True)
     selected = []
     returns_map = {
-        c["ticker"]: dfs[c["ticker"]]["Return"].dropna().tail(CORR_LOOKBACK)
+        c["ticker"]: dfs[c["ticker"]]["LogReturn"].dropna().tail(CORR_LOOKBACK)
         for c in candidates
     }
 
@@ -184,7 +215,7 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
 
     tickers = [item["ticker"] for item in selected]
     ret_df = pd.DataFrame({
-        t: dfs[t]["Return"].dropna().tail(CORR_LOOKBACK) for t in tickers
+        t: dfs[t]["LogReturn"].dropna().tail(CORR_LOOKBACK) for t in tickers
     }).dropna()
 
     if len(ret_df) >= 20 and n_assets > 1:
@@ -204,19 +235,15 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
     for idx, item in enumerate(selected):
         df = dfs[item["ticker"]]
         cur_rsi = float(df.iloc[-1]["RSI"])
-        hist = df.iloc[:-FORECAST_DAYS]
+        hist = df.iloc[:-1]
         similar_mask = (hist["RSI"] - cur_rsi).abs() <= 5.0
-        sim_indices = hist.index[similar_mask]
+        # 使用整数位置取次日单日对数收益率，避免窗口重叠采样偏差及重复索引崩溃
+        sim_pos = np.where(similar_mask.values)[0]
+        next_pos = sim_pos + 1
+        next_pos = next_pos[next_pos < len(df)]
+        analogue_rets = df["LogReturn"].iloc[next_pos].dropna().values
 
-        analogue_rets = []
-        for s_idx in sim_indices:
-            loc = df.index.get_loc(s_idx)
-            if loc + FORECAST_DAYS < len(df):
-                w = df["Return"].iloc[loc + 1 : loc + 1 + FORECAST_DAYS].dropna().values
-                if len(w) == FORECAST_DAYS:
-                    analogue_rets.extend(w)
-
-        pool = np.array(analogue_rets) if len(analogue_rets) >= 80 else df["Return"].dropna().tail(252).values
+        pool = analogue_rets if len(analogue_rets) >= 40 else df["LogReturn"].dropna().tail(252).values
         mus[idx] = float(np.mean(pool))
         sigmas[idx] = float(np.std(pool, ddof=1))
 
@@ -249,21 +276,23 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
         take_profit = round(entry_price + reward_per_share, 2)
         rr_ratio = round(reward_per_share / risk_per_share, 2)
 
-        wins = 0
-        for s in range(SIMULATIONS):
-            p = price_paths[s]
-            sl_hits = np.where(p <= stop_loss)[0]
-            tp_hits = np.where(p >= take_profit)[0]
-            first_sl = sl_hits[0] if len(sl_hits) > 0 else 999
-            first_tp = tp_hits[0] if len(tp_hits) > 0 else 999
+        # 向量化计算每条路径真实实现的 R 值，避免将到期微涨虚算为全额止盈
+        sl_mask = price_paths <= stop_loss
+        tp_mask = price_paths >= take_profit
+        has_sl = sl_mask.any(axis=1)
+        has_tp = tp_mask.any(axis=1)
 
-            if first_tp < first_sl:
-                wins += 1
-            elif first_sl == 999 and path_ends[s] > entry_price:
-                wins += 1
+        first_sl = np.where(has_sl, np.argmax(sl_mask, axis=1), FORECAST_DAYS + 1)
+        first_tp = np.where(has_tp, np.argmax(tp_mask, axis=1), FORECAST_DAYS + 1)
 
-        win_rate = round((wins / SIMULATIONS) * 100, 1)
-        ev_r = round((win_rate / 100.0) * rr_ratio - (1.0 - win_rate / 100.0) * 1.0, 2)
+        tp_win = has_tp & (first_tp < first_sl)
+        sl_loss = has_sl & (first_sl <= first_tp)
+        end_r = (path_ends - entry_price) / risk_per_share
+
+        realized_r = np.where(tp_win, rr_ratio, np.where(sl_loss, -1.0, end_r))
+
+        win_rate = round(float(np.mean(realized_r > 0) * 100), 1)
+        ev_r = round(float(np.mean(realized_r)), 2)
 
         if win_rate >= 45.0 and ev_r >= 0.25:
             sector_en = item["sector"]
@@ -302,6 +331,7 @@ def main():
         progress=False
     )
 
+    is_multi = isinstance(raw_data.columns, pd.MultiIndex)
     processed_dfs = {}
     sector_winners = []
 
@@ -310,9 +340,15 @@ def main():
 
         for sym in tickers:
             try:
-                if sym not in raw_data.columns.get_level_values(0):
-                    continue
-                df = raw_data[sym].dropna(subset=["Close", "High", "Low"])
+                if is_multi:
+                    if sym not in raw_data.columns.get_level_values(0):
+                        continue
+                    df = raw_data[sym].dropna(subset=["Close", "High", "Low"])
+                else:
+                    if len(all_tickers) != 1 or all_tickers[0] != sym:
+                        continue
+                    df = raw_data.dropna(subset=["Close", "High", "Low"])
+
                 if len(df) < 220:
                     continue
 

@@ -1,3 +1,4 @@
+import io
 import json
 from datetime import datetime, timezone, timedelta
 import pandas as pd
@@ -27,10 +28,23 @@ def fetch_sp500_table() -> pd.DataFrame:
     headers = {"User-Agent": "Mozilla/5.0"}
     resp = requests.get(url, headers=headers, timeout=15)
     resp.raise_for_status()
-    tables = pd.read_html(resp.text)
+    tables = pd.read_html(io.StringIO(resp.text))
     df = tables[0][["Symbol", "Security", "GICS Sector"]].copy()
     df["Symbol"] = df["Symbol"].str.replace(".", "-", regex=False)
     return df
+
+
+def save_universe(universe_dict: dict, source: str):
+    myt_tz = timezone(timedelta(hours=8))
+    payload = {
+        "updated_at": datetime.now(myt_tz).strftime("%Y-%m-%d %H:%M:%S MYT"),
+        "source": source,
+        "total_tickers": sum(len(v) for v in universe_dict.values()),
+        "sectors": universe_dict
+    }
+    with open("universe.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    print(f"universe.json 更新完成，总计 {payload['total_tickers']} 只蓝筹股。")
 
 
 def main():
@@ -47,7 +61,8 @@ def main():
 
     for sector, group in grouped:
         candidates = []
-        symbols = group["Symbol"].tolist()[:25]
+        # 遍历该行业全部成分股，避免按字母顺序 [:25] 截断导致漏掉 MSFT/NVDA/UNH 等大盘股
+        symbols = group["Symbol"].tolist()
         for sym in symbols:
             try:
                 ticker_obj = yf.Ticker(sym)
@@ -69,19 +84,6 @@ def main():
         print(f"[{sector}] 已收录 {len(new_universe[sector])} 只大盘蓝筹: {new_universe[sector]}")
 
     save_universe(new_universe, source="S&P 500 Dynamic Filter (>50B Market Cap)")
-
-
-def save_universe(universe_dict: dict, source: str):
-    myt_tz = timezone(timedelta(hours=8))
-    payload = {
-        "updated_at": datetime.now(myt_tz).strftime("%Y-%m-%d %H:%M:%S MYT"),
-        "source": source,
-        "total_tickers": sum(len(v) for v in universe_dict.values()),
-        "sectors": universe_dict
-    }
-    with open("universe.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"universe.json 更新完成，总计 {payload['total_tickers']} 只蓝筹股。")
 
 
 if __name__ == "__main__":

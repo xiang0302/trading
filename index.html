@@ -1087,9 +1087,9 @@
         } catch (e) {}
       }
 
-      function saveTrades() {
+      function saveTrades(skipCloud = false) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades)); } catch (e) {}
-        scheduleCloudPush();
+        if (!skipCloud) scheduleCloudPush();
       }
 
       function saveRules() {
@@ -1244,8 +1244,13 @@
         }
 
         if (Number.isFinite(maxDaily) && maxDaily > 0) {
-          const todayStr = new Date().toISOString().slice(0, 10);
-          const todayCount = state.trades.filter(t => (t.createdAt || '').slice(0, 10) === todayStr).length;
+          const toLocalDateStr = (d) => {
+            const dt = d instanceof Date ? d : new Date(d);
+            if (isNaN(dt.getTime())) return '';
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          };
+          const todayStr = toLocalDateStr(new Date());
+          const todayCount = state.trades.filter(t => toLocalDateStr(t.createdAt) === todayStr).length;
           if (todayCount >= maxDaily) {
             warnings.push(`今日已记录 ${todayCount} 笔，已达每日上限 (${maxDaily} 笔)`);
           }
@@ -1771,9 +1776,11 @@
 
         els.settleTitle.textContent = `平仓结算 · ${trade.symbol}`;
         els.settleSubtitle.textContent = `${trade.direction === 'long' ? '做多' : '做空'} · 入场 ${fmtPrice(trade.entry)} · 剩余可平 ${remainQty}`;
+        const prevFee = Array.isArray(trade.exits) ? trade.exits.reduce((s, x) => s + (Number(x.fee) || 0), 0) : 0;
+        const remainFee = Math.max(0, Number(((Number(trade.estFee) || 0) - prevFee).toFixed(2)));
         els.settlePrice.value = trade.tp || trade.entry;
         els.settleQty.value = remainQty;
-        els.settleFee.value = trade.estFee || 0;
+        els.settleFee.value = remainFee;
         els.settleVerdict.value = 'correct_plan';
         els.modalSettle.classList.remove('hidden');
       }
@@ -2176,6 +2183,13 @@
         });
       });
 
+      els.inputSymbol.addEventListener('input', () => {
+        if (state.selectedSignalWinRate !== null) {
+          state.selectedSignalWinRate = null;
+          if (els.activeMcBadge) els.activeMcBadge.classList.add('hidden');
+          renderCalculation();
+        }
+      });
       [els.inputEntry, els.inputSl].forEach(inp => inp.addEventListener('change', autoDetectDirectionFromEntrySl));
       els.inputQty.addEventListener('input', () => {
         state.qtyManuallyEdited = els.inputQty.value.trim() !== '';
@@ -2303,11 +2317,29 @@
             const incoming = Array.isArray(data) ? data : (Array.isArray(data.trades) ? data.trades : null);
             if (!incoming) { showToast('备份文件格式无效'); return; }
             const existingIds = new Set(state.trades.map(t => t.id));
-            let added = 0;
-            incoming.forEach(item => { if (item && item.id && !existingIds.has(item.id)) { state.trades.push(item); added++; } });
+            let added = 0, skipped = 0;
+            incoming.forEach(item => {
+              if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id || existingIds.has(item.id)) return;
+              const entry = Number(item.entry), qty = Number(item.qty), tp = Number(item.tp), sl = Number(item.sl);
+              const dir = item.direction === 'short' ? 'short' : (item.direction === 'long' ? 'long' : null);
+              if (!dir || !Number.isFinite(entry) || entry <= 0 || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(tp) || tp <= 0 || !Number.isFinite(sl) || sl <= 0) {
+                skipped++; return;
+              }
+              state.trades.push({
+                ...item,
+                symbol: String(item.symbol || '未命名标的').trim().toUpperCase(),
+                direction: dir,
+                entry, qty, tp, sl,
+                leverage: Math.max(1, Number(item.leverage) || 1),
+                status: item.status === 'closed' ? 'closed' : 'open',
+                exits: Array.isArray(item.exits) ? item.exits : []
+              });
+              existingIds.add(item.id);
+              added++;
+            });
             saveTrades();
             renderAllViews();
-            showToast(`导入成功，新增 ${added} 条记录`);
+            showToast(skipped > 0 ? `导入 ${added} 条，跳过 ${skipped} 条无效记录` : `导入成功，新增 ${added} 条记录`);
           } catch (err) { showToast('解析文件失败'); }
         };
         reader.readAsText(file);
@@ -2472,7 +2504,16 @@
             if (data.prefs.totalCapital !== undefined) els.inputTotalCapital.value = data.prefs.totalCapital;
             if (data.prefs.totalCash !== undefined) els.inputTotalCash.value = data.prefs.totalCash;
           }
-          if (Array.isArray(data.trades)) { state.trades = data.trades; saveTrades(); }
+          if (Array.isArray(data.trades)) {
+            const cloudMap = new Map();
+            data.trades.forEach(t => { if (t && t.id) cloudMap.set(t.id, t); });
+            const localOnly = state.trades.filter(t => t && t.id && !cloudMap.has(t.id));
+            const merged = [...localOnly, ...data.trades];
+            merged.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+            state.trades = merged;
+            saveTrades(true);
+            if (localOnly.length > 0) scheduleCloudPush();
+          }
           renderCalculation();
           renderAllViews();
           if (!silent) showToast('已从云端拉取最新数据');
@@ -2491,6 +2532,7 @@
           const provider = new window.firebase.auth.GoogleAuthProvider();
           try {
             await state.fbAuth.signInWithPopup(provider);
+            els.modalCloud.classList.add('hidden');
             showToast('云端同步成功');
           } catch (popupErr) {
             const code = (popupErr && popupErr.code) || '';
