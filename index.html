@@ -229,12 +229,7 @@
                 </div>
               </div>
 
-              <div id="risk-sizing-panel" class="hidden grid grid-cols-3 gap-2 pt-1">
-                <div>
-                  <label for="input-capital" class="block text-[11px] text-zinc-400 mb-1">总资金(可选)</label>
-                  <input id="input-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="10000"
-                    class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
-                </div>
+              <div id="risk-sizing-panel" class="hidden grid grid-cols-2 gap-2 pt-1">
                 <div>
                   <label for="input-risk-pct" class="block text-[11px] text-zinc-400 mb-1">占总本金 %</label>
                   <input id="input-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="2"
@@ -427,7 +422,6 @@
             <p class="text-xs text-zinc-400 mt-0.5">按年/月/日查看历史成交、分批平仓结算与真实手续费</p>
           </div>
           <div class="flex items-center flex-wrap gap-2">
-            <button id="btn-load-demo" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">载入示例</button>
             <button id="btn-export-json" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition flex items-center gap-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i><span>备份 JSON</span>
             </button>
@@ -549,6 +543,11 @@
                 class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
             </div>
             <div>
+              <label for="rule-max-heat-pct" class="block text-sm font-semibold text-zinc-200 mb-1.5">同时持仓总风险敞口上限 %（如 6）</label>
+              <input id="rule-max-heat-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="如 6"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+            </div>
+            <div>
               <label for="rule-default-fee" class="block text-sm font-semibold text-zinc-200 mb-1.5">平时预计卖出手续费（美金）</label>
               <input id="rule-default-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="3"
                 class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
@@ -601,7 +600,7 @@
 
           <div class="pt-4 border-t border-zinc-800 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <label for="rule-gh-token" class="text-xs font-semibold text-zinc-200">云端重扫密钥（GitHub Token · 仅填一次，随账号云同步）</label>
+              <label for="rule-gh-token" class="text-xs font-semibold text-zinc-200">云端重扫密钥（GitHub Token · 仅保存在本机浏览器，不上传云端）</label>
               <span id="gh-token-status" class="text-[11px] text-zinc-500">未配置</span>
             </div>
             <input id="rule-gh-token" type="password" autocomplete="off" placeholder="粘贴 Fine-grained Token (github_pat_...，需 Actions 读写权限)"
@@ -780,7 +779,7 @@
         fbUser: null,
         fbDb: null,
         fbAuth: null,
-        rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
+        rules: { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
         cloudSignals: [],
         selectedSignalWinRate: null
       };
@@ -929,6 +928,7 @@
         rulesSummaryText: document.getElementById('rules-summary-text'),
         ruleMinRr: document.getElementById('rule-min-rr'),
         ruleMaxRiskPct: document.getElementById('rule-max-risk-pct'),
+        ruleMaxHeatPct: document.getElementById('rule-max-heat-pct'),
         ruleMaxDaily: document.getElementById('rule-max-daily'),
         ruleDefaultFee: document.getElementById('rule-default-fee'),
         ruleCustomNote: document.getElementById('rule-custom-note'),
@@ -982,7 +982,7 @@
           els.ghTokenStatus.textContent = clean ? '已配置' : '未配置';
           els.ghTokenStatus.className = clean ? 'text-[11px] text-emerald-400' : 'text-[11px] text-zinc-500';
         }
-        if (!skipCloud) scheduleCloudPush();
+        // GitHub Token 仅保存在本机 localStorage，不再同步至云端
       }
 
       function setScanBtnBusy(busy, labelText) {
@@ -1110,7 +1110,7 @@
         if (!state.cloudSignals || state.cloudSignals.length === 0) {
           els.signalsCardsWrap.innerHTML = `
             <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-400">
-              今日大盘处于高波动或暂无符合高期望值（EV ≥ 0.25R）的跨行业蓝筹波段机会，建议空仓观望。
+              今日大盘处于高波动或暂无符合高期望值（EV ≥ 0.15R）的跨行业蓝筹波段机会，建议空仓观望。
             </div>
           `;
           return;
@@ -1188,6 +1188,8 @@
           if (els.ruleMinRr) {
             els.ruleMinRr.value = state.rules.minRR || '';
             els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
+            if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = state.rules.maxHeatPct !== undefined ? state.rules.maxHeatPct : '6';
+            if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = state.rules.maxHeatPct !== undefined ? state.rules.maxHeatPct : '6';
             els.ruleMaxDaily.value = state.rules.maxDaily || '';
             els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
             els.ruleCustomNote.value = state.rules.customNote || '';
@@ -1336,6 +1338,22 @@
         }
       }
 
+      function countTradingDaysSince(isoStr) {
+        if (!isoStr) return 0;
+        const start = new Date(isoStr);
+        if (isNaN(start.getTime())) return 0;
+        const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let count = 0;
+        while (cur < today) {
+          cur.setDate(cur.getDate() + 1);
+          const day = cur.getDay();
+          if (day !== 0 && day !== 6) count++;
+        }
+        return count;
+      }
+
       function renderRulesSummary() {
         renderLongTermWhitelist();
         syncFixedCapitalLock();
@@ -1343,6 +1361,7 @@
         const parts = [];
         if (state.rules.minRR) parts.push(`最低盈亏比 ${state.rules.minRR}:1`);
         if (state.rules.maxRiskPct) parts.push(`单笔亏损 ≤ ${state.rules.maxRiskPct}%`);
+        if (state.rules.maxHeatPct) parts.push(`总敞口 ≤ ${state.rules.maxHeatPct}%`);
         if (state.rules.fixedCapital) parts.push(`短线本金 $${state.rules.fixedCapital}`);
         if (state.rules.maxDaily) parts.push(`每日 ≤ ${state.rules.maxDaily} 笔`);
         els.rulesSummaryText.textContent = parts.length > 0 ? parts.join(' · ') : '尚未设置限制';
@@ -1395,8 +1414,35 @@
           }
         }
 
+        // 组合总风险敞口（Portfolio Heat）与 10 日到期提醒
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const openTrades = state.trades.filter(t => t.status === 'open' && !ltSet.has(String(t.symbol || '').trim().toUpperCase()));
+        const openRiskAmt = openTrades.reduce((sum, t) => sum + (Number(t.plannedNetRisk) || 0), 0);
+        const maxHeatPct = parseFloat(state.rules.maxHeatPct);
+        let heatInfoLine = '';
+
+        if (Number.isFinite(cash) && cash > 0 && (openTrades.length > 0 || (m && m.valid))) {
+          const openHeatPct = (openRiskAmt / cash) * 100;
+          const projectedRisk = openRiskAmt + (m && m.valid ? m.netRisk : 0);
+          const projectedHeatPct = (projectedRisk / cash) * 100;
+          if (openTrades.length > 0) {
+            heatInfoLine = `当前持仓总敞口：${openTrades.length} 笔，潜在亏损 ${fmtNum(openRiskAmt, 2)}（占本金 ${openHeatPct.toFixed(1)}%）`;
+          }
+          if (Number.isFinite(maxHeatPct) && maxHeatPct > 0 && projectedHeatPct > maxHeatPct + 0.01) {
+            warnings.push(`组合总风险敞口超限：当前已占 ${openHeatPct.toFixed(1)}%，计入本笔后达 ${projectedHeatPct.toFixed(1)}%（上限 ${maxHeatPct}%）`);
+          }
+        }
+
+        const expiredOpen = openTrades.filter(t => countTradingDaysSince(t.createdAt) >= 10);
+        if (expiredOpen.length > 0) {
+          const syms = expiredOpen.map(t => `${t.symbol}(${countTradingDaysSince(t.createdAt)}日)`).join('、');
+          warnings.push(`10日波段到期提醒：${syms} 已达或超过 10 个交易日，请检查是否执行时间止损`);
+        }
+
         const customNote = (state.rules.customNote || '').trim();
-        const hasAnyRule = warnings.length > 0 || (m && m.valid && (Number.isFinite(minRR) || Number.isFinite(maxRiskPct))) || customNote;
+        const hasAnyRule = warnings.length > 0 || heatInfoLine || (m && m.valid && (Number.isFinite(minRR) || Number.isFinite(maxRiskPct))) || customNote;
 
         if (!hasAnyRule) {
           els.ruleCheckBanner.classList.add('hidden');
@@ -1406,10 +1452,14 @@
         els.ruleCheckBanner.classList.remove('hidden');
         if (warnings.length > 0) {
           els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-amber-800/80 bg-amber-950/60 text-amber-300 text-xs flex items-start gap-2';
-          els.ruleCheckText.innerHTML = warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('') + (customNote ? `<div class="text-amber-400/80 pt-0.5">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+          els.ruleCheckText.innerHTML = warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('')
+            + (heatInfoLine ? `<div class="text-amber-300/90 pt-0.5">${escapeHtml(heatInfoLine)}</div>` : '')
+            + (customNote ? `<div class="text-amber-400/80 pt-0.5">铁律提醒：${escapeHtml(customNote)}</div>` : '');
         } else {
           els.ruleCheckBanner.className = 'p-2.5 rounded-lg border border-emerald-800/80 bg-emerald-950/40 text-emerald-300 text-xs flex items-start gap-2';
-          els.ruleCheckText.innerHTML = (m && m.valid ? '<div>✓ 当前参数符合交易规则</div>' : '') + (customNote ? `<div class="text-emerald-400/90">铁律提醒：${escapeHtml(customNote)}</div>` : '');
+          els.ruleCheckText.innerHTML = (m && m.valid ? '<div>✓ 当前参数符合交易规则</div>' : '')
+            + (heatInfoLine ? `<div class="text-emerald-300/90">${escapeHtml(heatInfoLine)}</div>` : '')
+            + (customNote ? `<div class="text-emerald-400/90">铁律提醒：${escapeHtml(customNote)}</div>` : '');
         }
       }
 
@@ -1707,7 +1757,7 @@
           els.resTpRoe.textContent = '--';
           els.resSlRoe.textContent = '--';
           els.resLiqWrap.classList.add('hidden');
-          if (els.navCalcLabel) els.navCalcLabel.textContent = '开仓计算';
+
           evaluateRules(null);
           return;
         }
@@ -1720,9 +1770,7 @@
         const rrText = Number.isFinite(m.actualRR) ? `${m.actualRR.toFixed(2)} : 1` : '--';
         els.resActualRr.textContent = rrText;
         els.resNominalRr.textContent = Number.isFinite(m.nominalRR) ? `${m.nominalRR.toFixed(2)} : 1` : '--';
-        if (els.navCalcLabel && Number.isFinite(m.actualRR)) {
-          els.navCalcLabel.textContent = `${m.actualRR.toFixed(2)}R`;
-        }
+
 
         if (!Number.isFinite(m.actualRR) || m.actualRR <= 0) {
           els.resRrBadge.textContent = '负期望';
@@ -2141,10 +2189,14 @@
                   <span class="text-sm font-bold text-white">${escapeHtml(t.symbol)}</span>
                   <span class="text-xs font-semibold ${t.direction === 'long' ? 'text-emerald-400' : 'text-rose-400'}">${t.direction === 'long' ? '做多' : '做空'}</span>
                   ${t.strategy ? `<span class="px-2 py-0.5 rounded text-[11px] bg-zinc-800 text-zinc-300">${escapeHtml(t.strategy)}</span>` : ''}
-                  ${isClosed
-                    ? `<span class="text-[11px] text-zinc-400">${getVerdictLabel(t.verdict)}</span>`
-                    : `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-white text-zinc-900">进行中</span>`
-                  }
+                  ${(() => {
+                    if (isClosed) return `<span class="text-[11px] text-zinc-400">${getVerdictLabel(t.verdict)}</span>`;
+                    const holdTd = countTradingDaysSince(t.createdAt);
+                    const holdBadge = holdTd >= 10
+                      ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-950/90 border border-amber-600/70 text-amber-300">已满 ${holdTd} 交易日 · 建议时间止损</span>`
+                      : `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-300 tabular-nums">第 ${holdTd}/10 交易日</span>`;
+                    return `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-white text-zinc-900">进行中</span>${holdBadge}`;
+                  })()}
                   <span class="text-[11px] text-zinc-500 tabular-nums">${dateStr}</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -2233,6 +2285,7 @@
           ...state.rules,
           minRR: els.ruleMinRr.value.trim(),
           maxRiskPct: els.ruleMaxRiskPct.value.trim(),
+          maxHeatPct: els.ruleMaxHeatPct ? els.ruleMaxHeatPct.value.trim() : '6',
           maxDaily: els.ruleMaxDaily.value.trim(),
           defaultFee: els.ruleDefaultFee.value.trim(),
           customNote: els.ruleCustomNote.value.trim(),
@@ -2250,14 +2303,15 @@
         if (showMsg) showToast('交易规则已保存并生效');
       }
 
-      [els.ruleMinRr, els.ruleMaxRiskPct, els.ruleMaxDaily, els.ruleDefaultFee, els.ruleCustomNote, els.ruleFixedCapital, els.ruleExcludeLtHistory].forEach(inp => {
+      [els.ruleMinRr, els.ruleMaxRiskPct, els.ruleMaxHeatPct, els.ruleMaxDaily, els.ruleDefaultFee, els.ruleCustomNote, els.ruleFixedCapital, els.ruleExcludeLtHistory].forEach(inp => {
         if (inp) inp.addEventListener('input', () => applyAndSaveRulesFromInputs(false));
       });
       els.btnSaveRules.addEventListener('click', () => applyAndSaveRulesFromInputs(true));
       els.btnResetRules.addEventListener('click', () => {
-        state.rules = { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
+        state.rules = { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
         els.ruleMinRr.value = '';
         els.ruleMaxRiskPct.value = '';
+        if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = '6';
         els.ruleMaxDaily.value = '';
         els.ruleDefaultFee.value = '3';
         els.ruleCustomNote.value = '';
@@ -2317,15 +2371,13 @@
         btn.addEventListener('click', () => applyTargetR(parseFloat(btn.getAttribute('data-tp-r'))));
       });
 
-      [els.inputCapital, els.inputRiskPct].forEach(inp => {
-        inp.addEventListener('input', () => {
-          const cap = parseFloat(els.inputCapital.value);
-          const pct = parseFloat(els.inputRiskPct.value);
-          if (Number.isFinite(cap) && cap > 0 && Number.isFinite(pct) && pct > 0) {
-            els.inputMaxLoss.value = Number((cap * (pct / 100)).toFixed(2));
-          }
-          renderCalculation();
-        });
+      els.inputRiskPct.addEventListener('input', () => {
+        const cap = parseFloat(els.inputTotalCapital.value);
+        const pct = parseFloat(els.inputRiskPct.value);
+        if (Number.isFinite(cap) && cap > 0 && Number.isFinite(pct) && pct > 0) {
+          els.inputMaxLoss.value = Number((cap * (pct / 100)).toFixed(2));
+        }
+        renderCalculation();
       });
 
       els.inputSymbol.addEventListener('input', () => {
@@ -2344,7 +2396,13 @@
 
       [els.inputFee, els.inputSellFee, els.inputFeeRate, els.inputLeverage, els.inputTotalCapital, els.inputTotalCash].forEach(inp => {
         inp.addEventListener('input', () => {
-          if (inp === els.inputTotalCapital && els.inputCapital) els.inputCapital.value = els.inputTotalCapital.value;
+          if (inp === els.inputTotalCapital) {
+            const cap = parseFloat(els.inputTotalCapital.value);
+            const pct = parseFloat(els.inputRiskPct.value);
+            if (Number.isFinite(cap) && cap > 0 && Number.isFinite(pct) && pct > 0) {
+              els.inputMaxLoss.value = Number((cap * (pct / 100)).toFixed(2));
+            }
+          }
           savePrefs();
           renderCalculation();
         });
@@ -2399,8 +2457,8 @@
         els.inputQty.value = '';
         els.inputTp.value = '';
         els.inputSl.value = '';
-        els.inputCapital.value = '';
         els.inputRiskPct.value = '';
+        if (state.direction !== 'long') setDirection('long');
         els.inputMaxLoss.value = '';
         if (els.inputStrategyTag) els.inputStrategyTag.value = '';
         if (els.inputPlanNote) els.inputPlanNote.value = '';
@@ -2412,32 +2470,6 @@
         if (state.pendingConfirmAction) state.pendingConfirmAction();
         state.pendingConfirmAction = null;
         els.modalConfirm.classList.add('hidden');
-      });
-
-      els.btnLoadDemo.addEventListener('click', () => {
-        const now = Date.now();
-        const demos = [
-          {
-            id: 'demo_1', symbol: 'MSFT', strategy: '信息技术波段', direction: 'long', entry: 420, qty: 10, leverage: 1, tp: 445, sl: 408,
-            feeMode: 'fixed', feeInput: 6, estFee: 6, plannedRR: 1.98, plannedNetRisk: 126, plannedNetReward: 244,
-            status: 'closed', exits: [{ price: 445, qty: 10, fee: 6 }],
-            exitPrice: 445, actualFee: 6, realNetPnl: 244, realizedR: 1.94,
-            verdict: 'correct_plan', note: '回踩50日均线企稳入场，触及止盈条件单。',
-            createdAt: new Date(now - 86400000 * 6).toISOString(), closedAt: new Date(now - 86400000 * 5).toISOString()
-          },
-          {
-            id: 'demo_2', symbol: 'UNH', strategy: '医疗保健波段', direction: 'long', entry: 510, qty: 6, leverage: 1, tp: 540, sl: 495,
-            feeMode: 'fixed', feeInput: 6, estFee: 6, plannedRR: 1.81, plannedNetRisk: 96, plannedNetReward: 174,
-            status: 'closed', exits: [{ price: 495, qty: 6, fee: 6 }],
-            exitPrice: 495, actualFee: 6, realNetPnl: -96, realizedR: -1.0,
-            verdict: 'wrong_sl', note: '触发 1.8 ATR 止损单，严格执行风控。',
-            createdAt: new Date(now - 86400000 * 4).toISOString(), closedAt: new Date(now - 86400000 * 3).toISOString()
-          }
-        ];
-        state.trades = [...demos, ...state.trades.filter(t => !t.id.startsWith('demo_'))];
-        saveTrades();
-        renderAllViews();
-        showToast('已载入示例数据');
       });
 
       els.btnExportJson.addEventListener('click', () => {
@@ -2613,7 +2645,6 @@
               totalCapital: els.inputTotalCapital.value,
               totalCash: els.inputTotalCash.value
             },
-            ghToken: getGhToken(),
             trades: state.trades,
             updatedAt: new Date().toISOString()
           }, { merge: true });
@@ -2649,9 +2680,6 @@
             if (data.prefs.leverage !== undefined) els.inputLeverage.value = data.prefs.leverage;
             if (data.prefs.totalCapital !== undefined) els.inputTotalCapital.value = data.prefs.totalCapital;
             if (data.prefs.totalCash !== undefined) els.inputTotalCash.value = data.prefs.totalCash;
-          }
-          if (typeof data.ghToken === 'string' && data.ghToken.trim()) {
-            setGhToken(data.ghToken, true);
           }
           if (Array.isArray(data.trades)) {
             const cloudMap = new Map();

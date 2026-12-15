@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trading-calc-v31';
+const CACHE_NAME = 'trading-calc-v32';
 const ASSETS = [
   './',
   './index.html',
