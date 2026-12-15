@@ -78,6 +78,7 @@
           </div>
 
           <div id="signals-updated-mobile" class="text-[10px] text-zinc-500 sm:hidden tabular-nums">--</div>
+          <div id="signals-regime-bar" class="hidden text-[11px] text-zinc-300 bg-zinc-900/70 border border-zinc-800/80 rounded-lg px-2.5 py-1.5"></div>
 
           <!-- Horizontal Scrollable Signal Cards -->
           <div id="signals-cards-wrap" class="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar">
@@ -332,14 +333,20 @@
               </div>
 
               <!-- Expected Value (EV) Box when Monte Carlo Signal is Active -->
-              <div id="mc-ev-card" class="hidden p-3 rounded-lg bg-emerald-950/30 border border-emerald-800/60 flex items-center justify-between gap-3">
-                <div>
-                  <span class="text-[11px] text-emerald-300/90 block">云端蒙特卡洛 10日数学期望值 (EV)</span>
-                  <span id="mc-ev-detail" class="text-[11px] text-zinc-400 tabular-nums mt-0.5 block">基于 10,000 次跨股联动路径推演</span>
+              <div id="mc-ev-card" class="hidden p-3 rounded-lg bg-emerald-950/30 border border-emerald-800/60 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <span class="text-[11px] text-emerald-300/90 block">云端蒙特卡洛 10日数学期望值 (EV)</span>
+                    <span id="mc-ev-detail" class="text-[11px] text-zinc-400 tabular-nums mt-0.5 block">基于 10,000 次跨股联动路径推演</span>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span id="mc-ev-val" class="text-lg font-bold tabular-nums text-emerald-400">--</span>
+                    <span id="mc-ev-amt" class="text-[11px] text-zinc-400 tabular-nums block">--</span>
+                  </div>
                 </div>
-                <div class="text-right shrink-0">
-                  <span id="mc-ev-val" class="text-lg font-bold tabular-nums text-emerald-400">--</span>
-                  <span id="mc-ev-amt" class="text-[11px] text-zinc-400 tabular-nums block">--</span>
+                <div id="mc-reason-box" class="hidden pt-2 border-t border-emerald-800/40 space-y-1 text-[11px] leading-relaxed text-zinc-300">
+                  <div id="mc-why-selected"></div>
+                  <div id="mc-why-winrate" class="text-zinc-400"></div>
                 </div>
               </div>
 
@@ -781,7 +788,10 @@
         fbAuth: null,
         rules: { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
         cloudSignals: [],
-        selectedSignalWinRate: null
+        cloudRegimeLabel: '',
+        cloudEmptyReason: '',
+        selectedSignalWinRate: null,
+        selectedSignalObj: null
       };
 
       const els = {
@@ -797,6 +807,7 @@
         // Signals Bar
         signalsUpdatedAt: document.getElementById('signals-updated-at'),
         signalsUpdatedMobile: document.getElementById('signals-updated-mobile'),
+        signalsRegimeBar: document.getElementById('signals-regime-bar'),
         btnRefreshSignals: document.getElementById('btn-refresh-signals'),
         btnTriggerScan: document.getElementById('btn-trigger-scan'),
         btnTriggerScanLabel: document.getElementById('btn-trigger-scan-label'),
@@ -808,6 +819,9 @@
         mcEvDetail: document.getElementById('mc-ev-detail'),
         mcEvVal: document.getElementById('mc-ev-val'),
         mcEvAmt: document.getElementById('mc-ev-amt'),
+        mcReasonBox: document.getElementById('mc-reason-box'),
+        mcWhySelected: document.getElementById('mc-why-selected'),
+        mcWhyWinrate: document.getElementById('mc-why-winrate'),
 
         // Calculator
         inputSymbol: document.getElementById('input-symbol'),
@@ -1089,9 +1103,19 @@
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const data = await resp.json();
           state.cloudSignals = Array.isArray(data.signals) ? data.signals : [];
+          state.cloudRegimeLabel = data.regime_label || '';
+          state.cloudEmptyReason = data.empty_reason || '';
           const timeLabel = data.updated_at ? `更新于 ${data.updated_at}` : '已同步最新扫描结果';
           if (els.signalsUpdatedAt) els.signalsUpdatedAt.textContent = timeLabel;
           if (els.signalsUpdatedMobile) els.signalsUpdatedMobile.textContent = timeLabel;
+          if (els.signalsRegimeBar) {
+            if (state.cloudRegimeLabel) {
+              els.signalsRegimeBar.textContent = `大盘环境：${state.cloudRegimeLabel}`;
+              els.signalsRegimeBar.classList.remove('hidden');
+            } else {
+              els.signalsRegimeBar.classList.add('hidden');
+            }
+          }
           renderSignalCards();
           if (showNotify) showToast('已刷新云端跨行业蓝筹信号');
         } catch (err) {
@@ -1108,9 +1132,10 @@
       function renderSignalCards() {
         if (!els.signalsCardsWrap) return;
         if (!state.cloudSignals || state.cloudSignals.length === 0) {
+          const reasonMsg = state.cloudEmptyReason || '今日大盘处于高波动或暂无符合期望值门槛的跨行业蓝筹波段机会，建议空仓观望。';
           els.signalsCardsWrap.innerHTML = `
-            <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-400">
-              今日大盘处于高波动或暂无符合高期望值（EV ≥ 0.15R）的跨行业蓝筹波段机会，建议空仓观望。
+            <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-300 leading-relaxed">
+              <strong class="text-amber-400">今日空仓原因：</strong>${escapeHtml(reasonMsg)}
             </div>
           `;
           return;
@@ -1155,6 +1180,7 @@
         if (!sig) return;
         state.qtyManuallyEdited = false;
         state.selectedSignalWinRate = Number(sig.win_rate) / 100.0;
+        state.selectedSignalObj = sig;
         els.inputSymbol.value = sig.ticker || '';
         els.inputEntry.value = sig.entry_price ?? '';
         els.inputSl.value = sig.stop_loss ?? '';
@@ -1794,6 +1820,15 @@
           els.mcEvVal.textContent = `${netEvR >= 0 ? '+' : ''}${netEvR.toFixed(2)}R`;
           els.mcEvVal.className = `text-lg font-bold tabular-nums ${netEvR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
           els.mcEvAmt.textContent = `单笔期望净赚 ${fmtSigned(netEvDollar)}`;
+          if (els.mcReasonBox && state.selectedSignalObj && (state.selectedSignalObj.why_selected || state.selectedSignalObj.why_win_rate)) {
+            els.mcReasonBox.classList.remove('hidden');
+            els.mcWhySelected.innerHTML = state.selectedSignalObj.why_selected
+              ? `<strong class="text-emerald-300">入选原因：</strong>${escapeHtml(state.selectedSignalObj.why_selected)}` : '';
+            els.mcWhyWinrate.innerHTML = state.selectedSignalObj.why_win_rate
+              ? `<strong class="text-zinc-200">胜率依据：</strong>${escapeHtml(state.selectedSignalObj.why_win_rate)}` : '';
+          } else if (els.mcReasonBox) {
+            els.mcReasonBox.classList.add('hidden');
+          }
         } else if (els.mcEvCard) {
           els.mcEvCard.classList.add('hidden');
         }
@@ -2383,6 +2418,7 @@
       els.inputSymbol.addEventListener('input', () => {
         if (state.selectedSignalWinRate !== null) {
           state.selectedSignalWinRate = null;
+          state.selectedSignalObj = null;
           if (els.activeMcBadge) els.activeMcBadge.classList.add('hidden');
           renderCalculation();
         }
@@ -2451,6 +2487,7 @@
       els.btnResetForm.addEventListener('click', () => {
         state.qtyManuallyEdited = false;
         state.selectedSignalWinRate = null;
+        state.selectedSignalObj = null;
         if (els.activeMcBadge) els.activeMcBadge.classList.add('hidden');
         els.inputSymbol.value = '';
         els.inputEntry.value = '';
