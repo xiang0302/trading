@@ -1,0 +1,133 @@
+{
+  "updated_at": "2026-12-15 23:17:49 MYT",
+  "source": "S&P 500 Dynamic Filter (>50B Market Cap)",
+  "total_tickers": 104,
+  "sectors": {
+    "Communication Services": [
+      "GOOGL",
+      "GOOG",
+      "META",
+      "NFLX",
+      "DIS",
+      "VZ",
+      "TMUS",
+      "T",
+      "APP",
+      "CMCSA"
+    ],
+    "Consumer Discretionary": [
+      "AMZN",
+      "TSLA",
+      "HD",
+      "MCD",
+      "TJX",
+      "LOW",
+      "SBUX",
+      "BKNG",
+      "ABNB",
+      "MAR"
+    ],
+    "Consumer Staples": [
+      "WMT",
+      "COST",
+      "KO",
+      "PG",
+      "PM",
+      "PEP",
+      "MO",
+      "MNST",
+      "MDLZ",
+      "CL"
+    ],
+    "Energy": [
+      "XOM",
+      "CVX",
+      "COP",
+      "MPC",
+      "VLO",
+      "PSX",
+      "WMB",
+      "EOG",
+      "KMI",
+      "TRGP"
+    ],
+    "Financials": [
+      "BRK-B",
+      "V",
+      "JPM",
+      "MA",
+      "BAC",
+      "MS",
+      "GS",
+      "WFC",
+      "AXP",
+      "C"
+    ],
+    "Health Care": [
+      "LLY",
+      "JNJ",
+      "ABBV",
+      "MRK",
+      "UNH",
+      "AMGN",
+      "TMO",
+      "GILD",
+      "ABT",
+      "DHR"
+    ],
+    "Industrials": [
+      "GE",
+      "RTX",
+      "CAT",
+      "GEV",
+      "UNP",
+      "DE",
+      "LMT",
+      "ETN",
+      "ADP",
+      "BA"
+    ],
+    "Information Technology": [
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "AVGO",
+      "MU",
+      "AMD",
+      "CSCO",
+      "PLTR",
+      "PANW",
+      "ORCL"
+    ],
+    "Materials": [
+      "LIN",
+      "NEM",
+      "ECL",
+      "SHW",
+      "FCX",
+      "APD",
+      "CRH",
+      "NUE"
+    ],
+    "Real Estate": [
+      "WELL",
+      "PLD",
+      "EQIX",
+      "AMT",
+      "SPG",
+      "DLR",
+      "PSA",
+      "O",
+      "VMRK"
+    ],
+    "Utilities": [
+      "NEE",
+      "SO",
+      "DUK",
+      "CEG",
+      "AEP",
+      "D",
+      "SRE"
+    ]
+  }
+}
