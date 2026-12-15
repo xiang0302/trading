@@ -1,5 +1,7 @@
 import io
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 import pandas as pd
 import requests
@@ -7,6 +9,10 @@ import yfinance as yf
 
 MIN_MARKET_CAP = 50_000_000_000  # 最低市值门槛：500 亿美元
 MAX_PER_SECTOR = 10              # 每个 GICS 行业保留市值前 10 的龙头
+MAX_WORKERS = 6                  # 受控并发数，兼顾速度与防 Yahoo 429 限流
+
+# 剔除同一家公司的重复次级股，避免占用同行业名额
+DUAL_CLASS_EXCLUDE = {"GOOG", "FOXA", "NWSA", "UA"}
 
 FALLBACK_UNIVERSE = {
     "Information Technology": ["AAPL", "MSFT", "NVDA", "AVGO", "ORCL", "CRM", "AMD", "ADBE"],
@@ -30,8 +36,25 @@ def fetch_sp500_table() -> pd.DataFrame:
     resp.raise_for_status()
     tables = pd.read_html(io.StringIO(resp.text))
     df = tables[0][["Symbol", "Security", "GICS Sector"]].copy()
-    df["Symbol"] = df["Symbol"].str.replace(".", "-", regex=False)
+    df["Symbol"] = df["Symbol"].astype(str).str.strip().str.replace(".", "-", regex=False)
+    df = df[~df["Symbol"].isin(DUAL_CLASS_EXCLUDE)].drop_duplicates(subset=["Symbol"])
     return df
+
+
+def fetch_market_cap_with_retry(sym: str, retries: int = 2) -> tuple[str, float | None]:
+    for attempt in range(retries + 1):
+        try:
+            ticker_obj = yf.Ticker(sym)
+            fast_info = ticker_obj.fast_info
+            mcap = getattr(fast_info, "market_cap", None)
+            last_price = getattr(fast_info, "last_price", None)
+            if mcap and mcap >= MIN_MARKET_CAP and last_price and last_price > 0:
+                return sym, float(mcap)
+            return sym, None
+        except Exception:
+            if attempt < retries:
+                time.sleep(0.6 * (attempt + 1))
+    return sym, None
 
 
 def save_universe(universe_dict: dict, source: str):
@@ -56,23 +79,24 @@ def main():
         save_universe(FALLBACK_UNIVERSE, source="fallback")
         return
 
-    grouped = sp500_df.groupby("GICS Sector")
+    symbol_sector = dict(zip(sp500_df["Symbol"], sp500_df["GICS Sector"]))
+    all_symbols = list(symbol_sector.keys())
+    print(f"共获取 {len(all_symbols)} 只标普 500 成分股（已去重同公司多类股），开始受控并发筛选市值...")
+
+    sector_candidates: dict[str, list[tuple[str, float]]] = {
+        sec: [] for sec in sp500_df["GICS Sector"].unique()
+    }
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        futures = {executor.submit(fetch_market_cap_with_retry, sym): sym for sym in all_symbols}
+        for future in as_completed(futures):
+            sym, mcap = future.result()
+            if mcap is not None:
+                sec = symbol_sector[sym]
+                sector_candidates[sec].append((sym, mcap))
+
     new_universe = {}
-
-    for sector, group in grouped:
-        candidates = []
-        # 遍历该行业全部成分股，避免按字母顺序 [:25] 截断导致漏掉 MSFT/NVDA/UNH 等大盘股
-        symbols = group["Symbol"].tolist()
-        for sym in symbols:
-            try:
-                ticker_obj = yf.Ticker(sym)
-                fast_info = ticker_obj.fast_info
-                mcap = getattr(fast_info, "market_cap", None)
-                if mcap and mcap >= MIN_MARKET_CAP:
-                    candidates.append((sym, float(mcap)))
-            except Exception:
-                continue
-
+    for sector, candidates in sorted(sector_candidates.items()):
         candidates.sort(key=lambda x: x[1], reverse=True)
         selected_syms = [item[0] for item in candidates[:MAX_PER_SECTOR]]
 
@@ -83,7 +107,7 @@ def main():
 
         print(f"[{sector}] 已收录 {len(new_universe[sector])} 只大盘蓝筹: {new_universe[sector]}")
 
-    save_universe(new_universe, source="S&P 500 Dynamic Filter (>50B Market Cap)")
+    save_universe(new_universe, source="S&P 500 Dynamic Filter (>50B Market Cap, Deduplicated)")
 
 
 if __name__ == "__main__":
