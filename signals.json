@@ -1,0 +1,7 @@
+{
+  "updated_at": "等待首次云端扫描 (请在 GitHub Actions 点击 Run workflow)",
+  "horizon_days": 10,
+  "simulations": 10000,
+  "total_selected": 0,
+  "signals": []
+}

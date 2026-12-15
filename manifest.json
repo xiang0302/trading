@@ -1,7 +1,7 @@
 {
-  "name": "交易盈亏比计算与记录",
+  "name": "交易盈亏比计算与跨行业波段推演",
   "short_name": "交易计算",
-  "description": "盈亏比计算、仓位风控测算与历史交易数据记录",
+  "description": "盈亏比计算、跨行业蓝筹蒙特卡洛推演、仓位风控测算与历史交易记录",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

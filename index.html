@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.svg" />
   <script src="./firebase-config.js"></script>
-  <title>交易盈亏比计算与历史数据</title>
+  <title>交易盈亏比计算与跨行业波段推演</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -43,6 +43,13 @@
     .pb-safe {
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
   </style>
 </head>
 <body class="h-[100dvh] w-screen overflow-hidden flex flex-col select-none">
@@ -52,299 +59,344 @@
 
     <!-- ==================== VIEW 1: POSITION & R:R CALCULATOR ==================== -->
     <section id="view-calc" class="flex-1 min-h-0 overflow-y-auto bg-[#0F1115] px-3 sm:px-6 py-4">
-      <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start pb-8">
+      <div class="max-w-5xl mx-auto space-y-5 pb-8">
 
-        <!-- Left Column: Input Form -->
-        <div class="lg:col-span-6 py-1 space-y-5">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">开仓参数</h2>
-            <button id="btn-reset-form" type="button" class="text-xs font-medium text-zinc-400 hover:text-white flex items-center gap-1 px-2 py-1 rounded-md hover:bg-zinc-800 smooth-transition">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>清空</span>
-            </button>
-          </div>
-
-          <!-- Symbol & Direction -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="input-symbol" class="block text-xs font-medium text-zinc-400 mb-1">标的 / 品种</label>
-              <input id="input-symbol" type="text" placeholder="如：NVDA、GOOG、AAPL"
-                class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-medium text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+        <!-- ==================== CLOUD DAILY SIGNALS BAR ==================== -->
+        <div class="rounded-xl bg-[#161920] border border-zinc-800/90 p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+              <h2 class="text-xs sm:text-sm font-bold text-white truncate">每日跨行业蓝筹推演 · 10,000次联合蒙特卡洛</h2>
             </div>
-            <div>
-              <span class="block text-xs font-medium text-zinc-400 mb-1">方向</span>
-              <div class="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
-                <button id="btn-dir-long" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm">
-                  做多 Long
-                </button>
-                <button id="btn-dir-short" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-400 hover:text-white">
-                  做空 Short
-                </button>
-              </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="signals-updated-at" class="text-[10px] text-zinc-500 hidden sm:inline tabular-nums">--</span>
+              <button id="btn-refresh-signals" type="button" class="text-[11px] font-medium text-zinc-300 hover:text-white bg-zinc-800/90 hover:bg-zinc-700 px-2 py-1 rounded-md flex items-center gap-1 smooth-transition">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                <span>刷新</span>
+              </button>
             </div>
           </div>
 
-          <!-- Entry, Stop Loss & Take Profit -->
-          <div class="space-y-3">
-            <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label for="input-entry" class="text-xs font-medium text-zinc-400">入场价</label>
-                  <button type="button" data-clear-field="entry" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
-                </div>
-                <input id="input-entry" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-              </div>
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label for="input-sl" class="text-xs font-medium text-rose-400">止损位</label>
-                  <button type="button" data-clear-field="sl" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
-                </div>
-                <input id="input-sl" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
-                  class="w-full px-3 py-2 rounded-lg border border-rose-900/80 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500 smooth-transition" />
-              </div>
-            </div>
+          <div id="signals-updated-mobile" class="text-[10px] text-zinc-500 sm:hidden tabular-nums">--</div>
 
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <label for="input-tp" class="text-xs font-medium text-emerald-400">止盈位</label>
-                  <button type="button" data-clear-field="tp" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
-                </div>
-                <div class="flex items-center gap-1">
-                  <span class="text-[11px] text-zinc-500">快捷推算:</span>
-                  <button type="button" data-tp-r="1.5" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">1.5R</button>
-                  <button type="button" data-tp-r="2" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">2R</button>
-                  <button type="button" data-tp-r="3" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">3R</button>
-                </div>
-              </div>
-              <input id="input-tp" type="number" inputmode="decimal" step="any" min="0" placeholder="输入目标止盈价，或先填入场/止损后点上方快捷推算"
-                class="w-full px-3 py-2 rounded-lg border border-emerald-900/80 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-emerald-500 smooth-transition" />
-            </div>
-          </div>
-
-          <!-- Position Sizing & Leverage -->
-          <div class="pt-4 border-t border-zinc-800/80 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-zinc-200">仓位与股数推荐</span>
-              <div class="flex items-center bg-zinc-800 p-0.5 rounded-md">
-                <button id="btn-qty-manual" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm">
-                  直接填数量
-                </button>
-                <button id="btn-qty-risk" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white">
-                  按最大亏损反推
-                </button>
-              </div>
-            </div>
-
-            <div class="space-y-2 pt-0.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-medium text-zinc-400">资金基准 (自动记住)</span>
-                <span id="cash-max-shares" class="text-[11px] text-zinc-500 tabular-nums">填总本金与入场价可算可买上限</span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label for="input-total-capital" class="block text-[10px] text-zinc-400 mb-1">账户总本金 (算单笔亏损%)</label>
-                  <input id="input-total-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="如：100000"
-                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-                </div>
-                <div>
-                  <label for="input-total-cash" class="block text-[10px] text-zinc-400 mb-1">可用现金 (限最多买几股 · 留空同本金)</label>
-                  <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空默认等于总本金"
-                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-                </div>
-              </div>
-
-                            <div id="pos-rule-alert" class="hidden p-2.5 rounded-lg bg-amber-950/60 border border-amber-800/80 text-amber-300 text-[11px] flex items-start gap-1.5">
-                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400"></i>
-                <span id="pos-rule-alert-text"></span>
-              </div>
-
-              <div id="cash-rec-box" class="hidden space-y-2 pt-1">
-                <div class="py-1.5 flex items-center justify-between gap-2 text-[11px] border-b border-zinc-800/60">
-                  <div>
-                    <span class="text-zinc-400">规则最多可买:</span>
-                    <button type="button" id="btn-rec-max" class="ml-1 font-bold tabular-nums text-white underline hover:text-zinc-300">--</button>
-                  </div>
-                  <span id="cash-rec-hint" class="text-zinc-500 tabular-nums text-right"></span>
-                </div>
-
-                <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                  <span>按模型推算胜率推荐（均不超规则上限）：</span>
-                  <span id="model-wr-hint" class="font-medium text-zinc-200 tabular-nums">--</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1.5">
-                  <button type="button" id="btn-rec-1" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
-                    <span class="block text-[10px] text-zinc-400">保守推荐</span>
-                    <strong id="rec-qty-1" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
-                  </button>
-                  <button type="button" id="btn-rec-2" class="p-2 rounded-lg bg-emerald-950/40 hover:bg-emerald-950/60 ring-1 ring-emerald-500/40 text-left smooth-transition">
-                    <span id="rec-label-2" class="block text-[10px] font-semibold text-emerald-400">中性推荐</span>
-                    <strong id="rec-qty-2" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
-                  </button>
-                  <button type="button" id="btn-rec-3" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
-                    <span class="block text-[10px] text-zinc-400">积极推荐</span>
-                    <strong id="rec-qty-3" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div id="risk-sizing-panel" class="hidden grid grid-cols-3 gap-2 pt-1">
-              <div>
-                <label for="input-capital" class="block text-[11px] text-zinc-400 mb-1">总资金(可选)</label>
-                <input id="input-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="10000"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
-              </div>
-              <div>
-                <label for="input-risk-pct" class="block text-[11px] text-zinc-400 mb-1">占总本金 %</label>
-                <input id="input-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="2"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
-              </div>
-              <div>
-                <label for="input-max-loss" class="block text-[11px] text-rose-400 mb-1">最大亏损额</label>
-                <input id="input-max-loss" type="number" inputmode="decimal" step="any" min="0" placeholder="金额"
-                  class="w-full px-2.5 py-1.5 rounded-md border border-rose-900 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label for="input-qty" class="block text-[11px] text-zinc-400 mb-1">
-                  数量 / 份数
-                  <span id="qty-auto-badge" class="hidden ml-1 text-[10px] font-semibold text-zinc-200 bg-zinc-800 px-1 rounded">已反推</span>
-                </label>
-                <input id="input-qty" type="number" inputmode="decimal" step="any" min="0" placeholder="如：1"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-              </div>
-              <div>
-                <label for="input-leverage" class="block text-[11px] text-zinc-400 mb-1">杠杆倍数 (默认 1x)</label>
-                <input id="input-leverage" type="number" inputmode="decimal" step="any" min="1" placeholder="1"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Fee Settings -->
-          <div class="pt-4 border-t border-zinc-800/80 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <label for="input-fee" class="text-xs font-semibold text-zinc-200">
-                手续费
-                <span id="fee-saved-hint" class="hidden text-[10px] font-normal text-zinc-500">· 已记住</span>
-              </label>
-              <div class="flex items-center bg-zinc-800 p-0.5 rounded-md">
-                <button id="btn-fee-fixed" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm">
-                  固定金额
-                </button>
-                <button id="btn-fee-rate" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white">
-                  单边费率 %
-                </button>
-              </div>
-            </div>
-            <div id="fee-fixed-inputs" class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label for="input-fee" class="block text-[11px] text-zinc-400 mb-1">下单手续费 (已知)</label>
-                <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-              </div>
-              <div>
-                <label for="input-sell-fee" class="block text-[11px] text-zinc-400 mb-1">预计卖出费 (按平时估算)</label>
-                <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
-                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-              </div>
-            </div>
-            <div id="fee-rate-inputs" class="hidden space-y-2">
-              <div class="relative">
-                <input id="input-fee-rate" type="number" inputmode="decimal" step="any" min="0" placeholder="0.05"
-                  class="w-full pl-3 pr-20 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
-                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">% / 单边</span>
-              </div>
-              <div id="fee-rate-presets" class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[11px] text-zinc-500">常用:</span>
-                <button type="button" data-fee-preset="0.02" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.02%</button>
-                <button type="button" data-fee-preset="0.05" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.05%</button>
-                <button type="button" data-fee-preset="0.1" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.1%</button>
-              </div>
-            </div>
-            <p id="fee-helper-text" class="text-[11px] text-zinc-500">双边总手续费 = 下单手续费 + 预计卖出手续费（自动记忆平时估算值）。</p>
-          </div>
-
-          <div id="calc-warning" class="hidden p-2.5 rounded-lg bg-amber-950/60 border border-amber-800/80 text-amber-300 text-xs flex items-start gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-400"></i>
-            <span id="calc-warning-text"></span>
-          </div>
-
-          <div id="rule-check-banner" class="hidden p-2.5 rounded-lg border text-xs flex items-start gap-2">
-            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5"></i>
-            <div id="rule-check-text" class="space-y-0.5"></div>
+          <!-- Horizontal Scrollable Signal Cards -->
+          <div id="signals-cards-wrap" class="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+            <div class="text-xs text-zinc-500 py-3">正在加载云端精选蓝筹信号...</div>
           </div>
         </div>
 
-        <!-- Right Column: Real-Time Calculation -->
-        <div id="calc-results-anchor" class="lg:col-span-6 pt-5 border-t border-zinc-800/80 lg:pt-1 lg:border-t-0 lg:border-l lg:border-zinc-800/80 lg:pl-8 space-y-5">
-          <div class="space-y-5">
-            <div class="flex items-start justify-between gap-3">
+        <!-- ==================== ORIGINAL CALCULATOR GRID ==================== -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+          <!-- Left Column: Input Form -->
+          <div class="lg:col-span-6 py-1 space-y-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold text-white">开仓参数</h2>
+                <span id="active-mc-badge" class="hidden px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-[10px] font-semibold text-emerald-300 tabular-nums">
+                  模型胜率 --%
+                </span>
+              </div>
+              <button id="btn-reset-form" type="button" class="text-xs font-medium text-zinc-400 hover:text-white flex items-center gap-1 px-2 py-1 rounded-md hover:bg-zinc-800 smooth-transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>清空</span>
+              </button>
+            </div>
+
+            <!-- Symbol & Direction -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <span class="text-xs font-medium text-zinc-400">实际盈亏比（已扣手续费）</span>
-                <div class="flex items-baseline gap-2 mt-1">
-                  <span id="res-actual-rr" class="text-3xl font-bold tracking-tight tabular-nums text-zinc-500">--</span>
-                  <span id="res-rr-badge" class="text-xs font-medium text-zinc-500"></span>
+                <label for="input-symbol" class="block text-xs font-medium text-zinc-400 mb-1">标的 / 品种</label>
+                <input id="input-symbol" type="text" placeholder="如：NVDA、GOOG、AAPL"
+                  class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-medium text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+              </div>
+              <div>
+                <span class="block text-xs font-medium text-zinc-400 mb-1">方向</span>
+                <div class="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
+                  <button id="btn-dir-long" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition bg-emerald-600 text-white shadow-sm">
+                    做多 Long
+                  </button>
+                  <button id="btn-dir-short" type="button" class="py-1.5 rounded-md text-xs font-semibold smooth-transition text-zinc-400 hover:text-white">
+                    做空 Short
+                  </button>
                 </div>
               </div>
-              <div class="text-right shrink-0">
-                <span class="text-[11px] text-zinc-500 block">未扣费名义比</span>
-                <span id="res-nominal-rr" class="text-sm font-semibold tabular-nums text-zinc-300 mt-0.5 block">--</span>
-              </div>
             </div>
 
-            <div class="pt-4 border-t border-zinc-800/70 space-y-2.5">
-              <div class="flex items-center justify-between text-[11px] font-medium">
-                <span class="text-rose-400">止损 <span id="ruler-sl-val" class="tabular-nums">--</span></span>
-                <span class="text-zinc-300">入场 <span id="ruler-entry-val" class="tabular-nums">--</span></span>
-                <span class="text-emerald-400">止盈 <span id="ruler-tp-val" class="tabular-nums">--</span></span>
+            <!-- Entry, Stop Loss & Take Profit -->
+            <div class="space-y-3">
+              <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="input-entry" class="text-xs font-medium text-zinc-400">入场价</label>
+                    <button type="button" data-clear-field="entry" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
+                  </div>
+                  <input id="input-entry" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="input-sl" class="text-xs font-medium text-rose-400">止损位</label>
+                    <button type="button" data-clear-field="sl" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
+                  </div>
+                  <input id="input-sl" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00"
+                    class="w-full px-3 py-2 rounded-lg border border-rose-900/80 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500 smooth-transition" />
+                </div>
               </div>
-              <div class="relative h-2.5 bg-zinc-800 rounded-full overflow-hidden flex">
-                <div id="ruler-risk-bar" class="h-full bg-zinc-700 smooth-transition" style="width: 50%"></div>
-                <div id="ruler-fee-bar" class="h-full bg-amber-400 smooth-transition" style="width: 0%"></div>
-                <div id="ruler-reward-bar" class="h-full bg-zinc-700 smooth-transition" style="width: 50%"></div>
-              </div>
-              <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>风险 <strong id="ruler-risk-pct" class="tabular-nums text-rose-400">--</strong></span>
-                <span>保本价 <strong id="res-breakeven-price" class="tabular-nums text-zinc-200">--</strong></span>
-                <span>净收益 <strong id="ruler-reward-pct" class="tabular-nums text-emerald-400">--</strong></span>
-              </div>
-            </div>
 
-            <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
-              <div class="py-1">
-                <span class="text-[11px] text-zinc-400 block">预计净盈利 (止盈)</span>
-                <span id="res-net-reward" class="text-lg font-bold tabular-nums text-emerald-400 mt-0.5 block">--</span>
-                <span id="res-gross-reward" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛利 --</span>
-              </div>
-              <div class="py-1">
-                <span class="text-[11px] text-zinc-400 block">预计净亏损 (止损)</span>
-                <span id="res-net-risk" class="text-lg font-bold tabular-nums text-rose-400 mt-0.5 block">--</span>
-                <span id="res-gross-risk" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛亏 --</span>
-              </div>
-              <div class="py-1">
-                <span class="text-[11px] text-zinc-400 block">最低保本胜率</span>
-                <span id="res-breakeven-wr" class="text-base font-bold tabular-nums text-white mt-0.5 block">--</span>
-                <span class="text-[11px] text-zinc-500 block mt-0.5">胜率高于此值即盈利</span>
-              </div>
-              <div class="py-1">
-                <span class="text-[11px] text-zinc-400 block">预计双边手续费</span>
-                <span id="res-est-fee" class="text-base font-bold tabular-nums text-amber-400 mt-0.5 block">--</span>
-                <span id="res-fee-impact" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">输入参数后测算</span>
-              </div>
-            </div>
-
-            <div class="pt-4 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-              <div>保证金 <strong id="res-margin" class="tabular-nums text-white">--</strong></div>
               <div>
-                ROE <strong id="res-tp-roe" class="tabular-nums text-emerald-400">--</strong> / <strong id="res-sl-roe" class="tabular-nums text-rose-400">--</strong>
+                <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                  <div class="flex items-center gap-2">
+                    <label for="input-tp" class="text-xs font-medium text-emerald-400">止盈位</label>
+                    <button type="button" data-clear-field="tp" class="hidden text-[11px] text-zinc-500 hover:text-rose-400">取消</button>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <span class="text-[11px] text-zinc-500">快捷推算:</span>
+                    <button type="button" data-tp-r="1.5" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">1.5R</button>
+                    <button type="button" data-tp-r="2" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">2R</button>
+                    <button type="button" data-tp-r="3" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">3R</button>
+                  </div>
+                </div>
+                <input id="input-tp" type="number" inputmode="decimal" step="any" min="0" placeholder="输入目标止盈价，或先填入场/止损后点上方快捷推算"
+                  class="w-full px-3 py-2 rounded-lg border border-emerald-900/80 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-emerald-500 smooth-transition" />
               </div>
-              <div id="res-liq-wrap" class="hidden">
-                强平参考 <strong id="res-liq-price" class="tabular-nums text-rose-400">--</strong>
+            </div>
+
+            <!-- Position Sizing & Leverage -->
+            <div class="pt-4 border-t border-zinc-800/80 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-zinc-200">仓位与股数推荐</span>
+                <div class="flex items-center bg-zinc-800 p-0.5 rounded-md">
+                  <button id="btn-qty-manual" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm">
+                    直接填数量
+                  </button>
+                  <button id="btn-qty-risk" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white">
+                    按最大亏损反推
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2 pt-0.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-medium text-zinc-400">资金基准 (自动记住)</span>
+                  <span id="cash-max-shares" class="text-[11px] text-zinc-500 tabular-nums">填总本金与入场价可算可买上限</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label for="input-total-capital" class="block text-[10px] text-zinc-400 mb-1">账户总本金 (算单笔亏损%)</label>
+                    <input id="input-total-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="如：100000"
+                      class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  </div>
+                  <div>
+                    <label for="input-total-cash" class="block text-[10px] text-zinc-400 mb-1">可用现金 (限最多买几股 · 留空同本金)</label>
+                    <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空默认等于总本金"
+                      class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  </div>
+                </div>
+
+                <div id="pos-rule-alert" class="hidden p-2.5 rounded-lg bg-amber-950/60 border border-amber-800/80 text-amber-300 text-[11px] flex items-start gap-1.5">
+                  <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400"></i>
+                  <span id="pos-rule-alert-text"></span>
+                </div>
+
+                <div id="cash-rec-box" class="hidden space-y-2 pt-1">
+                  <div class="py-1.5 flex items-center justify-between gap-2 text-[11px] border-b border-zinc-800/60">
+                    <div>
+                      <span class="text-zinc-400">规则最多可买:</span>
+                      <button type="button" id="btn-rec-max" class="ml-1 font-bold tabular-nums text-white underline hover:text-zinc-300">--</button>
+                    </div>
+                    <span id="cash-rec-hint" class="text-zinc-500 tabular-nums text-right"></span>
+                  </div>
+
+                  <div class="flex items-center justify-between text-[11px] text-zinc-400">
+                    <span>按模型推算胜率推荐（均不超规则上限）：</span>
+                    <span id="model-wr-hint" class="font-medium text-zinc-200 tabular-nums">--</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="btn-rec-1" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
+                      <span class="block text-[10px] text-zinc-400">保守推荐</span>
+                      <strong id="rec-qty-1" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
+                    </button>
+                    <button type="button" id="btn-rec-2" class="p-2 rounded-lg bg-emerald-950/40 hover:bg-emerald-950/60 ring-1 ring-emerald-500/40 text-left smooth-transition">
+                      <span id="rec-label-2" class="block text-[10px] font-semibold text-emerald-400">中性推荐</span>
+                      <strong id="rec-qty-2" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
+                    </button>
+                    <button type="button" id="btn-rec-3" class="p-2 rounded-lg bg-zinc-900/50 hover:bg-zinc-800/80 text-left smooth-transition">
+                      <span class="block text-[10px] text-zinc-400">积极推荐</span>
+                      <strong id="rec-qty-3" class="block text-xs font-bold tabular-nums text-white mt-0.5">--</strong>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="risk-sizing-panel" class="hidden grid grid-cols-3 gap-2 pt-1">
+                <div>
+                  <label for="input-capital" class="block text-[11px] text-zinc-400 mb-1">总资金(可选)</label>
+                  <input id="input-capital" type="number" inputmode="decimal" step="any" min="0" placeholder="10000"
+                    class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+                </div>
+                <div>
+                  <label for="input-risk-pct" class="block text-[11px] text-zinc-400 mb-1">占总本金 %</label>
+                  <input id="input-risk-pct" type="number" inputmode="decimal" step="any" min="0" placeholder="2"
+                    class="w-full px-2.5 py-1.5 rounded-md border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+                </div>
+                <div>
+                  <label for="input-max-loss" class="block text-[11px] text-rose-400 mb-1">最大亏损额</label>
+                  <input id="input-max-loss" type="number" inputmode="decimal" step="any" min="0" placeholder="金额"
+                    class="w-full px-2.5 py-1.5 rounded-md border border-rose-900 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-rose-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="input-qty" class="block text-[11px] text-zinc-400 mb-1">
+                    数量 / 份数
+                    <span id="qty-auto-badge" class="hidden ml-1 text-[10px] font-semibold text-zinc-200 bg-zinc-800 px-1 rounded">已反推</span>
+                  </label>
+                  <input id="input-qty" type="number" inputmode="decimal" step="any" min="0" placeholder="如：1"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                </div>
+                <div>
+                  <label for="input-leverage" class="block text-[11px] text-zinc-400 mb-1">杠杆倍数 (默认 1x)</label>
+                  <input id="input-leverage" type="number" inputmode="decimal" step="any" min="1" placeholder="1"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Fee Settings -->
+            <div class="pt-4 border-t border-zinc-800/80 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="input-fee" class="text-xs font-semibold text-zinc-200">
+                  手续费
+                  <span id="fee-saved-hint" class="hidden text-[10px] font-normal text-zinc-500">· 已记住</span>
+                </label>
+                <div class="flex items-center bg-zinc-800 p-0.5 rounded-md">
+                  <button id="btn-fee-fixed" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition bg-zinc-700 text-white shadow-sm">
+                    固定金额
+                  </button>
+                  <button id="btn-fee-rate" type="button" class="px-2 py-0.5 rounded text-[11px] font-semibold smooth-transition text-zinc-400 hover:text-white">
+                    单边费率 %
+                  </button>
+                </div>
+              </div>
+              <div id="fee-fixed-inputs" class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="input-fee" class="block text-[11px] text-zinc-400 mb-1">下单手续费 (已知)</label>
+                  <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                </div>
+                <div>
+                  <label for="input-sell-fee" class="block text-[11px] text-zinc-400 mb-1">预计卖出费 (按平时估算)</label>
+                  <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                </div>
+              </div>
+              <div id="fee-rate-inputs" class="hidden space-y-2">
+                <div class="relative">
+                  <input id="input-fee-rate" type="number" inputmode="decimal" step="any" min="0" placeholder="0.05"
+                    class="w-full pl-3 pr-20 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">% / 单边</span>
+                </div>
+                <div id="fee-rate-presets" class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] text-zinc-500">常用:</span>
+                  <button type="button" data-fee-preset="0.02" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.02%</button>
+                  <button type="button" data-fee-preset="0.05" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.05%</button>
+                  <button type="button" data-fee-preset="0.1" class="px-2 py-0.5 rounded text-[11px] font-medium bg-zinc-950 border border-zinc-700 text-zinc-300 hover:border-zinc-500">0.1%</button>
+                </div>
+              </div>
+              <p id="fee-helper-text" class="text-[11px] text-zinc-500">双边总手续费 = 下单手续费 + 预计卖出手续费（自动记忆平时估算值）。</p>
+            </div>
+
+            <div id="calc-warning" class="hidden p-2.5 rounded-lg bg-amber-950/60 border border-amber-800/80 text-amber-300 text-xs flex items-start gap-2">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-400"></i>
+              <span id="calc-warning-text"></span>
+            </div>
+
+            <div id="rule-check-banner" class="hidden p-2.5 rounded-lg border text-xs flex items-start gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <div id="rule-check-text" class="space-y-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Real-Time Calculation -->
+          <div id="calc-results-anchor" class="lg:col-span-6 pt-5 border-t border-zinc-800/80 lg:pt-1 lg:border-t-0 lg:border-l lg:border-zinc-800/80 lg:pl-8 space-y-5">
+            <div class="space-y-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span class="text-xs font-medium text-zinc-400">实际盈亏比（已扣手续费）</span>
+                  <div class="flex items-baseline gap-2 mt-1">
+                    <span id="res-actual-rr" class="text-3xl font-bold tracking-tight tabular-nums text-zinc-500">--</span>
+                    <span id="res-rr-badge" class="text-xs font-medium text-zinc-500"></span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="text-[11px] text-zinc-500 block">未扣费名义比</span>
+                  <span id="res-nominal-rr" class="text-sm font-semibold tabular-nums text-zinc-300 mt-0.5 block">--</span>
+                </div>
+              </div>
+
+              <!-- Expected Value (EV) Box when Monte Carlo Signal is Active -->
+              <div id="mc-ev-card" class="hidden p-3 rounded-lg bg-emerald-950/30 border border-emerald-800/60 flex items-center justify-between gap-3">
+                <div>
+                  <span class="text-[11px] text-emerald-300/90 block">云端蒙特卡洛 10日数学期望值 (EV)</span>
+                  <span id="mc-ev-detail" class="text-[11px] text-zinc-400 tabular-nums mt-0.5 block">基于 10,000 次跨股联动路径推演</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <span id="mc-ev-val" class="text-lg font-bold tabular-nums text-emerald-400">--</span>
+                  <span id="mc-ev-amt" class="text-[11px] text-zinc-400 tabular-nums block">--</span>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-zinc-800/70 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px] font-medium">
+                  <span class="text-rose-400">止损 <span id="ruler-sl-val" class="tabular-nums">--</span></span>
+                  <span class="text-zinc-300">入场 <span id="ruler-entry-val" class="tabular-nums">--</span></span>
+                  <span class="text-emerald-400">止盈 <span id="ruler-tp-val" class="tabular-nums">--</span></span>
+                </div>
+                <div class="relative h-2.5 bg-zinc-800 rounded-full overflow-hidden flex">
+                  <div id="ruler-risk-bar" class="h-full bg-zinc-700 smooth-transition" style="width: 50%"></div>
+                  <div id="ruler-fee-bar" class="h-full bg-amber-400 smooth-transition" style="width: 0%"></div>
+                  <div id="ruler-reward-bar" class="h-full bg-zinc-700 smooth-transition" style="width: 50%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-zinc-400">
+                  <span>风险 <strong id="ruler-risk-pct" class="tabular-nums text-rose-400">--</strong></span>
+                  <span>保本价 <strong id="res-breakeven-price" class="tabular-nums text-zinc-200">--</strong></span>
+                  <span>净收益 <strong id="ruler-reward-pct" class="tabular-nums text-emerald-400">--</strong></span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 border-t border-zinc-800/70">
+                <div class="py-1">
+                  <span class="text-[11px] text-zinc-400 block">预计净盈利 (止盈)</span>
+                  <span id="res-net-reward" class="text-lg font-bold tabular-nums text-emerald-400 mt-0.5 block">--</span>
+                  <span id="res-gross-reward" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛利 --</span>
+                </div>
+                <div class="py-1">
+                  <span class="text-[11px] text-zinc-400 block">预计净亏损 (止损)</span>
+                  <span id="res-net-risk" class="text-lg font-bold tabular-nums text-rose-400 mt-0.5 block">--</span>
+                  <span id="res-gross-risk" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">毛亏 --</span>
+                </div>
+                <div class="py-1">
+                  <span class="text-[11px] text-zinc-400 block">最低保本胜率</span>
+                  <span id="res-breakeven-wr" class="text-base font-bold tabular-nums text-white mt-0.5 block">--</span>
+                  <span class="text-[11px] text-zinc-500 block mt-0.5">胜率高于此值即盈利</span>
+                </div>
+                <div class="py-1">
+                  <span class="text-[11px] text-zinc-400 block">预计双边手续费</span>
+                  <span id="res-est-fee" class="text-base font-bold tabular-nums text-amber-400 mt-0.5 block">--</span>
+                  <span id="res-fee-impact" class="text-[11px] text-zinc-500 tabular-nums block mt-0.5">输入参数后测算</span>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+                <div>保证金 <strong id="res-margin" class="tabular-nums text-white">--</strong></div>
+                <div>
+                  ROE <strong id="res-tp-roe" class="tabular-nums text-emerald-400">--</strong> / <strong id="res-sl-roe" class="tabular-nums text-rose-400">--</strong>
+                </div>
+                <div id="res-liq-wrap" class="hidden">
+                  强平参考 <strong id="res-liq-price" class="tabular-nums text-rose-400">--</strong>
+                </div>
               </div>
             </div>
           </div>
@@ -655,7 +707,10 @@
         fbUser: null,
         fbDb: null,
         fbAuth: null,
-        rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] }
+        rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
+        // 新增：云端蒙特卡洛信号数据与当前选中的模型胜率
+        cloudSignals: [],
+        selectedSignalWinRate: null
       };
 
       const els = {
@@ -667,6 +722,17 @@
         viewRules: document.getElementById('view-rules'),
         navTradeCount: document.getElementById('nav-trade-count'),
         navCalcLabel: document.getElementById('nav-calc-label'),
+
+        // Signals Bar
+        signalsUpdatedAt: document.getElementById('signals-updated-at'),
+        signalsUpdatedMobile: document.getElementById('signals-updated-mobile'),
+        btnRefreshSignals: document.getElementById('btn-refresh-signals'),
+        signalsCardsWrap: document.getElementById('signals-cards-wrap'),
+        activeMcBadge: document.getElementById('active-mc-badge'),
+        mcEvCard: document.getElementById('mc-ev-card'),
+        mcEvDetail: document.getElementById('mc-ev-detail'),
+        mcEvVal: document.getElementById('mc-ev-val'),
+        mcEvAmt: document.getElementById('mc-ev-amt'),
 
         // Calculator
         inputSymbol: document.getElementById('input-symbol'),
@@ -804,6 +870,93 @@
         toastText: document.getElementById('toast-text')
       };
 
+      // ==================== CLOUD SIGNALS LOADER & ONE-CLICK FILL ====================
+      async function fetchCloudSignals(showNotify = false) {
+        try {
+          // 优先读取同源相对路径 ./signals.json（适配 GitHub Pages），加时间戳绕过缓存
+          const resp = await fetch(`./signals.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          state.cloudSignals = Array.isArray(data.signals) ? data.signals : [];
+          const timeLabel = data.updated_at ? `更新于 ${data.updated_at}` : '已同步最新扫描结果';
+          if (els.signalsUpdatedAt) els.signalsUpdatedAt.textContent = timeLabel;
+          if (els.signalsUpdatedMobile) els.signalsUpdatedMobile.textContent = timeLabel;
+          renderSignalCards();
+          if (showNotify) showToast('已刷新云端跨行业蓝筹信号');
+        } catch (err) {
+          if (els.signalsCardsWrap) {
+            els.signalsCardsWrap.innerHTML = `
+              <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-400">
+                暂未检测到云端信号数据。请前往 GitHub 仓库的 <strong class="text-white">Actions</strong> 运行一次扫描任务。
+              </div>
+            `;
+          }
+        }
+      }
+
+      function renderSignalCards() {
+        if (!els.signalsCardsWrap) return;
+        if (!state.cloudSignals || state.cloudSignals.length === 0) {
+          els.signalsCardsWrap.innerHTML = `
+            <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-400">
+              今日大盘处于高波动或暂无符合高期望值（EV ≥ 0.25R）的跨行业蓝筹波段机会，建议空仓观望。
+            </div>
+          `;
+          return;
+        }
+
+        els.signalsCardsWrap.innerHTML = state.cloudSignals.map((sig, idx) => {
+          const sectorLabel = sig.sector_zh || sig.sector || '蓝筹';
+          const rr = Number(sig.reward_risk_ratio || 0).toFixed(2);
+          const wr = Number(sig.win_rate || 0).toFixed(1);
+          const ev = Number(sig.expected_value_r || 0).toFixed(2);
+          return `
+            <button type="button" data-signal-idx="${idx}"
+              class="shrink-0 w-56 sm:w-60 p-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-emerald-500/50 text-left smooth-transition space-y-2 group">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-bold text-white group-hover:text-emerald-400 smooth-transition">${escapeHtml(sig.ticker)}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-medium text-zinc-300">${escapeHtml(sectorLabel)}</span>
+                </div>
+                <span class="text-[11px] font-bold tabular-nums text-emerald-400">+${ev}R</span>
+              </div>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(sig.setup_reason || '顺势回踩蓄力')}</div>
+              <div class="grid grid-cols-3 gap-1 pt-1 border-t border-zinc-800/80 text-[10px] tabular-nums">
+                <div>
+                  <span class="text-zinc-500 block">胜率</span>
+                  <strong class="text-white font-semibold">${wr}%</strong>
+                </div>
+                <div>
+                  <span class="text-zinc-500 block">盈亏比</span>
+                  <strong class="text-emerald-400 font-semibold">${rr}:1</strong>
+                </div>
+                <div>
+                  <span class="text-zinc-500 block">入场价</span>
+                  <strong class="text-zinc-200 font-semibold">${fmtPrice(sig.entry_price)}</strong>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function applyCloudSignal(sig) {
+        if (!sig) return;
+        state.qtyManuallyEdited = false;
+        state.selectedSignalWinRate = Number(sig.win_rate) / 100.0;
+        els.inputSymbol.value = sig.ticker || '';
+        els.inputEntry.value = sig.entry_price ?? '';
+        els.inputSl.value = sig.stop_loss ?? '';
+        els.inputTp.value = sig.take_profit ?? '';
+        if (state.direction !== 'long') setDirection('long');
+        if (els.activeMcBadge) {
+          els.activeMcBadge.textContent = `蒙特卡洛胜率 ${Number(sig.win_rate).toFixed(1)}%`;
+          els.activeMcBadge.classList.remove('hidden');
+        }
+        renderCalculation();
+        showToast(`已填入 ${sig.ticker}（胜率 ${sig.win_rate}% · 止损 ${sig.stop_loss} · 止盈 ${sig.take_profit}）`);
+      }
+
       function loadStorage() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -909,7 +1062,7 @@
         showToast._timer = setTimeout(() => {
           els.toast.classList.add('opacity-0', 'translate-y-3');
           els.toast.classList.remove('opacity-100', 'translate-y-0');
-        }, 2200);
+        }, 2400);
       }
 
       function escapeHtml(str) {
@@ -1109,16 +1262,23 @@
           if (gRsk > 0 && gRew > 0) estRR = gRew / gRsk;
         }
 
+        // 优先使用云端蒙特卡洛真实推演胜率，否则使用保本推算胜率
         let estWinRate = 0.50;
-        if (Number.isFinite(estRR) && estRR > 0) {
+        if (Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0) {
+          estWinRate = state.selectedSignalWinRate;
+        } else if (Number.isFinite(estRR) && estRR > 0) {
           const beWR = 1 / (1 + estRR);
           estWinRate = Math.min(0.68, Math.max(0.32, beWR + 0.12));
         }
 
         if (els.modelWrHint) {
-          els.modelWrHint.textContent = Number.isFinite(estRR)
-            ? `推算胜率 ${(estWinRate * 100).toFixed(0)}%`
-            : '填止盈位后推算胜率';
+          if (Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0) {
+            els.modelWrHint.textContent = `蒙特卡洛胜率 ${(estWinRate * 100).toFixed(1)}%`;
+          } else {
+            els.modelWrHint.textContent = Number.isFinite(estRR)
+              ? `推算胜率 ${(estWinRate * 100).toFixed(0)}%`
+              : '填止盈位后推算胜率';
+          }
         }
 
         const roundShare = (val) => val >= 10 ? Math.floor(val) : Number(val.toFixed(2));
@@ -1306,6 +1466,7 @@
           els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-zinc-500';
           els.resRrBadge.textContent = '';
           els.resNominalRr.textContent = '--';
+          if (els.mcEvCard) els.mcEvCard.classList.add('hidden');
           els.rulerSlVal.textContent = '--';
           els.rulerEntryVal.textContent = '--';
           els.rulerTpVal.textContent = '--';
@@ -1357,6 +1518,19 @@
           els.resRrBadge.textContent = '偏低';
           els.resRrBadge.className = 'text-xs font-medium text-amber-400';
           els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-white';
+        }
+
+        // 计算并显示扣费后真实数学期望值 (Expected Value)
+        if (els.mcEvCard && Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0 && Number.isFinite(m.actualRR)) {
+          const wr = state.selectedSignalWinRate;
+          const netEvR = wr * m.actualRR - (1 - wr) * 1.0;
+          const netEvDollar = wr * m.netReward - (1 - wr) * m.netRisk;
+          els.mcEvCard.classList.remove('hidden');
+          els.mcEvVal.textContent = `${netEvR >= 0 ? '+' : ''}${netEvR.toFixed(2)}R`;
+          els.mcEvVal.className = `text-lg font-bold tabular-nums ${netEvR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+          els.mcEvAmt.textContent = `单笔期望净赚 ${fmtSigned(netEvDollar)}`;
+        } else if (els.mcEvCard) {
+          els.mcEvCard.classList.add('hidden');
         }
 
         els.rulerSlVal.textContent = fmtPrice(m.sl);
@@ -1669,6 +1843,18 @@
       }
 
       // ==================== EVENT LISTENERS ====================
+      if (els.btnRefreshSignals) {
+        els.btnRefreshSignals.addEventListener('click', () => fetchCloudSignals(true));
+      }
+      if (els.signalsCardsWrap) {
+        els.signalsCardsWrap.addEventListener('click', (e) => {
+          const card = e.target.closest('[data-signal-idx]');
+          if (!card) return;
+          const idx = Number(card.getAttribute('data-signal-idx'));
+          if (state.cloudSignals[idx]) applyCloudSignal(state.cloudSignals[idx]);
+        });
+      }
+
       function applyAndSaveRulesFromInputs(showMsg = false) {
         state.rules = {
           ...state.rules,
@@ -1826,6 +2012,9 @@
 
       els.btnResetForm.addEventListener('click', () => {
         state.qtyManuallyEdited = false;
+        state.selectedSignalWinRate = null;
+        if (els.activeMcBadge) els.activeMcBadge.classList.add('hidden');
+        els.inputSymbol.value = '';
         els.inputEntry.value = '';
         els.inputQty.value = '';
         els.inputTp.value = '';
@@ -1912,7 +2101,8 @@
           t.realNetPnl !== null ? t.realNetPnl.toFixed(2) : '', t.realizedR !== null ? t.realizedR.toFixed(2) : '',
           t.verdict ? getVerdictLabel(t.verdict) : '', `"${(t.note || '').replace(/"/g, '""')}"`, t.closedAt || t.createdAt
         ].join(','));
-        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const csv = '﻿' + [headers.join(','), ...rows].join('
+');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2098,6 +2288,7 @@
       fbInitPromise = initFirebaseFromConfig(BUILTIN_FIREBASE_CONFIG);
       renderCalculation();
       renderAllViews();
+      fetchCloudSignals(false);
     })();
   </script>
   <script>
