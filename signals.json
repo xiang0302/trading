@@ -1,6 +1,10 @@
 {
-  "updated_at": "2026-12-16 00:06:26 MYT",
-  "market_regime": "CAUTION",
+  "updated_at": "2026-12-16 00:18:56 MYT",
+  "market_regime": "HIGH_RISK",
+  "regime_label": "高危熔断：SPY(695.3) <= 200日线(733.4) 且 VIX=25.27(>25)，已暂停做多",
+  "scanned_count": 0,
+  "tech_passed_count": 0,
+  "empty_reason": "触发大盘风控熔断：高危熔断：SPY(695.3) <= 200日线(733.4) 且 VIX=25.27(>25)，已暂停做多，今日强制空仓。",
   "horizon_days": 10,
   "simulations": 10000,
   "total_selected": 0,
