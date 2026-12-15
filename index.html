@@ -64,8 +64,15 @@
               <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
               <h2 class="text-xs sm:text-sm font-bold text-white truncate">每日跨行业蓝筹推演 · 10,000次联合蒙特卡洛</h2>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span id="signals-updated-at" class="text-[10px] text-zinc-500 hidden sm:inline tabular-nums">--</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="signals-updated-at" class="text-[10px] text-zinc-500 hidden sm:inline tabular-nums mr-1">--</span>
+              <button id="btn-trigger-scan" type="button" class="text-[11px] font-semibold text-emerald-300 hover:text-white bg-emerald-950/70 hover:bg-emerald-700/80 border border-emerald-700/50 px-2.5 py-1 rounded-md flex items-center gap-1 smooth-transition">
+                <i data-lucide="play" class="w-3 h-3"></i>
+                <span id="btn-trigger-scan-label">云端重扫</span>
+              </button>
+              <button id="btn-gh-scan-settings" type="button" title="配置 GitHub 扫描密钥" class="text-zinc-400 hover:text-white bg-zinc-800/90 hover:bg-zinc-700 p-1 rounded-md flex items-center justify-center smooth-transition">
+                <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+              </button>
               <button id="btn-refresh-signals" type="button" class="text-[11px] font-medium text-zinc-300 hover:text-white bg-zinc-800/90 hover:bg-zinc-700 px-2 py-1 rounded-md flex items-center gap-1 smooth-transition">
                 <i data-lucide="refresh-cw" class="w-3 h-3"></i>
                 <span>刷新</span>
@@ -735,6 +742,51 @@
     </div>
   </div>
 
+  <!-- ==================== GITHUB ONE-CLICK SCAN MODAL ==================== -->
+  <div id="modal-gh-scan" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#161920] rounded-xl max-w-md w-full p-5 shadow-xl border border-zinc-700 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white">应用内一键触发云端扫描</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">配置一次 GitHub Token 后，即可在应用内直接启动扫描并自动刷新结果</p>
+        </div>
+        <button id="btn-close-gh-modal" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="gh-repo-input" class="block text-[11px] text-zinc-400 mb-1">GitHub 仓库（格式：用户名/仓库名）</label>
+          <input id="gh-repo-input" type="text" placeholder="如：xiang0302/trading"
+            class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-medium text-white focus:outline-none focus:border-zinc-400" />
+        </div>
+        <div>
+          <label for="gh-workflow-input" class="block text-[11px] text-zinc-400 mb-1">Workflow 文件名（可选，留空自动识别）</label>
+          <input id="gh-workflow-input" type="text" placeholder="如：daily_scan.yml（留空自动查找）"
+            class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-medium text-white focus:outline-none focus:border-zinc-400" />
+        </div>
+        <div>
+          <label for="gh-token-input" class="block text-[11px] text-zinc-400 mb-1">GitHub Token（仅保存在当前设备本地，不上传云端）</label>
+          <input id="gh-token-input" type="password" placeholder="github_pat_... 或 ghp_..."
+            class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-medium text-white focus:outline-none focus:border-zinc-400" />
+        </div>
+        <div class="p-2.5 rounded-lg bg-zinc-900/90 border border-zinc-800 text-[11px] text-zinc-400 space-y-1 leading-relaxed">
+          <div class="font-semibold text-zinc-300">如何获取 Token（仅需 30 秒）：</div>
+          <div>1. 打开 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</div>
+          <div>2. Repository access 选择你的交易仓库，Permissions 里将 <strong class="text-white">Actions</strong> 设为 <strong class="text-emerald-400">Read and write</strong></div>
+          <div>3. 生成后粘贴到上方即可。</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-clear-gh-cfg" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-950/60">清除密钥</button>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-gh-modal" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800">取消</button>
+          <button id="btn-save-gh-cfg" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">保存并立即扫描</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 smooth-transition">
     <div class="px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-white text-xs font-medium shadow-lg flex items-center gap-2">
@@ -786,6 +838,17 @@
         signalsUpdatedAt: document.getElementById('signals-updated-at'),
         signalsUpdatedMobile: document.getElementById('signals-updated-mobile'),
         btnRefreshSignals: document.getElementById('btn-refresh-signals'),
+        btnTriggerScan: document.getElementById('btn-trigger-scan'),
+        btnTriggerScanLabel: document.getElementById('btn-trigger-scan-label'),
+        btnGhScanSettings: document.getElementById('btn-gh-scan-settings'),
+        modalGhScan: document.getElementById('modal-gh-scan'),
+        btnCloseGhModal: document.getElementById('btn-close-gh-modal'),
+        btnCancelGhModal: document.getElementById('btn-cancel-gh-modal'),
+        btnSaveGhCfg: document.getElementById('btn-save-gh-cfg'),
+        btnClearGhCfg: document.getElementById('btn-clear-gh-cfg'),
+        ghRepoInput: document.getElementById('gh-repo-input'),
+        ghWorkflowInput: document.getElementById('gh-workflow-input'),
+        ghTokenInput: document.getElementById('gh-token-input'),
         signalsCardsWrap: document.getElementById('signals-cards-wrap'),
         activeMcBadge: document.getElementById('active-mc-badge'),
         mcEvCard: document.getElementById('mc-ev-card'),
@@ -943,6 +1006,153 @@
         toast: document.getElementById('toast'),
         toastText: document.getElementById('toast-text')
       };
+
+      // ==================== GITHUB ACTIONS ONE-CLICK TRIGGER ====================
+      const GH_CFG_KEY = 'trade_rr_gh_cfg_v1';
+      let scanPollingTimer = null;
+
+      function inferDefaultRepo() {
+        const host = window.location.hostname || '';
+        const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+        if (host.endsWith('.github.io')) {
+          const owner = host.replace('.github.io', '');
+          const repo = pathParts[0] || 'trading';
+          return `${owner}/${repo}`;
+        }
+        return 'xiang0302/trading';
+      }
+
+      function loadGhConfig() {
+        try {
+          const raw = localStorage.getItem(GH_CFG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (e) {}
+        return { repo: inferDefaultRepo(), workflow: '', token: '' };
+      }
+
+      function saveGhConfig(cfg) {
+        try { localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      }
+
+      function openGhModal() {
+        const cfg = loadGhConfig();
+        els.ghRepoInput.value = cfg.repo || inferDefaultRepo();
+        els.ghWorkflowInput.value = cfg.workflow || '';
+        els.ghTokenInput.value = cfg.token || '';
+        els.modalGhScan.classList.remove('hidden');
+      }
+
+      function setScanBtnBusy(busy, labelText) {
+        if (!els.btnTriggerScan || !els.btnTriggerScanLabel) return;
+        els.btnTriggerScan.disabled = busy;
+        els.btnTriggerScanLabel.textContent = labelText || (busy ? '扫描中...' : '云端重扫');
+        els.btnTriggerScan.classList.toggle('opacity-70', busy);
+      }
+
+      async function ghFetch(url, token, options = {}) {
+        const headers = {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(options.headers || {})
+        };
+        return fetch(url, { ...options, headers });
+      }
+
+      async function triggerCloudScan() {
+        const cfg = loadGhConfig();
+        const repo = (cfg.repo || '').trim();
+        const token = (cfg.token || '').trim();
+        if (!repo || !repo.includes('/') || !token) {
+          openGhModal();
+          return;
+        }
+
+        if (scanPollingTimer) {
+          clearInterval(scanPollingTimer);
+          scanPollingTimer = null;
+        }
+
+        setScanBtnBusy(true, '正在启动...');
+        try {
+          const repoResp = await ghFetch(`https://api.github.com/repos/${repo}`, token);
+          if (!repoResp.ok) {
+            const errData = await repoResp.json().catch(() => ({}));
+            throw new Error(errData.message || `仓库访问失败 (${repoResp.status})`);
+          }
+          const repoInfo = await repoResp.json();
+          const defaultBranch = repoInfo.default_branch || 'main';
+
+          let workflowId = (cfg.workflow || '').trim();
+          if (!workflowId) {
+            const wfResp = await ghFetch(`https://api.github.com/repos/${repo}/actions/workflows`, token);
+            if (!wfResp.ok) throw new Error(`获取 Workflow 列表失败 (${wfResp.status})`);
+            const wfData = await wfResp.json();
+            const workflows = Array.isArray(wfData.workflows) ? wfData.workflows : [];
+            const activeWfs = workflows.filter(w => w.state === 'active');
+            const matched = activeWfs.find(w => /scan|signal|daily/i.test(`${w.name} ${w.path}`)) || activeWfs[0] || workflows[0];
+            if (!matched) throw new Error('未在仓库中找到可用的 GitHub Actions Workflow');
+            workflowId = matched.id;
+          }
+
+          const dispatchResp = await ghFetch(
+            `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowId)}/dispatches`,
+            token,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: defaultBranch }) }
+          );
+          if (!dispatchResp.ok) {
+            const errData = await dispatchResp.json().catch(() => ({}));
+            throw new Error(errData.message || `触发失败 (${dispatchResp.status})，请检查 Token 的 Actions 读写权限`);
+          }
+
+          const triggerTime = Date.now() - 5000;
+          showToast('已触发云端扫描，约 30-60 秒后自动刷新');
+          setScanBtnBusy(true, '云端扫描中...');
+
+          let attempts = 0;
+          const maxAttempts = 30;
+          scanPollingTimer = setInterval(async () => {
+            attempts++;
+            try {
+              const runsResp = await ghFetch(
+                `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowId)}/runs?event=workflow_dispatch&per_page=3`,
+                token
+              );
+              if (runsResp.ok) {
+                const runsData = await runsResp.json();
+                const latestRun = (runsData.workflow_runs || []).find(r => new Date(r.created_at).getTime() >= triggerTime);
+                if (latestRun) {
+                  if (latestRun.status === 'completed') {
+                    clearInterval(scanPollingTimer);
+                    scanPollingTimer = null;
+                    setScanBtnBusy(false, '云端重扫');
+                    if (latestRun.conclusion === 'success') {
+                      await fetchCloudSignals(true);
+                    } else {
+                      showToast(`云端扫描结束（状态：${latestRun.conclusion || '异常'}）`);
+                    }
+                    return;
+                  } else {
+                    setScanBtnBusy(true, latestRun.status === 'in_progress' ? '正在计算...' : '排队中...');
+                  }
+                }
+              }
+            } catch (e) {}
+            if (attempts >= maxAttempts) {
+              clearInterval(scanPollingTimer);
+              scanPollingTimer = null;
+              setScanBtnBusy(false, '云端重扫');
+              showToast('扫描仍在后台运行，请稍后点刷新查看');
+            }
+          }, 6000);
+        } catch (err) {
+          setScanBtnBusy(false, '云端重扫');
+          showToast(err.message || '触发扫描失败');
+        }
+      }
 
       // ==================== CLOUD SIGNALS LOADER & ONE-CLICK FILL ====================
       async function fetchCloudSignals(showNotify = false) {
@@ -2045,6 +2255,34 @@
       // ==================== EVENT LISTENERS ====================
       if (els.btnRefreshSignals) {
         els.btnRefreshSignals.addEventListener('click', () => fetchCloudSignals(true));
+      }
+      if (els.btnTriggerScan) {
+        els.btnTriggerScan.addEventListener('click', triggerCloudScan);
+      }
+      if (els.btnGhScanSettings) {
+        els.btnGhScanSettings.addEventListener('click', openGhModal);
+      }
+      if (els.btnCloseGhModal) els.btnCloseGhModal.addEventListener('click', () => els.modalGhScan.classList.add('hidden'));
+      if (els.btnCancelGhModal) els.btnCancelGhModal.addEventListener('click', () => els.modalGhScan.classList.add('hidden'));
+      if (els.btnClearGhCfg) {
+        els.btnClearGhCfg.addEventListener('click', () => {
+          try { localStorage.removeItem(GH_CFG_KEY); } catch (e) {}
+          els.ghTokenInput.value = '';
+          els.modalGhScan.classList.add('hidden');
+          showToast('已清除本地 GitHub Token');
+        });
+      }
+      if (els.btnSaveGhCfg) {
+        els.btnSaveGhCfg.addEventListener('click', () => {
+          const repo = (els.ghRepoInput.value || '').trim();
+          const workflow = (els.ghWorkflowInput.value || '').trim();
+          const token = (els.ghTokenInput.value || '').trim();
+          if (!repo || !repo.includes('/')) { showToast('请输入有效的仓库路径（如 xiang0302/trading）'); return; }
+          if (!token) { showToast('请输入 GitHub Token'); return; }
+          saveGhConfig({ repo, workflow, token });
+          els.modalGhScan.classList.add('hidden');
+          triggerCloudScan();
+        });
       }
       if (els.signalsCardsWrap) {
         els.signalsCardsWrap.addEventListener('click', (e) => {
