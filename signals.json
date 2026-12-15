@@ -1,38 +1,8 @@
 {
-  "updated_at": "2026-12-15 23:17:54 MYT",
+  "updated_at": "2026-12-16 00:03:31 MYT",
+  "market_regime": "HIGH_RISK",
   "horizon_days": 10,
   "simulations": 10000,
-  "total_selected": 2,
-  "signals": [
-    {
-      "ticker": "PLTR",
-      "sector": "Information Technology",
-      "sector_zh": "信息技术",
-      "setup_reason": "站稳200日线 + RSI蓄力(52.0) + 回踩50日线",
-      "win_rate": 63.4,
-      "entry_price": 178.29,
-      "stop_loss": 163.08,
-      "take_profit": 208.71,
-      "reward_risk_ratio": 2.0,
-      "expected_value_r": 0.61,
-      "atr_14": 8.45,
-      "rsi_14": 52.0,
-      "max_pair_corr": 0.45
-    },
-    {
-      "ticker": "TRGP",
-      "sector": "Energy",
-      "sector_zh": "能源",
-      "setup_reason": "站稳200日线 + RSI蓄力(49.9) + 回踩20日线",
-      "win_rate": 62.1,
-      "entry_price": 296.18,
-      "stop_loss": 279.49,
-      "take_profit": 329.56,
-      "reward_risk_ratio": 2.0,
-      "expected_value_r": 0.35,
-      "atr_14": 9.27,
-      "rsi_14": 49.9,
-      "max_pair_corr": 0.08
-    }
-  ]
+  "total_selected": 0,
+  "signals": []
 }
