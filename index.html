@@ -25,10 +25,6 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
-    .card-box {
-      background: transparent;
-      border: none;
-    }
     .smooth-transition {
       transition: all 0.18s ease;
     }
@@ -319,7 +315,7 @@
             </div>
           </div>
 
-          <!-- Right Column: Real-Time Calculation -->
+          <!-- Right Column: Real-Time Calculation & Record Action -->
           <div id="calc-results-anchor" class="lg:col-span-6 pt-5 border-t border-zinc-800/80 lg:pt-1 lg:border-t-0 lg:border-l lg:border-zinc-800/80 lg:pl-8 space-y-5">
             <div class="space-y-5">
               <div class="flex items-start justify-between gap-3">
@@ -398,6 +394,20 @@
                   强平参考 <strong id="res-liq-price" class="tabular-nums text-rose-400">--</strong>
                 </div>
               </div>
+
+              <!-- Save Plan to History Action -->
+              <div class="pt-4 border-t border-zinc-800/70 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="input-strategy-tag" type="text" placeholder="策略标签（如：跨行业波段）"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-xs text-zinc-200 focus:outline-none focus:border-zinc-500" />
+                  <input id="input-plan-note" type="text" placeholder="开仓备注（如：已挂 Moomoo 条件单）"
+                    class="w-full px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/70 text-xs text-zinc-200 focus:outline-none focus:border-zinc-500" />
+                </div>
+                <button id="btn-record-plan" type="button" class="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-zinc-200 text-zinc-900 text-xs font-bold flex items-center justify-center gap-1.5 smooth-transition shadow-sm">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>记录此开仓计划（跟踪实盘盈亏）</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -410,7 +420,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
           <div>
             <h2 class="text-sm sm:text-base font-bold text-white">历史交易数据</h2>
-            <p class="text-xs text-zinc-400 mt-0.5">按年/月/日查看历史成交与真实手续费</p>
+            <p class="text-xs text-zinc-400 mt-0.5">按年/月/日查看历史成交、分批平仓结算与真实手续费</p>
           </div>
           <div class="flex items-center flex-wrap gap-2">
             <button id="btn-load-demo" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-200 hover:bg-zinc-700 smooth-transition">载入示例</button>
@@ -543,7 +553,7 @@
 
           <div>
             <label for="rule-custom-note" class="block text-xs font-medium text-zinc-300 mb-1.5">个人交易铁律 / 进场前自检提醒（可选）</label>
-            <textarea id="rule-custom-note" rows="3" placeholder="例如：&#10;1. 只做日K关键反转信号 + 期权墙附近的机会；&#10;2. 不追涨，绝不移动止损扩大亏损。"
+            <textarea id="rule-custom-note" rows="3" placeholder="例如：&#10;1. 只做日K关键反转信号 + 跨行业波段机会；&#10;2. 不追涨，绝不移动止损扩大亏损。"
               class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-xs leading-relaxed text-zinc-200 focus:outline-none focus:border-zinc-400"></textarea>
           </div>
 
@@ -619,6 +629,55 @@
       <span id="cloud-btn-label" class="text-[10px] font-medium">云同步</span>
     </button>
   </nav>
+
+  <!-- ==================== SETTLE / CLOSE POSITION MODAL ==================== -->
+  <div id="modal-settle" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[#161920] rounded-xl max-w-sm w-full p-5 shadow-xl border border-zinc-700 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="settle-title" class="text-sm font-bold text-white">平仓结算</h3>
+          <p id="settle-subtitle" class="text-xs text-zinc-400 mt-0.5">--</p>
+        </div>
+        <button id="btn-close-settle" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="settle-price" class="block text-[11px] text-zinc-400 mb-1">实际成交均价</label>
+            <input id="settle-price" type="number" inputmode="decimal" step="any" min="0"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+          </div>
+          <div>
+            <label for="settle-qty" class="block text-[11px] text-zinc-400 mb-1">平仓数量</label>
+            <input id="settle-qty" type="number" inputmode="decimal" step="any" min="0"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="settle-fee" class="block text-[11px] text-zinc-400 mb-1">本批双边手续费</label>
+            <input id="settle-fee" type="number" inputmode="decimal" step="any" min="0"
+              class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
+          </div>
+          <div>
+            <label for="settle-verdict" class="block text-[11px] text-zinc-400 mb-1">执行复盘归因</label>
+            <select id="settle-verdict" class="w-full px-2.5 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs font-medium text-white focus:outline-none">
+              <option value="correct_plan">按计划执行</option>
+              <option value="correct_early">提前止盈/保护</option>
+              <option value="wrong_sl">触发止损离场</option>
+              <option value="wrong_discipline">情绪偏离计划</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-cancel-settle" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800">取消</button>
+        <button id="btn-submit-settle" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">确认结算</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== CONFIRM DELETE MODAL ==================== -->
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
@@ -702,13 +761,13 @@
         searchQuery: '',
         trades: [],
         pendingConfirmAction: null,
+        settlingTradeId: null,
         chartInstance: null,
         qtyManuallyEdited: false,
         fbUser: null,
         fbDb: null,
         fbAuth: null,
         rules: { minRR: '', maxRiskPct: '', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
-        // 新增：云端蒙特卡洛信号数据与当前选中的模型胜率
         cloudSignals: [],
         selectedSignalWinRate: null
       };
@@ -799,6 +858,9 @@
         resSlRoe: document.getElementById('res-sl-roe'),
         resLiqWrap: document.getElementById('res-liq-wrap'),
         resLiqPrice: document.getElementById('res-liq-price'),
+        inputStrategyTag: document.getElementById('input-strategy-tag'),
+        inputPlanNote: document.getElementById('input-plan-note'),
+        btnRecordPlan: document.getElementById('btn-record-plan'),
 
         // Journal
         btnLoadDemo: document.getElementById('btn-load-demo'),
@@ -824,6 +886,18 @@
         filteredSummary: document.getElementById('filtered-summary'),
         inputSearch: document.getElementById('input-search'),
         journalList: document.getElementById('journal-list'),
+
+        // Settle Modal
+        modalSettle: document.getElementById('modal-settle'),
+        settleTitle: document.getElementById('settle-title'),
+        settleSubtitle: document.getElementById('settle-subtitle'),
+        btnCloseSettle: document.getElementById('btn-close-settle'),
+        settlePrice: document.getElementById('settle-price'),
+        settleQty: document.getElementById('settle-qty'),
+        settleFee: document.getElementById('settle-fee'),
+        settleVerdict: document.getElementById('settle-verdict'),
+        btnCancelSettle: document.getElementById('btn-cancel-settle'),
+        btnSubmitSettle: document.getElementById('btn-submit-settle'),
 
         // Confirm Modal
         modalConfirm: document.getElementById('modal-confirm'),
@@ -873,7 +947,6 @@
       // ==================== CLOUD SIGNALS LOADER & ONE-CLICK FILL ====================
       async function fetchCloudSignals(showNotify = false) {
         try {
-          // 优先读取同源相对路径 ./signals.json（适配 GitHub Pages），加时间戳绕过缓存
           const resp = await fetch(`./signals.json?t=${Date.now()}`, { cache: 'no-store' });
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const data = await resp.json();
@@ -948,6 +1021,8 @@
         els.inputEntry.value = sig.entry_price ?? '';
         els.inputSl.value = sig.stop_loss ?? '';
         els.inputTp.value = sig.take_profit ?? '';
+        if (els.inputStrategyTag) els.inputStrategyTag.value = `${sig.sector_zh || sig.sector}波段`;
+        if (els.inputPlanNote) els.inputPlanNote.value = `${sig.setup_reason || ''} (模型胜率${sig.win_rate}%)`;
         if (state.direction !== 'long') setDirection('long');
         if (els.activeMcBadge) {
           els.activeMcBadge.textContent = `蒙特卡洛胜率 ${Number(sig.win_rate).toFixed(1)}%`;
@@ -1262,7 +1337,6 @@
           if (gRsk > 0 && gRew > 0) estRR = gRew / gRsk;
         }
 
-        // 优先使用云端蒙特卡洛真实推演胜率，否则使用保本推算胜率
         let estWinRate = 0.50;
         if (Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0) {
           estWinRate = state.selectedSignalWinRate;
@@ -1520,7 +1594,6 @@
           els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-white';
         }
 
-        // 计算并显示扣费后真实数学期望值 (Expected Value)
         if (els.mcEvCard && Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0 && Number.isFinite(m.actualRR)) {
           const wr = state.selectedSignalWinRate;
           const netEvR = wr * m.actualRR - (1 - wr) * 1.0;
@@ -1637,6 +1710,121 @@
         }
         if (persist) savePrefs();
         renderCalculation();
+      }
+
+      // ==================== RECORD PLAN & SETTLE TRADE CLOSING LOOP ====================
+      function recordCurrentPlan() {
+        const m = computePlanMetrics();
+        if (!m.valid) {
+          showToast('请先填写有效的入场价、数量、止损与止盈位');
+          return;
+        }
+        if (m.warning) {
+          showToast(m.warning);
+          return;
+        }
+        const symbol = (els.inputSymbol.value || '').trim().toUpperCase() || '未命名标的';
+        const strategy = (els.inputStrategyTag.value || '').trim();
+        const note = (els.inputPlanNote.value || '').trim();
+        const avgEstFee = (m.feeAtTp + m.feeAtSl) / 2;
+
+        const newTrade = {
+          id: 'tr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          symbol,
+          strategy,
+          direction: state.direction,
+          entry: m.entry,
+          qty: m.qty,
+          leverage: m.leverage,
+          tp: m.tp,
+          sl: m.sl,
+          feeMode: state.feeMode,
+          feeInput: getEffectiveFeeInput(),
+          estFee: Number(avgEstFee.toFixed(2)),
+          plannedRR: Number(m.actualRR.toFixed(2)),
+          plannedNetRisk: Number(m.netRisk.toFixed(2)),
+          plannedNetReward: Number(m.netReward.toFixed(2)),
+          status: 'open',
+          exits: [],
+          exitPrice: null,
+          actualFee: 0,
+          realNetPnl: null,
+          realizedR: null,
+          verdict: '',
+          note,
+          createdAt: new Date().toISOString(),
+          closedAt: null
+        };
+
+        state.trades.unshift(newTrade);
+        saveTrades();
+        renderAllViews();
+        showToast(`已将 ${symbol} 记入历史数据（进行中）`);
+      }
+
+      function openSettleModal(tradeId) {
+        const trade = state.trades.find(t => t.id === tradeId);
+        if (!trade) return;
+        state.settlingTradeId = tradeId;
+        const exitedQty = Array.isArray(trade.exits) ? trade.exits.reduce((s, x) => s + (Number(x.qty) || 0), 0) : 0;
+        const remainQty = Math.max(0, Number((trade.qty - exitedQty).toFixed(6)));
+
+        els.settleTitle.textContent = `平仓结算 · ${trade.symbol}`;
+        els.settleSubtitle.textContent = `${trade.direction === 'long' ? '做多' : '做空'} · 入场 ${fmtPrice(trade.entry)} · 剩余可平 ${remainQty}`;
+        els.settlePrice.value = trade.tp || trade.entry;
+        els.settleQty.value = remainQty;
+        els.settleFee.value = trade.estFee || 0;
+        els.settleVerdict.value = 'correct_plan';
+        els.modalSettle.classList.remove('hidden');
+      }
+
+      function submitSettleTrade() {
+        const trade = state.trades.find(t => t.id === state.settlingTradeId);
+        if (!trade) return;
+        const exitPrice = parseFloat(els.settlePrice.value);
+        const closeQty = parseFloat(els.settleQty.value);
+        const batchFee = parseFloat(els.settleFee.value) || 0;
+        const verdict = els.settleVerdict.value;
+
+        if (!Number.isFinite(exitPrice) || exitPrice <= 0 || !Number.isFinite(closeQty) || closeQty <= 0) {
+          showToast('请输入有效的成交均价与平仓数量');
+          return;
+        }
+
+        if (!Array.isArray(trade.exits)) trade.exits = [];
+        const prevExited = trade.exits.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+        const actualCloseQty = Math.min(closeQty, Math.max(0, trade.qty - prevExited));
+        if (actualCloseQty <= 0) {
+          showToast('该笔交易已全部平仓');
+          return;
+        }
+
+        trade.exits.push({ price: exitPrice, qty: actualCloseQty, fee: batchFee });
+        const totalExited = trade.exits.reduce((s, x) => s + x.qty, 0);
+        const totalFee = trade.exits.reduce((s, x) => s + (x.fee || 0), 0);
+        const weightedExit = trade.exits.reduce((s, x) => s + x.price * x.qty, 0) / totalExited;
+
+        trade.exitPrice = Number(weightedExit.toPrecision(6));
+        trade.actualFee = Number(totalFee.toFixed(2));
+        trade.verdict = verdict;
+
+        if (totalExited >= trade.qty - 1e-6) {
+          trade.status = 'closed';
+          trade.closedAt = new Date().toISOString();
+          const grossPnl = trade.direction === 'long'
+            ? (weightedExit - trade.entry) * trade.qty
+            : (trade.entry - weightedExit) * trade.qty;
+          const netPnl = grossPnl - totalFee;
+          trade.realNetPnl = Number(netPnl.toFixed(2));
+          const riskUnit = Number(trade.plannedNetRisk) > 0 ? Number(trade.plannedNetRisk) : Math.abs(trade.entry - trade.sl) * trade.qty;
+          trade.realizedR = riskUnit > 0 ? Number((netPnl / riskUnit).toFixed(2)) : 0;
+        }
+
+        saveTrades();
+        els.modalSettle.classList.add('hidden');
+        state.settlingTradeId = null;
+        renderAllViews();
+        showToast(trade.status === 'closed' ? `${trade.symbol} 已全部平仓结算` : `${trade.symbol} 已记录部分平仓`);
       }
 
       // ==================== JOURNAL RENDERING ====================
@@ -1813,12 +2001,17 @@
                   }
                   <span class="text-[11px] text-zinc-500 tabular-nums">${dateStr}</span>
                 </div>
-                <div class="text-right">
-                  ${isClosed
-                    ? `<div class="text-base font-bold tabular-nums ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtSigned(pnl)}</div>
-                       <div class="text-[11px] text-zinc-500 tabular-nums">${(t.realizedR || 0) >= 0 ? '+' : ''}${(t.realizedR || 0).toFixed(2)}R</div>`
-                    : `<div class="text-xs font-medium text-zinc-400 tabular-nums">计划 ${(Number(t.plannedRR) || 0).toFixed(2)} : 1</div>`
+                <div class="flex items-center gap-2">
+                  ${!isClosed
+                    ? `<button type="button" data-settle-id="${escapeHtml(t.id)}" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white smooth-transition">平仓结算</button>`
+                    : `<div class="text-right">
+                         <div class="text-base font-bold tabular-nums ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtSigned(pnl)}</div>
+                         <div class="text-[11px] text-zinc-500 tabular-nums">${(t.realizedR || 0) >= 0 ? '+' : ''}${(t.realizedR || 0).toFixed(2)}R</div>
+                       </div>`
                   }
+                  <button type="button" data-del-trade="${escapeHtml(t.id)}" class="p-1.5 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 smooth-transition" title="删除记录">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
                 </div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-2 text-xs pt-1 tabular-nums">
@@ -1854,6 +2047,34 @@
           if (state.cloudSignals[idx]) applyCloudSignal(state.cloudSignals[idx]);
         });
       }
+      if (els.btnRecordPlan) {
+        els.btnRecordPlan.addEventListener('click', recordCurrentPlan);
+      }
+      if (els.journalList) {
+        els.journalList.addEventListener('click', (e) => {
+          const settleBtn = e.target.closest('[data-settle-id]');
+          if (settleBtn) {
+            openSettleModal(settleBtn.getAttribute('data-settle-id'));
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-trade]');
+          if (delBtn) {
+            const tid = delBtn.getAttribute('data-del-trade');
+            els.confirmTitle.textContent = '删除交易记录';
+            els.confirmMessage.textContent = '确定要删除这条记录吗？';
+            state.pendingConfirmAction = () => {
+              state.trades = state.trades.filter(t => t.id !== tid);
+              saveTrades();
+              renderAllViews();
+              showToast('已删除记录');
+            };
+            els.modalConfirm.classList.remove('hidden');
+          }
+        });
+      }
+      if (els.btnCloseSettle) els.btnCloseSettle.addEventListener('click', () => els.modalSettle.classList.add('hidden'));
+      if (els.btnCancelSettle) els.btnCancelSettle.addEventListener('click', () => els.modalSettle.classList.add('hidden'));
+      if (els.btnSubmitSettle) els.btnSubmitSettle.addEventListener('click', submitSettleTrade);
 
       function applyAndSaveRulesFromInputs(showMsg = false) {
         state.rules = {
@@ -2022,6 +2243,8 @@
         els.inputCapital.value = '';
         els.inputRiskPct.value = '';
         els.inputMaxLoss.value = '';
+        if (els.inputStrategyTag) els.inputStrategyTag.value = '';
+        if (els.inputPlanNote) els.inputPlanNote.value = '';
         renderCalculation();
       });
 
@@ -2036,19 +2259,19 @@
         const now = Date.now();
         const demos = [
           {
-            id: 'demo_1', symbol: 'BTC/USDT', strategy: '突破回踩', direction: 'long', entry: 62000, qty: 0.4, leverage: 1, tp: 66500, sl: 60500,
-            feeMode: 'fixed', feeInput: 50, estFee: 50, plannedRR: 2.69, plannedNetRisk: 650, plannedNetReward: 1750,
-            status: 'closed', exits: [{ price: 65500, qty: 0.2, fee: 25 }, { price: 67000, qty: 0.2, fee: 25 }],
-            exitPrice: 66250, actualFee: 50, realNetPnl: 1650, realizedR: 2.54,
-            verdict: 'correct_plan', note: '突破前高回踩确认后入场，分两批止盈。',
+            id: 'demo_1', symbol: 'MSFT', strategy: '信息技术波段', direction: 'long', entry: 420, qty: 10, leverage: 1, tp: 445, sl: 408,
+            feeMode: 'fixed', feeInput: 6, estFee: 6, plannedRR: 1.98, plannedNetRisk: 126, plannedNetReward: 244,
+            status: 'closed', exits: [{ price: 445, qty: 10, fee: 6 }],
+            exitPrice: 445, actualFee: 6, realNetPnl: 244, realizedR: 1.94,
+            verdict: 'correct_plan', note: '回踩50日均线企稳入场，触及止盈条件单。',
             createdAt: new Date(now - 86400000 * 6).toISOString(), closedAt: new Date(now - 86400000 * 5).toISOString()
           },
           {
-            id: 'demo_2', symbol: 'NVDA', strategy: '趋势跟随', direction: 'long', entry: 135, qty: 40, leverage: 1, tp: 148, sl: 130,
-            feeMode: 'fixed', feeInput: 12, estFee: 12, plannedRR: 2.40, plannedNetRisk: 212, plannedNetReward: 508,
-            status: 'closed', exits: [{ price: 130, qty: 40, fee: 12 }],
-            exitPrice: 130, actualFee: 12, realNetPnl: -212, realizedR: -1.0,
-            verdict: 'wrong_sl', note: '大盘回调触发止损，按计划离场。',
+            id: 'demo_2', symbol: 'UNH', strategy: '医疗保健波段', direction: 'long', entry: 510, qty: 6, leverage: 1, tp: 540, sl: 495,
+            feeMode: 'fixed', feeInput: 6, estFee: 6, plannedRR: 1.81, plannedNetRisk: 96, plannedNetReward: 174,
+            status: 'closed', exits: [{ price: 495, qty: 6, fee: 6 }],
+            exitPrice: 495, actualFee: 6, realNetPnl: -96, realizedR: -1.0,
+            verdict: 'wrong_sl', note: '触发 1.8 ATR 止损单，严格执行风控。',
             createdAt: new Date(now - 86400000 * 4).toISOString(), closedAt: new Date(now - 86400000 * 3).toISOString()
           }
         ];
@@ -2101,8 +2324,7 @@
           t.realNetPnl !== null ? t.realNetPnl.toFixed(2) : '', t.realizedR !== null ? t.realizedR.toFixed(2) : '',
           t.verdict ? getVerdictLabel(t.verdict) : '', `"${(t.note || '').replace(/"/g, '""')}"`, t.closedAt || t.createdAt
         ].join(','));
-        const csv = '﻿' + [headers.join(','), ...rows].join('
-');
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

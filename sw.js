@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trading-calc-v25';
+const CACHE_NAME = 'trading-calc-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // signals.json 始终走网络最新数据，不走离线旧缓存
   if (url.pathname.endsWith('signals.json')) return;
 
   event.respondWith(
