@@ -10,7 +10,8 @@ SIMULATIONS = 10000           # 蒙特卡洛模拟次数：10,000 次
 CORR_LOOKBACK = 60            # 个股联动相关性回看窗口：60 个交易日
 BOOTSTRAP_LOOKBACK = 252      # 历史块抽样回看窗口：252 个交易日（约 1 年）
 BLOCK_SIZE = 2                # 块抽样长度：连续 2 个交易日（保留隔夜与次日动量结构）
-MAX_PAIRWISE_CORR = 0.72      # 跨行业个股最大允许相关系数
+MAX_PAIRWISE_CORR = 0.72      # 跨行业个股最大允许全天候相关系数
+MAX_DOWNSIDE_CORR = 0.78      # 大盘下跌日尾部最大允许相关系数
 EARNINGS_BLACKOUT_DAYS = 7    # 财报避雷窗口：未来 7 个交易日内有财报直接剔除
 ATR_PERIOD = 14               # ATR 波动率周期
 STOP_LOSS_ATR_MULT = 1.8      # 止损距离：1.8 倍 ATR
@@ -30,6 +31,20 @@ SECTOR_ZH = {
     "Utilities": "公用事业",
     "Materials": "原材料",
     "Real Estate": "房地产"
+}
+
+SECTOR_ETF = {
+    "Information Technology": "XLK",
+    "Communication Services": "XLC",
+    "Financials": "XLF",
+    "Health Care": "XLV",
+    "Consumer Discretionary": "XLY",
+    "Consumer Staples": "XLP",
+    "Industrials": "XLI",
+    "Energy": "XLE",
+    "Utilities": "XLU",
+    "Materials": "XLB",
+    "Real Estate": "XLRE"
 }
 
 
@@ -167,9 +182,15 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["Return"] = df["Close"].pct_change()
     df["LogReturn"] = np.log(df["Close"] / df["Close"].shift(1))
+    df["Ret20"] = df["Close"].pct_change(20)
     df["SMA20"] = df["Close"].rolling(20).mean()
     df["SMA50"] = df["Close"].rolling(50).mean()
     df["SMA200"] = df["Close"].rolling(200).mean()
+
+    if "Volume" in df.columns:
+        df["VolSMA20"] = df["Volume"].rolling(20).mean()
+    else:
+        df["VolSMA20"] = np.nan
 
     delta = df["Close"].diff()
     gain = delta.clip(lower=0).ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
@@ -183,10 +204,18 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
     df["ATR"] = tr.ewm(alpha=1 / ATR_PERIOD, min_periods=ATR_PERIOD, adjust=False).mean()
 
+    # 记录日内上下影线相对收盘价比例，供蒙特卡洛路径还原日内触损/触盈
+    df["LowToClose"] = (df["Low"] / df["Close"]).clip(upper=1.0)
+    df["HighToClose"] = (df["High"] / df["Close"]).clip(lower=1.0)
+
     return df
 
 
-def evaluate_setup(df: pd.DataFrame) -> tuple[float, str]:
+def evaluate_setup(
+    df: pd.DataFrame,
+    spy_df: pd.DataFrame | None = None,
+    sector_df: pd.DataFrame | None = None
+) -> tuple[float, str]:
     latest = df.iloc[-1]
     prev = df.iloc[-2]
     close = float(latest["Close"])
@@ -198,76 +227,175 @@ def evaluate_setup(df: pd.DataFrame) -> tuple[float, str]:
     if any(pd.isna([sma20, sma50, sma200, rsi, latest["ATR"]])):
         return -1.0, ""
 
-    if rsi < 30.0 and close > float(prev["Close"]):
-        oversold_score = 65.0 + (30.0 - rsi) * 1.5
-        return min(round(oversold_score, 1), 95.0), f"极端超卖止跌 (RSI {rsi:.1f})"
+    vol = float(latest["Volume"]) if "Volume" in df.columns and not pd.isna(latest["Volume"]) else np.nan
+    vol_sma20 = float(latest["VolSMA20"]) if "VolSMA20" in df.columns and not pd.isna(latest["VolSMA20"]) else np.nan
+    has_vol = not pd.isna(vol) and not pd.isna(vol_sma20) and vol_sma20 > 0
 
+    # 分支 A：极端超卖止跌（增加年线护栏 close > sma200 * 0.92，避免接长期熊股飞刀）
+    if rsi < 30.0 and close > float(prev["Close"]):
+        if close <= sma200 * 0.92:
+            return -1.0, ""
+        oversold_score = 60.0 + min((30.0 - rsi) * 1.2, 18.0)
+        vol_tag = ""
+        if has_vol and vol >= vol_sma20 * 1.2:
+            oversold_score += 8.0
+            vol_tag = "+放量"
+        return round(min(oversold_score, 86.0), 1), f"超卖企稳(RSI {rsi:.1f}{vol_tag})"
+
+    # 分支 B：主路径——顺势回踩蓄力（必须站稳 200 日线）
     if close <= sma200:
         return -1.0, ""
 
-    score = 30.0
+    score = 20.0
     tags = ["站稳200日线"]
 
-    if sma50 > sma200:
-        score += 20.0
-        tags.append("50日线高于200日线")
+    # 1. 均线多头排列（最高 +15）
+    if sma20 > sma50 and sma50 > sma200:
+        score += 15.0
+        tags.append("多头排列")
+    elif sma50 > sma200:
+        score += 10.0
+        tags.append("50>200线")
 
-    if 38.0 <= rsi <= 55.0:
-        score += 30.0
+    # 2. RSI 连续打分（围绕 45 中枢形成梯度，最高 +25）
+    if 35.0 <= rsi <= 55.0:
+        rsi_pts = 25.0 - abs(rsi - 45.0) * 0.8
+        score += rsi_pts
         tags.append(f"RSI蓄力({rsi:.1f})")
-    elif 30.0 <= rsi < 38.0:
-        score += 25.0
+    elif 30.0 <= rsi < 35.0:
+        score += 15.0
         tags.append(f"深度回调({rsi:.1f})")
     elif 55.0 < rsi <= 62.0:
-        score += 10.0
+        score += max(4.0, 10.0 - (rsi - 55.0) * 0.8)
 
+    # 3. 均线回踩贴合度（连续梯度，最高 +15）
     dist_20 = (close - sma20) / sma20
     dist_50 = (close - sma50) / sma50
-    if -0.02 <= dist_20 <= 0.025:
-        score += 15.0
+    if -0.015 <= dist_20 <= 0.025:
+        pb_pts = max(6.0, 15.0 - abs(dist_20) * 350.0)
+        score += pb_pts
         tags.append("回踩20日线")
-    elif -0.02 <= dist_50 <= 0.025:
-        score += 15.0
+    elif -0.015 <= dist_50 <= 0.025:
+        pb_pts = max(6.0, 15.0 - abs(dist_50) * 350.0)
+        score += pb_pts
         tags.append("回踩50日线")
 
-    if close > float(prev["Close"]) or close > float(latest["Open"]):
-        score += 5.0
-        tags.append("当日收阳/企稳")
+    # 4. 当日 K 线企稳确认（最高 +8）
+    up_close = close > float(prev["Close"])
+    bull_candle = close > float(latest["Open"])
+    if up_close and bull_candle:
+        score += 8.0
+        tags.append("收阳企稳")
+    elif up_close or bull_candle:
+        score += 4.0
+        tags.append("止跌")
 
-    return round(score, 1), " + ".join(tags)
+    # 5. 量能确认（最高 +7）
+    if has_vol:
+        vol_ratio = vol / vol_sma20
+        if up_close and vol_ratio >= 1.15:
+            score += 7.0
+            tags.append(f"放量({vol_ratio:.1f}x)")
+        elif vol_ratio <= 0.85:
+            score += 4.0
+            tags.append("缩量蓄力")
+
+    # 6. 行业 ETF 与相对强弱 RS 加成（最高 +10）
+    ret20 = float(latest["Ret20"]) if "Ret20" in df.columns and not pd.isna(latest["Ret20"]) else np.nan
+    if not pd.isna(ret20):
+        sec_ret20 = np.nan
+        if sector_df is not None and not sector_df.empty and "Ret20" in sector_df.columns:
+            sec_ret20 = float(sector_df["Ret20"].iloc[-1])
+        spy_ret20 = np.nan
+        if spy_df is not None and not spy_df.empty and "Ret20" in spy_df.columns:
+            spy_ret20 = float(spy_df["Ret20"].iloc[-1])
+
+        if not pd.isna(sec_ret20):
+            rs_vs_sec = ret20 - sec_ret20
+            if rs_vs_sec > 0:
+                score += min(6.0, rs_vs_sec * 100.0)
+                if rs_vs_sec >= 0.02:
+                    tags.append(f"强于板块(+{rs_vs_sec * 100:.1f}%)")
+        elif not pd.isna(spy_ret20):
+            rs_vs_spy = ret20 - spy_ret20
+            if rs_vs_spy > 0:
+                score += min(6.0, rs_vs_spy * 100.0)
+
+        if not pd.isna(sec_ret20) and not pd.isna(spy_ret20):
+            sec_vs_spy = sec_ret20 - spy_ret20
+            if sec_vs_spy > 0:
+                score += min(4.0, sec_vs_spy * 100.0)
+                if sec_vs_spy >= 0.015:
+                    tags.append("领涨板块")
+
+    return round(min(score, 100.0), 1), " + ".join(tags)
 
 
-def filter_correlated_candidates(candidates: list[dict], dfs: dict[str, pd.DataFrame]) -> tuple[list[dict], list[str]]:
+def filter_correlated_candidates(
+    candidates: list[dict],
+    dfs: dict[str, pd.DataFrame],
+    spy_df: pd.DataFrame | None = None
+) -> tuple[list[dict], list[str]]:
     candidates.sort(key=lambda x: x["tech_score"], reverse=True)
     selected = []
     dropped_reasons = []
-    returns_map = {
+
+    returns_60 = {
         c["ticker"]: dfs[c["ticker"]]["LogReturn"].dropna().tail(CORR_LOOKBACK)
         for c in candidates
     }
+    returns_252 = {
+        c["ticker"]: dfs[c["ticker"]]["LogReturn"].dropna().tail(BOOTSTRAP_LOOKBACK)
+        for c in candidates
+    }
+
+    spy_down_dates = None
+    if spy_df is not None and "LogReturn" in spy_df.columns:
+        spy_ret = spy_df["LogReturn"].dropna().tail(BOOTSTRAP_LOOKBACK)
+        down_mask = spy_ret < -0.005
+        if int(down_mask.sum()) >= 20:
+            spy_down_dates = spy_ret.index[down_mask]
 
     for cand in candidates:
         sym = cand["ticker"]
         is_too_correlated = False
         max_corr_seen = 0.0
+        max_down_corr_seen = 0.0
         conflict_sym = ""
+        conflict_type = ""
 
         for chosen in selected:
             chosen_sym = chosen["ticker"]
-            aligned = pd.concat([returns_map[sym], returns_map[chosen_sym]], axis=1).dropna()
+            aligned = pd.concat([returns_60[sym], returns_60[chosen_sym]], axis=1).dropna()
             if len(aligned) >= 30:
                 corr = float(aligned.iloc[:, 0].corr(aligned.iloc[:, 1]))
-                if abs(corr) > max_corr_seen:
-                    max_corr_seen = abs(corr)
-                if corr > MAX_PAIRWISE_CORR:
-                    is_too_correlated = True
-                    conflict_sym = chosen_sym
-                    break
+                if not pd.isna(corr):
+                    max_corr_seen = max(max_corr_seen, abs(corr))
+                    if corr > MAX_PAIRWISE_CORR:
+                        is_too_correlated = True
+                        conflict_sym = chosen_sym
+                        conflict_type = f"全天候相关性 {corr:.2f}"
+                        break
+
+            # 下行尾部相关性检查：大盘下跌日是否高度共振
+            if spy_down_dates is not None:
+                aligned_down = pd.concat([returns_252[sym], returns_252[chosen_sym]], axis=1).dropna()
+                aligned_down = aligned_down.loc[aligned_down.index.isin(spy_down_dates)]
+                if len(aligned_down) >= 18:
+                    down_corr = float(aligned_down.iloc[:, 0].corr(aligned_down.iloc[:, 1]))
+                    if not pd.isna(down_corr):
+                        max_down_corr_seen = max(max_down_corr_seen, down_corr)
+                        if down_corr > MAX_DOWNSIDE_CORR:
+                            is_too_correlated = True
+                            conflict_sym = chosen_sym
+                            conflict_type = f"下跌日尾部相关性 {down_corr:.2f}"
+                            break
 
         if is_too_correlated:
-            dropped_reasons.append(f"{sym}(与{conflict_sym}相关度过高)")
+            dropped_reasons.append(f"{sym}(与{conflict_sym}{conflict_type}过高)")
         else:
             cand["max_pair_corr"] = round(max_corr_seen, 2)
+            cand["max_down_corr"] = round(max_down_corr_seen, 2)
             selected.append(cand)
 
         if len(selected) >= TOP_N_SIGNALS:
@@ -276,18 +404,26 @@ def filter_correlated_candidates(candidates: list[dict], dfs: dict[str, pd.DataF
     return selected, dropped_reasons
 
 
-def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) -> tuple[list[dict], list[str]]:
+def run_joint_monte_carlo(
+    selected: list[dict],
+    dfs: dict[str, pd.DataFrame]
+) -> tuple[list[dict], list[str], dict]:
     n_assets = len(selected)
+    empty_port = {"joint_sl_3plus_prob": 0.0, "portfolio_var95_r": 0.0, "evaluated_count": 0}
     if n_assets == 0:
-        return [], []
+        return [], [], empty_port
 
     tickers = [item["ticker"] for item in selected]
     ret_df = pd.DataFrame({
-        t: dfs[t]["LogReturn"].dropna().tail(BOOTSTRAP_LOOKBACK) for t in tickers
-    }).dropna()
+        t: dfs[t]["LogReturn"] for t in tickers
+    }).tail(BOOTSTRAP_LOOKBACK + 5).dropna().tail(BOOTSTRAP_LOOKBACK)
 
     if len(ret_df) < 40:
-        return [], [f"共同有效历史交易日不足40天({len(ret_df)}天)"]
+        return [], [f"共同有效历史交易日不足40天({len(ret_df)}天)"], empty_port
+
+    common_idx = ret_df.index
+    low_ratio_df = pd.DataFrame({t: dfs[t].loc[common_idx, "LowToClose"] for t in tickers}).fillna(1.0)
+    high_ratio_df = pd.DataFrame({t: dfs[t].loc[common_idx, "HighToClose"] for t in tickers}).fillna(1.0)
 
     col_means = np.mean(ret_df.values, axis=0, keepdims=True)
     demeaned_rets = ret_df.values - 0.5 * col_means
@@ -298,10 +434,15 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
     start_indices = rng.integers(0, n_hist - BLOCK_SIZE + 1, size=(SIMULATIONS, n_blocks))
     offsets = np.arange(BLOCK_SIZE)
     block_indices = (start_indices[:, :, None] + offsets[None, None, :]).reshape(SIMULATIONS, -1)[:, :FORECAST_DAYS]
+
     sampled_log_rets = demeaned_rets[block_indices]
+    sampled_low_ratios = low_ratio_df.values[block_indices]
+    sampled_high_ratios = high_ratio_df.values[block_indices]
 
     final_output = []
     mc_rejected = []
+    qualifying_realized_r = []
+    qualifying_sl_hits = []
 
     for idx, item in enumerate(selected):
         df = dfs[item["ticker"]]
@@ -318,7 +459,11 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
         daily_log_returns = sampled_log_rets[:, :, idx]
         price_paths = entry_price * np.exp(np.cumsum(daily_log_returns, axis=1))
 
-        path_maxs = price_paths.max(axis=1)
+        # 还原真实历史日内最低/最高影线，消除仅用收盘价导致的止损乐观偏差
+        intraday_lows = price_paths * sampled_low_ratios[:, :, idx]
+        intraday_highs = price_paths * sampled_high_ratios[:, :, idx]
+
+        path_maxs = intraday_highs.max(axis=1)
         path_ends = price_paths[:, -1]
 
         upside_65 = float(np.percentile(path_maxs, 65) - entry_price)
@@ -326,8 +471,8 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
         take_profit = round(entry_price + reward_per_share, 2)
         rr_ratio = round(reward_per_share / risk_per_share, 2)
 
-        sl_mask = price_paths <= stop_loss
-        tp_mask = price_paths >= take_profit
+        sl_mask = intraday_lows <= stop_loss
+        tp_mask = intraday_highs >= take_profit
         has_sl = sl_mask.any(axis=1)
         has_tp = tp_mask.any(axis=1)
 
@@ -344,6 +489,9 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
         ev_r = round(float(np.mean(realized_r)), 2)
 
         if win_rate >= 42.0 and ev_r >= 0.05:
+            qualifying_realized_r.append(realized_r)
+            qualifying_sl_hits.append(sl_loss)
+
             sector_en = item["sector"]
             reason = item["setup_reason"]
             if item.get("earnings_unverified"):
@@ -351,12 +499,14 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
 
             earnings_note = "财报日未确认，下单前请人工核对" if item.get("earnings_unverified") else "未来7个交易日内无财报"
             corr_val = item.get("max_pair_corr", 0.0)
+            down_corr_val = item.get("max_down_corr", 0.0)
             why_selected = (
                 f"技术评分 {item['tech_score']}/100（{item['setup_reason']}）；"
-                f"{earnings_note}；与同批标的最高相关性 {corr_val} (≤{MAX_PAIRWISE_CORR})。"
+                f"{earnings_note}；全天候最高相关性 {corr_val} (≤{MAX_PAIRWISE_CORR})，"
+                f"下跌日尾部相关性 {down_corr_val} (≤{MAX_DOWNSIDE_CORR})。"
             )
             why_win_rate = (
-                f"基于该股近{len(ret_df)}个交易日真实2日块抽样10,000次（趋势漂移折半以防过拟合），"
+                f"基于该股近{len(ret_df)}个交易日真实2日块抽样10,000次（含日内高低影线与折半漂移），"
                 f"在 1.8×ATR 止损(${stop_loss})、{rr_ratio}:1 止盈(${take_profit})与10日到期平仓约束下，"
                 f"模拟正收益路径占比 {win_rate}%，单笔期望 +{ev_r}R。"
             )
@@ -377,20 +527,39 @@ def run_joint_monte_carlo(selected: list[dict], dfs: dict[str, pd.DataFrame]) ->
                 "expected_value_r": ev_r,
                 "atr_14": round(atr, 2),
                 "rsi_14": round(rsi, 1),
-                "max_pair_corr": corr_val
+                "max_pair_corr": corr_val,
+                "max_down_corr": down_corr_val
             })
         else:
             mc_rejected.append(f"{item['ticker']}(胜率{win_rate}%, EV {ev_r}R)")
 
+    # 组合级联合压力测试：评估入选标的在同期暴跌中同时触发止损的尾部风险
+    portfolio_stats = dict(empty_port)
+    if qualifying_realized_r:
+        r_mat = np.column_stack(qualifying_realized_r)
+        sl_mat = np.column_stack(qualifying_sl_hits)
+        n_q = r_mat.shape[1]
+        sl_threshold = min(3, n_q) if n_q >= 2 else 1
+        joint_sl_prob = float(np.mean(sl_mat.sum(axis=1) >= sl_threshold) * 100)
+        port_total_r = r_mat.sum(axis=1)
+        var95_r = float(np.percentile(port_total_r, 5))
+        portfolio_stats = {
+            "joint_sl_threshold": sl_threshold,
+            "joint_sl_prob_pct": round(joint_sl_prob, 1),
+            "portfolio_var95_r": round(var95_r, 2),
+            "evaluated_count": n_q,
+        }
+
     final_output.sort(key=lambda x: x["expected_value_r"], reverse=True)
-    return final_output, mc_rejected
+    return final_output, mc_rejected, portfolio_stats
 
 
 def main():
     universe = load_universe()
     all_tickers = [t for tickers in universe.values() for t in tickers]
-    download_tickers = sorted(set(all_tickers + ["SPY", "^VIX"]))
-    print(f"正在拉取 {len(all_tickers)} 只跨行业蓝筹股及 SPY/VIX 最新日线行情...")
+    etf_tickers = list(SECTOR_ETF.values())
+    download_tickers = sorted(set(all_tickers + etf_tickers + ["SPY", "^VIX"]))
+    print(f"正在拉取 {len(all_tickers)} 只跨行业蓝筹股、11 个行业 ETF 及 SPY/VIX 最新日线行情...")
 
     raw_data = yf.download(
         tickers=download_tickers,
@@ -406,6 +575,20 @@ def main():
     regime = assess_market_regime(raw_data, is_multi)
     min_score = regime["min_score"]
 
+    spy_df = None
+    sector_etf_dfs = {}
+    if is_multi:
+        lvl0 = raw_data.columns.get_level_values(0)
+        if "SPY" in lvl0:
+            spy_raw = raw_data["SPY"].dropna(subset=["Close", "High", "Low"])
+            if len(spy_raw) >= 200:
+                spy_df = calculate_indicators(spy_raw)
+        for sec, etf_sym in SECTOR_ETF.items():
+            if etf_sym in lvl0:
+                etf_raw = raw_data[etf_sym].dropna(subset=["Close", "High", "Low"])
+                if len(etf_raw) >= 50:
+                    sector_etf_dfs[sec] = calculate_indicators(etf_raw)
+
     processed_dfs = {}
     sector_winners = []
     earnings_skipped = []
@@ -415,6 +598,7 @@ def main():
     if regime["status"] != "HIGH_RISK":
         for sector, tickers in universe.items():
             sector_cands = []
+            sec_etf_df = sector_etf_dfs.get(sector)
 
             for sym in tickers:
                 try:
@@ -433,7 +617,7 @@ def main():
                     scanned_count += 1
                     df = calculate_indicators(df)
                     processed_dfs[sym] = df
-                    score, reason = evaluate_setup(df)
+                    score, reason = evaluate_setup(df, spy_df=spy_df, sector_df=sec_etf_df)
 
                     if score >= min_score:
                         sector_cands.append({
@@ -458,8 +642,15 @@ def main():
                 sector_winners.append(cand)
                 break
 
-    uncorrelated_top, corr_dropped = filter_correlated_candidates(sector_winners, processed_dfs)
-    final_signals, mc_rejected = run_joint_monte_carlo(uncorrelated_top, processed_dfs)
+    uncorrelated_top, corr_dropped = filter_correlated_candidates(sector_winners, processed_dfs, spy_df=spy_df)
+    final_signals, mc_rejected, portfolio_stats = run_joint_monte_carlo(uncorrelated_top, processed_dfs)
+
+    regime_label = regime["label"]
+    if portfolio_stats.get("evaluated_count", 0) >= 2:
+        k = portfolio_stats["joint_sl_threshold"]
+        p_sl = portfolio_stats["joint_sl_prob_pct"]
+        var95 = portfolio_stats["portfolio_var95_r"]
+        regime_label = f"{regime_label} ｜ 组合压力测试：10日内≥{k}只同时止损概率 {p_sl}%，95%分位风险 {var95}R"
 
     # 生成透明、可追溯的空仓/过滤诊断原因
     empty_reason = ""
@@ -487,9 +678,10 @@ def main():
     payload = {
         "updated_at": now_myt,
         "market_regime": regime["status"],
-        "regime_label": regime["label"],
+        "regime_label": regime_label,
         "scanned_count": scanned_count,
         "tech_passed_count": len(sector_winners),
+        "portfolio_risk": portfolio_stats,
         "empty_reason": empty_reason,
         "horizon_days": FORECAST_DAYS,
         "simulations": SIMULATIONS,
