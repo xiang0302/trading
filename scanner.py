@@ -159,6 +159,9 @@ def assess_market_regime(raw_data: pd.DataFrame, is_multi: bool) -> dict:
                 regime["vix"] = round(float(vix_df["Close"].iloc[-1]), 2)
     except Exception as e:
         print(f"[Regime] 大盘状态读取异常: {e}")
+        regime["status"] = "DATA_ERROR"
+        regime["min_score"] = 999.0
+        regime["label"] = f"数据保护熔断：大盘指标读取异常({e})，已暂停出票"
         return regime
 
     spy_desc = (

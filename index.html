@@ -1167,7 +1167,7 @@
           if (els.signalsRegimeBar) {
             if (state.cloudRegimeLabel) {
               const parts = state.cloudRegimeLabel.split('｜').map(s => s.trim()).filter(Boolean);
-              const regimeColor = data.market_regime === 'HIGH_RISK'
+              const regimeColor = (data.market_regime === 'HIGH_RISK' || data.market_regime === 'DATA_ERROR')
                 ? 'text-rose-300 border-rose-800/60 bg-rose-950/30'
                 : data.market_regime === 'CAUTION'
                   ? 'text-amber-200 border-amber-800/50 bg-amber-950/25'
@@ -2129,10 +2129,15 @@
 
         if (els.mcEvCard && state.selectedSignalObj && Number.isFinite(state.selectedSignalObj.expected_value_r)) {
           const sig = state.selectedSignalObj;
+          const origEntry = Number(sig.entry_price);
+          const origSl = Number(sig.stop_loss);
+          const origTp = Number(sig.take_profit);
+          const origRisk = Math.abs(origEntry - origSl);
+          const tol = Math.max(0.01, origRisk * 0.05);
           const isUnchanged =
-            Math.abs(m.entry - Number(sig.entry_price)) / Math.max(1e-6, Number(sig.entry_price)) <= 0.01 &&
-            Math.abs(m.sl - Number(sig.stop_loss)) / Math.max(1e-6, Number(sig.stop_loss)) <= 0.01 &&
-            Math.abs(m.tp - Number(sig.take_profit)) / Math.max(1e-6, Number(sig.take_profit)) <= 0.01;
+            Math.abs(m.entry - origEntry) <= tol &&
+            Math.abs(m.sl - origSl) <= tol &&
+            Math.abs(m.tp - origTp) <= tol;
           els.mcEvCard.classList.remove('hidden');
           if (isUnchanged) {
             const evR = Number(sig.expected_value_r);

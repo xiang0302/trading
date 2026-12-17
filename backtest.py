@@ -246,45 +246,65 @@ def compute_stats(trades: list[dict]) -> dict:
     }
 
 
-def run_random_baseline(dfs: dict, risk_budget: float, target_count: int, n_trials: int = 5) -> dict:
+def run_random_baseline(dfs: dict, risk_budget: float, target_count: int, strategy_avg_r: float = 0.0, n_trials: int = 500) -> dict:
     """
-    随机对照实验：同一批股票、同样的自然止损止盈与手续费滑点，随机挑选日期买入，
-    用来检验选股信号是否真正跑赢随机运气。
+    随机对照实验（默认 500 轮）：先预计算同一批股票在可行日期上的自然定价交易池，
+    再进行 500 次等笔数随机抽样，输出策略相对随机分布的分位排名（需超过 95% 才具备初步统计显著性）。
     """
     if target_count <= 0 or not dfs:
-        return {"trials": 0, "avg_win_rate_pct": 0.0, "avg_r": 0.0, "avg_profit_factor": 0.0}
+        return {
+            "trials": 0, "pool_size": 0, "avg_win_rate_pct": 0.0,
+            "avg_r": 0.0, "p95_r": 0.0, "strategy_percentile_pct": 0.0, "beats_95pct_random": False
+        }
 
+    # 预计算有效候选交易池（避免 500 轮重复计算滚动窗口，速度提升数十倍）
+    pool_rs = []
+    pool_wins = []
+    rng_pool = np.random.default_rng(seed=2026)
     syms = sorted(dfs.keys())
-    wr_list, r_list, pf_list = [], [], []
-    for seed in range(n_trials):
-        rng = np.random.default_rng(seed=1000 + seed)
-        trial_trades = []
-        attempts = 0
-        max_attempts = target_count * 12
-        while len(trial_trades) < target_count and attempts < max_attempts:
-            attempts += 1
-            sym = syms[int(rng.integers(0, len(syms)))]
-            df = dfs[sym]
-            if len(df) < 220:
-                continue
-            idx = int(rng.integers(200, len(df) - 1))
-            res = simulate_trade(df, idx, risk_budget)
+    sample_cap = max(target_count * 12, 1500)
+    per_sym_step = max(1, (len(syms) * 500) // sample_cap)
+
+    for sym in syms:
+        df = dfs[sym]
+        if len(df) < 220:
+            continue
+        indices = np.arange(200, len(df) - 1, per_sym_step)
+        for idx in indices:
+            res = simulate_trade(df, int(idx), risk_budget)
             if res is not None:
-                trial_trades.append(res)
-        st = compute_stats(trial_trades)
-        if st.get("count", 0) > 0:
-            wr_list.append(st["win_rate_pct"])
-            r_list.append(st["avg_r"])
-            pf_val = st["profit_factor"]
-            if np.isfinite(pf_val):
-                pf_list.append(pf_val)
+                pool_rs.append(res["realized_r"])
+                pool_wins.append(1.0 if res["net_pnl"] > 0 else 0.0)
+
+    if len(pool_rs) < max(20, target_count):
+        return {
+            "trials": 0, "pool_size": len(pool_rs), "avg_win_rate_pct": 0.0,
+            "avg_r": 0.0, "p95_r": 0.0, "strategy_percentile_pct": 0.0, "beats_95pct_random": False
+        }
+
+    pool_rs_arr = np.array(pool_rs, dtype=float)
+    pool_wins_arr = np.array(pool_wins, dtype=float)
+    n_pool = len(pool_rs_arr)
+
+    trial_avg_rs = np.empty(n_trials, dtype=float)
+    trial_wrs = np.empty(n_trials, dtype=float)
+    for t in range(n_trials):
+        picks = rng_pool.choice(n_pool, size=target_count, replace=False)
+        trial_avg_rs[t] = float(np.mean(pool_rs_arr[picks]))
+        trial_wrs[t] = float(np.mean(pool_wins_arr[picks]) * 100.0)
+
+    p95_r = float(np.percentile(trial_avg_rs, 95))
+    pct_rank = float(np.mean(trial_avg_rs < strategy_avg_r) * 100.0)
 
     return {
         "trials": n_trials,
+        "pool_size": n_pool,
         "target_trades_per_trial": target_count,
-        "avg_win_rate_pct": round(float(np.mean(wr_list)), 1) if wr_list else 0.0,
-        "avg_r": round(float(np.mean(r_list)), 3) if r_list else 0.0,
-        "avg_profit_factor": round(float(np.mean(pf_list)), 2) if pf_list else 0.0,
+        "avg_win_rate_pct": round(float(np.mean(trial_wrs)), 1),
+        "avg_r": round(float(np.mean(trial_avg_rs)), 3),
+        "p95_r": round(p95_r, 3),
+        "strategy_percentile_pct": round(pct_rank, 1),
+        "beats_95pct_random": bool(strategy_avg_r > p95_r),
     }
 
 
@@ -409,7 +429,7 @@ def main():
     overall = compute_stats(executed_trades)
     bull_stats = compute_stats([t for t in executed_trades if t["spy_bull"]])
     bear_stats = compute_stats([t for t in executed_trades if not t["spy_bull"]])
-    baseline = run_random_baseline(dfs, risk_budget, overall.get("count", 0), n_trials=5)
+    baseline = run_random_baseline(dfs, risk_budget, overall.get("count", 0), strategy_avg_r=overall.get("avg_r", 0.0), n_trials=500)
     alpha_r = round(overall.get("avg_r", 0.0) - baseline.get("avg_r", 0.0), 3)
 
     myt_tz = timezone(timedelta(hours=8))
@@ -446,7 +466,7 @@ def main():
     print("---------------------------------------------------------------------")
     print(f"[大盘多头 SPY>SMA200] 笔数: {bull_stats.get('count', 0)} | 胜率: {bull_stats.get('win_rate_pct', 0)}% | 均值: {bull_stats.get('avg_r', 0)}R")
     print(f"[大盘空头 SPY<=SMA200] 笔数: {bear_stats.get('count', 0)} | 胜率: {bear_stats.get('win_rate_pct', 0)}% | 均值: {bear_stats.get('avg_r', 0)}R")
-    print(f"[随机日期对照基准 x5] 均胜率: {baseline.get('avg_win_rate_pct', 0)}% | 均值: {baseline.get('avg_r', 0)}R | PF: {baseline.get('avg_profit_factor', 0)} | 相对超额: {alpha_r:+}R")
+    print(f"[随机对照基准 x{baseline.get('trials', 0)}] 均胜率: {baseline.get('avg_win_rate_pct', 0)}% | 均值: {baseline.get('avg_r', 0)}R | 95%分位: {baseline.get('p95_r', 0)}R | 策略分位: {baseline.get('strategy_percentile_pct', 0)}% | 显著胜出: {'是' if baseline.get('beats_95pct_random') else '否'}")
     print("=====================================================================")
     print("明细已保存至 backtest_report.json")
 
