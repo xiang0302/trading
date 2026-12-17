@@ -404,6 +404,74 @@ def filter_correlated_candidates(
     return selected, dropped_reasons
 
 
+def build_correlation_matrix(
+    tickers: list[str],
+    dfs: dict[str, pd.DataFrame],
+    spy_df: pd.DataFrame | None = None
+) -> dict:
+    if not tickers:
+        return {"tickers": [], "all_weather": [], "downside": [], "spy_corr": {}}
+
+    ret60 = {t: dfs[t]["LogReturn"].dropna().tail(CORR_LOOKBACK) for t in tickers if t in dfs}
+    ret252 = {t: dfs[t]["LogReturn"].dropna().tail(BOOTSTRAP_LOOKBACK) for t in tickers if t in dfs}
+
+    spy_ret60 = spy_df["LogReturn"].dropna().tail(CORR_LOOKBACK) if (spy_df is not None and "LogReturn" in spy_df.columns) else None
+    spy_down_dates = None
+    if spy_df is not None and "LogReturn" in spy_df.columns:
+        spy_r = spy_df["LogReturn"].dropna().tail(BOOTSTRAP_LOOKBACK)
+        mask = spy_r < -0.005
+        if int(mask.sum()) >= 20:
+            spy_down_dates = spy_r.index[mask]
+
+    all_mat = []
+    down_mat = []
+    spy_corr = {}
+
+    for t1 in tickers:
+        if spy_ret60 is not None and t1 in ret60:
+            al_spy = pd.concat([ret60[t1], spy_ret60], axis=1).dropna()
+            if len(al_spy) >= 30:
+                c = float(al_spy.iloc[:, 0].corr(al_spy.iloc[:, 1]))
+                spy_corr[t1] = round(0.0 if pd.isna(c) else c, 2)
+            else:
+                spy_corr[t1] = 0.0
+
+        row_all = []
+        row_down = []
+        for t2 in tickers:
+            if t1 == t2:
+                row_all.append(1.0)
+                row_down.append(1.0)
+                continue
+            al = pd.concat([ret60[t1], ret60[t2]], axis=1).dropna()
+            if len(al) >= 30:
+                c = float(al.iloc[:, 0].corr(al.iloc[:, 1]))
+                row_all.append(round(0.0 if pd.isna(c) else c, 2))
+            else:
+                row_all.append(0.0)
+
+            if spy_down_dates is not None:
+                ald = pd.concat([ret252[t1], ret252[t2]], axis=1).dropna()
+                ald = ald.loc[ald.index.isin(spy_down_dates)]
+                if len(ald) >= 18:
+                    cd = float(ald.iloc[:, 0].corr(ald.iloc[:, 1]))
+                    row_down.append(round(0.0 if pd.isna(cd) else cd, 2))
+                else:
+                    row_down.append(row_all[-1])
+            else:
+                row_down.append(row_all[-1])
+
+        all_mat.append(row_all)
+        down_mat.append(row_down)
+
+    return {
+        "tickers": tickers,
+        "all_weather": all_mat,
+        "downside": down_mat,
+        "spy_corr": spy_corr
+    }
+
+
 def run_joint_monte_carlo(
     selected: list[dict],
     dfs: dict[str, pd.DataFrame]
@@ -511,6 +579,33 @@ def run_joint_monte_carlo(
                 f"模拟正收益路径占比 {win_rate}%，单笔期望 +{ev_r}R。"
             )
 
+            # 生成轻量化蒙特卡洛场景图数据（分位带 + 12条典型路径 + 4类结局占比）
+            paths_with_entry = np.column_stack([np.full((SIMULATIONS, 1), entry_price), price_paths])
+            pcts = np.percentile(paths_with_entry, [10, 25, 50, 75, 90], axis=0)
+            sample_indices = np.linspace(0, SIMULATIONS - 1, 12, dtype=int)
+            sample_paths = [
+                [round(float(v), 2) for v in paths_with_entry[si]]
+                for si in sample_indices
+            ]
+            neither = ~(tp_win | sl_loss)
+            time_win = neither & (end_r > 0)
+            time_loss = neither & (end_r <= 0)
+            mc_chart = {
+                "days": list(range(FORECAST_DAYS + 1)),
+                "p10": [round(float(v), 2) for v in pcts[0]],
+                "p25": [round(float(v), 2) for v in pcts[1]],
+                "p50": [round(float(v), 2) for v in pcts[2]],
+                "p75": [round(float(v), 2) for v in pcts[3]],
+                "p90": [round(float(v), 2) for v in pcts[4]],
+                "sample_paths": sample_paths,
+                "outcomes": {
+                    "tp_pct": round(float(np.mean(tp_win) * 100), 1),
+                    "sl_pct": round(float(np.mean(sl_loss) * 100), 1),
+                    "time_win_pct": round(float(np.mean(time_win) * 100), 1),
+                    "time_loss_pct": round(float(np.mean(time_loss) * 100), 1)
+                }
+            }
+
             final_output.append({
                 "ticker": item["ticker"],
                 "sector": sector_en,
@@ -528,7 +623,8 @@ def run_joint_monte_carlo(
                 "atr_14": round(atr, 2),
                 "rsi_14": round(rsi, 1),
                 "max_pair_corr": corr_val,
-                "max_down_corr": down_corr_val
+                "max_down_corr": down_corr_val,
+                "mc_chart": mc_chart
             })
         else:
             mc_rejected.append(f"{item['ticker']}(胜率{win_rate}%, EV {ev_r}R)")
@@ -644,6 +740,8 @@ def main():
 
     uncorrelated_top, corr_dropped = filter_correlated_candidates(sector_winners, processed_dfs, spy_df=spy_df)
     final_signals, mc_rejected, portfolio_stats = run_joint_monte_carlo(uncorrelated_top, processed_dfs)
+    final_tickers = [s["ticker"] for s in final_signals]
+    correlation_matrix = build_correlation_matrix(final_tickers, processed_dfs, spy_df=spy_df)
 
     regime_label = regime["label"]
     if portfolio_stats.get("evaluated_count", 0) >= 2:
@@ -682,6 +780,7 @@ def main():
         "scanned_count": scanned_count,
         "tech_passed_count": len(sector_winners),
         "portfolio_risk": portfolio_stats,
+        "correlation_matrix": correlation_matrix,
         "empty_reason": empty_reason,
         "horizon_days": FORECAST_DAYS,
         "simulations": SIMULATIONS,

@@ -81,8 +81,34 @@
           <div id="signals-regime-bar" class="hidden text-[11px] text-zinc-300 bg-zinc-900/70 border border-zinc-800/80 rounded-lg px-2.5 py-1.5"></div>
 
           <!-- Horizontal Scrollable Signal Cards -->
-          <div id="signals-cards-wrap" class="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+          <div id="signals-cards-wrap" class="flex items-stretch gap-3 overflow-x-auto pb-1.5 snap-x snap-mandatory no-scrollbar">
             <div class="text-xs text-zinc-500 py-3">正在加载云端精选蓝筹信号...</div>
+          </div>
+          <div id="signals-scroll-hint" class="hidden text-[10px] text-zinc-500 flex items-center justify-between pt-0.5">
+            <span>左右滑动查看全部候选，点击卡片自动填入下方参数与完整理由</span>
+            <span id="signals-count-badge" class="tabular-nums text-zinc-400"></span>
+          </div>
+
+          <!-- Inter-Stock Correlation Matrix Panel -->
+          <div id="corr-matrix-panel" class="hidden pt-2.5 border-t border-zinc-800/80 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="grid-3x3" class="w-3.5 h-3.5 text-zinc-400"></i>
+                <span class="text-xs font-semibold text-zinc-200">候选股联动关系（是否会相互拖累）</span>
+              </div>
+              <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-md border border-zinc-800">
+                <button id="btn-corr-all" type="button" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white smooth-transition">全天候 (60日)</button>
+                <button id="btn-corr-down" type="button" class="px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400 hover:text-white smooth-transition">下跌共振 (SPY&lt;-0.5%)</button>
+              </div>
+            </div>
+            <div id="corr-matrix-wrap" class="overflow-x-auto no-scrollbar"></div>
+            <div id="corr-spy-row" class="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400"></div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-500">
+              <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-sm bg-emerald-500/40 inline-block"></i>≤0.25 独立性强</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-sm bg-sky-500/35 inline-block"></i>0.26–0.49 低中相关</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-sm bg-amber-500/40 inline-block"></i>0.50–0.65 中高相关</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-sm bg-rose-500/45 inline-block"></i>&gt;0.65 高度共振</span>
+            </div>
           </div>
         </div>
 
@@ -333,20 +359,34 @@
               </div>
 
               <!-- Expected Value (EV) Box when Monte Carlo Signal is Active -->
-              <div id="mc-ev-card" class="hidden p-3 rounded-lg bg-emerald-950/30 border border-emerald-800/60 space-y-2">
-                <div class="flex items-center justify-between gap-3">
-                  <div>
-                    <span class="text-[11px] text-emerald-300/90 block">云端蒙特卡洛 10日数学期望值 (EV)</span>
+              <div id="mc-ev-card" class="hidden p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-800/50 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <span class="text-xs font-semibold text-emerald-300 block">云端蒙特卡洛 · 10日数学期望 (EV)</span>
                     <span id="mc-ev-detail" class="text-[11px] text-zinc-400 tabular-nums mt-0.5 block">基于 10,000 次跨股联动路径推演</span>
                   </div>
                   <div class="text-right shrink-0">
-                    <span id="mc-ev-val" class="text-lg font-bold tabular-nums text-emerald-400">--</span>
-                    <span id="mc-ev-amt" class="text-[11px] text-zinc-400 tabular-nums block">--</span>
+                    <span id="mc-ev-val" class="text-xl font-bold tabular-nums text-emerald-400 leading-none">--</span>
+                    <span id="mc-ev-amt" class="text-[11px] text-zinc-300 tabular-nums mt-1 block">--</span>
                   </div>
                 </div>
-                <div id="mc-reason-box" class="hidden pt-2 border-t border-emerald-800/40 space-y-1 text-[11px] leading-relaxed text-zinc-300">
-                  <div id="mc-why-selected"></div>
-                  <div id="mc-why-winrate" class="text-zinc-400"></div>
+                <div id="mc-reason-box" class="hidden pt-2.5 border-t border-emerald-800/40 space-y-2.5 text-[11px] leading-relaxed">
+                  <div id="mc-reason-pills" class="flex flex-wrap gap-1.5"></div>
+                  <div id="mc-why-selected" class="p-2.5 rounded-lg bg-zinc-950/60 border border-zinc-800/80 text-zinc-200 break-words whitespace-normal"></div>
+                  <div id="mc-why-winrate" class="p-2.5 rounded-lg bg-zinc-950/60 border border-zinc-800/80 text-zinc-300 break-words whitespace-normal"></div>
+                </div>
+                <div id="mc-chart-section" class="hidden pt-2.5 border-t border-emerald-800/40 space-y-2">
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-semibold text-zinc-200">10日蒙特卡洛路径推演图</span>
+                    <span class="text-[10px] text-zinc-400">中位线 + P10–P90 置信带 + 12条抽样路径</span>
+                  </div>
+                  <div class="relative h-48 sm:h-52 w-full rounded-lg bg-zinc-950/70 border border-zinc-800/80 p-2">
+                    <canvas id="mc-scenario-chart"></canvas>
+                  </div>
+                  <div id="mc-outcome-pills" class="grid grid-cols-4 gap-1.5 text-center text-[10px] tabular-nums"></div>
+                </div>
+                <div id="mc-chart-missing-hint" class="hidden pt-2 border-t border-emerald-800/40 text-[10px] text-zinc-400">
+                  点击顶部「云端重扫」生成新版数据后，此处将显示 10 日蒙特卡洛场景推演图。
                 </div>
               </div>
 
@@ -790,6 +830,9 @@
         cloudSignals: [],
         cloudRegimeLabel: '',
         cloudEmptyReason: '',
+        cloudCorrMatrix: null,
+        corrMode: 'all',
+        mcChartInstance: null,
         selectedSignalWinRate: null,
         selectedSignalObj: null
       };
@@ -814,14 +857,26 @@
         ruleGhToken: document.getElementById('rule-gh-token'),
         ghTokenStatus: document.getElementById('gh-token-status'),
         signalsCardsWrap: document.getElementById('signals-cards-wrap'),
+        signalsScrollHint: document.getElementById('signals-scroll-hint'),
+        signalsCountBadge: document.getElementById('signals-count-badge'),
         activeMcBadge: document.getElementById('active-mc-badge'),
         mcEvCard: document.getElementById('mc-ev-card'),
         mcEvDetail: document.getElementById('mc-ev-detail'),
         mcEvVal: document.getElementById('mc-ev-val'),
         mcEvAmt: document.getElementById('mc-ev-amt'),
         mcReasonBox: document.getElementById('mc-reason-box'),
+        mcReasonPills: document.getElementById('mc-reason-pills'),
         mcWhySelected: document.getElementById('mc-why-selected'),
         mcWhyWinrate: document.getElementById('mc-why-winrate'),
+        mcChartSection: document.getElementById('mc-chart-section'),
+        mcScenarioCanvas: document.getElementById('mc-scenario-chart'),
+        mcOutcomePills: document.getElementById('mc-outcome-pills'),
+        mcChartMissingHint: document.getElementById('mc-chart-missing-hint'),
+        corrMatrixPanel: document.getElementById('corr-matrix-panel'),
+        corrMatrixWrap: document.getElementById('corr-matrix-wrap'),
+        corrSpyRow: document.getElementById('corr-spy-row'),
+        btnCorrAll: document.getElementById('btn-corr-all'),
+        btnCorrDown: document.getElementById('btn-corr-down'),
 
         // Calculator
         inputSymbol: document.getElementById('input-symbol'),
@@ -1105,18 +1160,31 @@
           state.cloudSignals = Array.isArray(data.signals) ? data.signals : [];
           state.cloudRegimeLabel = data.regime_label || '';
           state.cloudEmptyReason = data.empty_reason || '';
+          state.cloudCorrMatrix = data.correlation_matrix || null;
           const timeLabel = data.updated_at ? `更新于 ${data.updated_at}` : '已同步最新扫描结果';
           if (els.signalsUpdatedAt) els.signalsUpdatedAt.textContent = timeLabel;
           if (els.signalsUpdatedMobile) els.signalsUpdatedMobile.textContent = timeLabel;
           if (els.signalsRegimeBar) {
             if (state.cloudRegimeLabel) {
-              els.signalsRegimeBar.textContent = `大盘环境：${state.cloudRegimeLabel}`;
+              const parts = state.cloudRegimeLabel.split('｜').map(s => s.trim()).filter(Boolean);
+              const regimeColor = data.market_regime === 'HIGH_RISK'
+                ? 'text-rose-300 border-rose-800/60 bg-rose-950/30'
+                : data.market_regime === 'CAUTION'
+                  ? 'text-amber-200 border-amber-800/50 bg-amber-950/25'
+                  : 'text-emerald-200 border-emerald-800/50 bg-emerald-950/25';
+              els.signalsRegimeBar.className = `text-[11px] leading-relaxed rounded-lg border px-3 py-2 space-y-1 ${regimeColor}`;
+              els.signalsRegimeBar.innerHTML = parts.map((p, i) =>
+                i === 0
+                  ? `<div class="break-words"><strong class="font-semibold">大盘环境：</strong>${escapeHtml(p)}</div>`
+                  : `<div class="text-zinc-300 break-words pt-1 border-t border-white/10">${escapeHtml(p)}</div>`
+              ).join('');
               els.signalsRegimeBar.classList.remove('hidden');
             } else {
               els.signalsRegimeBar.classList.add('hidden');
             }
           }
           renderSignalCards();
+          renderCorrelationMatrix();
           if (showNotify) showToast('已刷新云端跨行业蓝筹信号');
         } catch (err) {
           if (els.signalsCardsWrap) {
@@ -1129,46 +1197,273 @@
         }
       }
 
+      function getCorrCellStyle(val, isDiag) {
+        if (isDiag) return 'bg-zinc-800/70 text-zinc-500';
+        const absV = Math.abs(val);
+        if (val > 0.65) return 'bg-rose-500/40 text-rose-100 font-bold';
+        if (val >= 0.50) return 'bg-amber-500/35 text-amber-100 font-semibold';
+        if (val >= 0.26) return 'bg-sky-500/30 text-sky-100';
+        return 'bg-emerald-500/30 text-emerald-100';
+      }
+
+      function renderCorrelationMatrix() {
+        if (!els.corrMatrixPanel || !els.corrMatrixWrap) return;
+        const cm = state.cloudCorrMatrix;
+        if (!cm || !Array.isArray(cm.tickers) || cm.tickers.length < 2) {
+          els.corrMatrixPanel.classList.add('hidden');
+          return;
+        }
+        els.corrMatrixPanel.classList.remove('hidden');
+        const isDown = state.corrMode === 'down';
+        if (els.btnCorrAll && els.btnCorrDown) {
+          els.btnCorrAll.className = !isDown
+            ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white smooth-transition'
+            : 'px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400 hover:text-white smooth-transition';
+          els.btnCorrDown.className = isDown
+            ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white smooth-transition'
+            : 'px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400 hover:text-white smooth-transition';
+        }
+
+        const tickers = cm.tickers;
+        const mat = (isDown && Array.isArray(cm.downside) && cm.downside.length === tickers.length)
+          ? cm.downside
+          : cm.all_weather;
+
+        if (!Array.isArray(mat) || mat.length !== tickers.length) {
+          els.corrMatrixWrap.innerHTML = '<div class="text-[11px] text-zinc-500">暂无相关性数据</div>';
+          return;
+        }
+
+        const headerCols = tickers.map(t => `<th class="px-2 py-1 text-[10px] font-semibold text-zinc-300 text-center">${escapeHtml(t)}</th>`).join('');
+        const bodyRows = tickers.map((rowT, i) => {
+          const cells = tickers.map((colT, j) => {
+            const v = Number((mat[i] && mat[i][j]) ?? 0);
+            const cls = getCorrCellStyle(v, i === j);
+            return `<td class="px-2 py-1 text-[10px] tabular-nums text-center rounded ${cls}">${v.toFixed(2)}</td>`;
+          }).join('');
+          return `<tr><th class="pr-2 py-1 text-[10px] font-semibold text-zinc-300 text-left whitespace-nowrap">${escapeHtml(rowT)}</th>${cells}</tr>`;
+        }).join('');
+
+        els.corrMatrixWrap.innerHTML = `<table class="w-full border-separate border-spacing-1"><thead><tr><th></th>${headerCols}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+
+        if (els.corrSpyRow && cm.spy_corr && typeof cm.spy_corr === 'object') {
+          const items = tickers.map(t => {
+            const sc = cm.spy_corr[t];
+            if (sc === undefined) return '';
+            const num = Number(sc);
+            const cls = num > 0.65 ? 'text-rose-300' : num >= 0.45 ? 'text-amber-300' : 'text-emerald-300';
+            return `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 tabular-nums">${escapeHtml(t)} <strong class="${cls}">${num.toFixed(2)}</strong></span>`;
+          }).filter(Boolean).join('');
+          els.corrSpyRow.innerHTML = items
+            ? `<span class="text-zinc-500 font-medium">与大盘 SPY 联动度:</span>${items}`
+            : '';
+        }
+      }
+
+      function renderMonteCarloChart(sig) {
+        if (!els.mcChartSection || !els.mcScenarioCanvas) return;
+        if (state.mcChartInstance) {
+          state.mcChartInstance.destroy();
+          state.mcChartInstance = null;
+        }
+        const mc = sig && sig.mc_chart;
+        if (!mc || !Array.isArray(mc.days) || !Array.isArray(mc.p50) || mc.days.length < 2) {
+          els.mcChartSection.classList.add('hidden');
+          if (els.mcChartMissingHint) els.mcChartMissingHint.classList.toggle('hidden', !sig);
+          return;
+        }
+        if (els.mcChartMissingHint) els.mcChartMissingHint.classList.add('hidden');
+        els.mcChartSection.classList.remove('hidden');
+
+        const labels = mc.days.map(d => d === 0 ? '入场' : `D${d}`);
+        const tpLine = mc.days.map(() => Number(sig.take_profit));
+        const slLine = mc.days.map(() => Number(sig.stop_loss));
+
+        const datasets = [];
+        // 12条抽样路径
+        if (Array.isArray(mc.sample_paths)) {
+          mc.sample_paths.forEach((path) => {
+            datasets.push({
+              label: '_sample',
+              data: path,
+              borderColor: 'rgba(161, 161, 170, 0.22)',
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: false,
+              tension: 0.15
+            });
+          });
+        }
+        // P10-P90 置信带
+        datasets.push({
+          label: 'P90',
+          data: mc.p90,
+          borderColor: 'rgba(16, 185, 129, 0.25)',
+          borderWidth: 1,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.2
+        });
+        datasets.push({
+          label: 'P10',
+          data: mc.p10,
+          borderColor: 'rgba(244, 63, 94, 0.25)',
+          borderWidth: 1,
+          pointRadius: 0,
+          fill: '-1',
+          backgroundColor: 'rgba(16, 185, 129, 0.08)',
+          tension: 0.2
+        });
+        // P25-P75 核心带
+        datasets.push({
+          label: 'P75',
+          data: mc.p75,
+          borderColor: 'transparent',
+          pointRadius: 0,
+          fill: false,
+          tension: 0.2
+        });
+        datasets.push({
+          label: 'P25',
+          data: mc.p25,
+          borderColor: 'transparent',
+          pointRadius: 0,
+          fill: '-1',
+          backgroundColor: 'rgba(16, 185, 129, 0.14)',
+          tension: 0.2
+        });
+        // P50 中位线
+        datasets.push({
+          label: '中位路径(P50)',
+          data: mc.p50,
+          borderColor: '#34D399',
+          borderWidth: 2,
+          pointRadius: 2,
+          fill: false,
+          tension: 0.2
+        });
+        // 止盈与止损参考线
+        datasets.push({
+          label: '止盈位',
+          data: tpLine,
+          borderColor: '#10B981',
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          fill: false
+        });
+        datasets.push({
+          label: '止损位',
+          data: slLine,
+          borderColor: '#F43F5E',
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          fill: false
+        });
+
+        const ctx = els.mcScenarioCanvas.getContext('2d');
+        state.mcChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 250 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                filter: (item) => item.dataset.label && !item.dataset.label.startsWith('_')
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#71717A', font: { size: 10 } } },
+              y: { grid: { color: 'rgba(39, 39, 42, 0.7)' }, ticks: { color: '#A1A1AA', font: { size: 10 } } }
+            }
+          }
+        });
+
+        if (els.mcOutcomePills && mc.outcomes) {
+          const o = mc.outcomes;
+          els.mcOutcomePills.innerHTML = `
+            <div class="p-1.5 rounded bg-emerald-950/50 border border-emerald-800/50"><span class="text-zinc-400 block">先到止盈</span><strong class="text-emerald-400">${Number(o.tp_pct).toFixed(1)}%</strong></div>
+            <div class="p-1.5 rounded bg-emerald-950/25 border border-zinc-800"><span class="text-zinc-400 block">到期盈利</span><strong class="text-emerald-300">${Number(o.time_win_pct).toFixed(1)}%</strong></div>
+            <div class="p-1.5 rounded bg-rose-950/25 border border-zinc-800"><span class="text-zinc-400 block">到期亏损</span><strong class="text-rose-300">${Number(o.time_loss_pct).toFixed(1)}%</strong></div>
+            <div class="p-1.5 rounded bg-rose-950/50 border border-rose-800/50"><span class="text-zinc-400 block">先到止损</span><strong class="text-rose-400">${Number(o.sl_pct).toFixed(1)}%</strong></div>
+          `;
+        }
+      }
+
       function renderSignalCards() {
         if (!els.signalsCardsWrap) return;
         if (!state.cloudSignals || state.cloudSignals.length === 0) {
+          if (els.signalsScrollHint) els.signalsScrollHint.classList.add('hidden');
           const reasonMsg = state.cloudEmptyReason || '今日大盘处于高波动或暂无符合期望值门槛的跨行业蓝筹波段机会，建议空仓观望。';
           els.signalsCardsWrap.innerHTML = `
-            <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-300 leading-relaxed">
+            <div class="w-full py-2.5 px-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-300 leading-relaxed break-words">
               <strong class="text-amber-400">今日空仓原因：</strong>${escapeHtml(reasonMsg)}
             </div>
           `;
           return;
         }
 
+        if (els.signalsScrollHint) els.signalsScrollHint.classList.remove('hidden');
+        if (els.signalsCountBadge) els.signalsCountBadge.textContent = `共 ${state.cloudSignals.length} 只`;
+
+        const activeTicker = state.selectedSignalObj ? state.selectedSignalObj.ticker : '';
         els.signalsCardsWrap.innerHTML = state.cloudSignals.map((sig, idx) => {
           const sectorLabel = sig.sector_zh || sig.sector || '蓝筹';
           const rr = Number(sig.reward_risk_ratio || 0).toFixed(2);
           const wr = Number(sig.win_rate || 0).toFixed(1);
           const ev = Number(sig.expected_value_r || 0).toFixed(2);
+          const techScore = sig.tech_score !== undefined ? Number(sig.tech_score).toFixed(1) : '--';
+          const isActive = activeTicker && activeTicker === sig.ticker;
+          const borderCls = isActive
+            ? 'border-emerald-500 ring-1 ring-emerald-500/40 bg-emerald-950/20'
+            : 'border-zinc-800 hover:border-emerald-500/50 bg-zinc-900/90 hover:bg-zinc-800/80';
+
+          const rawReason = String(sig.setup_reason || '顺势回踩蓄力');
+          const reasonTags = rawReason.split('+').map(s => s.trim()).filter(Boolean);
+          const tagsHtml = reasonTags.map(tag =>
+            `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 border border-zinc-700/60 text-[10px] leading-tight text-zinc-200 whitespace-normal break-words">${escapeHtml(tag)}</span>`
+          ).join('');
+
           return `
             <button type="button" data-signal-idx="${idx}"
-              class="shrink-0 w-56 sm:w-60 p-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-emerald-500/50 text-left smooth-transition space-y-2 group">
-              <div class="flex items-center justify-between gap-1.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-sm font-bold text-white group-hover:text-emerald-400 smooth-transition">${escapeHtml(sig.ticker)}</span>
-                  <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-medium text-zinc-300">${escapeHtml(sectorLabel)}</span>
+              class="snap-start shrink-0 w-[268px] sm:w-[292px] p-3.5 rounded-xl border text-left smooth-transition flex flex-col justify-between gap-2.5 group ${borderCls}">
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${idx < 3 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}">#${idx + 1}</span>
+                    <span class="text-sm font-bold text-white group-hover:text-emerald-400 smooth-transition">${escapeHtml(sig.ticker)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-medium text-zinc-300">${escapeHtml(sectorLabel)}</span>
+                  </div>
+                  <span class="shrink-0 px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-700/50 text-[11px] font-bold tabular-nums text-emerald-400">+${ev}R</span>
                 </div>
-                <span class="text-[11px] font-bold tabular-nums text-emerald-400">+${ev}R</span>
+
+                <div class="space-y-1">
+                  <span class="text-[10px] font-medium text-zinc-500 block">入选理由（完整展示）</span>
+                  <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+                </div>
               </div>
-              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(sig.setup_reason || '顺势回踩蓄力')}</div>
-              <div class="grid grid-cols-3 gap-1 pt-1 border-t border-zinc-800/80 text-[10px] tabular-nums">
+
+              <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-zinc-800/80 text-[10px] tabular-nums">
                 <div>
                   <span class="text-zinc-500 block">胜率</span>
-                  <strong class="text-white font-semibold">${wr}%</strong>
+                  <strong class="text-white text-[11px] font-semibold">${wr}%</strong>
                 </div>
                 <div>
                   <span class="text-zinc-500 block">盈亏比</span>
-                  <strong class="text-emerald-400 font-semibold">${rr}:1</strong>
+                  <strong class="text-emerald-400 text-[11px] font-semibold">${rr}:1</strong>
                 </div>
                 <div>
-                  <span class="text-zinc-500 block">入场价</span>
-                  <strong class="text-zinc-200 font-semibold">${fmtPrice(sig.entry_price)}</strong>
+                  <span class="text-zinc-500 block">入场</span>
+                  <strong class="text-zinc-200 text-[11px] font-semibold">${fmtPrice(sig.entry_price)}</strong>
+                </div>
+                <div>
+                  <span class="text-zinc-500 block">评分</span>
+                  <strong class="text-zinc-200 text-[11px] font-semibold">${techScore}</strong>
                 </div>
               </div>
             </button>
@@ -1192,6 +1487,7 @@
           els.activeMcBadge.textContent = `蒙特卡洛胜率 ${Number(sig.win_rate).toFixed(1)}%`;
           els.activeMcBadge.classList.remove('hidden');
         }
+        renderSignalCards();
         renderCalculation();
         showToast(`已填入 ${sig.ticker}（胜率 ${sig.win_rate}% · 止损 ${sig.stop_loss} · 止盈 ${sig.take_profit}）`);
       }
@@ -1821,16 +2117,35 @@
           els.mcEvVal.className = `text-lg font-bold tabular-nums ${netEvR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
           els.mcEvAmt.textContent = `单笔期望净赚 ${fmtSigned(netEvDollar)}`;
           if (els.mcReasonBox && state.selectedSignalObj && (state.selectedSignalObj.why_selected || state.selectedSignalObj.why_win_rate)) {
+            const sig = state.selectedSignalObj;
             els.mcReasonBox.classList.remove('hidden');
-            els.mcWhySelected.innerHTML = state.selectedSignalObj.why_selected
-              ? `<strong class="text-emerald-300">入选原因：</strong>${escapeHtml(state.selectedSignalObj.why_selected)}` : '';
-            els.mcWhyWinrate.innerHTML = state.selectedSignalObj.why_win_rate
-              ? `<strong class="text-zinc-200">胜率依据：</strong>${escapeHtml(state.selectedSignalObj.why_win_rate)}` : '';
+            if (els.mcReasonPills) {
+              const pills = [];
+              if (sig.tech_score !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-200 tabular-nums">技术分 ${Number(sig.tech_score).toFixed(1)}</span>`);
+              if (sig.rsi_14 !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">RSI ${Number(sig.rsi_14).toFixed(1)}</span>`);
+              if (sig.max_pair_corr !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">相关性 ${sig.max_pair_corr}</span>`);
+              if (sig.max_down_corr !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">下跌共振 ${sig.max_down_corr}</span>`);
+              els.mcReasonPills.innerHTML = pills.join('');
+            }
+            if (sig.why_selected) {
+              els.mcWhySelected.classList.remove('hidden');
+              els.mcWhySelected.innerHTML = `<span class="block text-[10px] font-semibold text-emerald-400 mb-0.5">入选原因</span>${escapeHtml(sig.why_selected)}`;
+            } else {
+              els.mcWhySelected.classList.add('hidden');
+            }
+            if (sig.why_win_rate) {
+              els.mcWhyWinrate.classList.remove('hidden');
+              els.mcWhyWinrate.innerHTML = `<span class="block text-[10px] font-semibold text-zinc-400 mb-0.5">胜率依据</span>${escapeHtml(sig.why_win_rate)}`;
+            } else {
+              els.mcWhyWinrate.classList.add('hidden');
+            }
           } else if (els.mcReasonBox) {
             els.mcReasonBox.classList.add('hidden');
           }
+          renderMonteCarloChart(state.selectedSignalObj);
         } else if (els.mcEvCard) {
           els.mcEvCard.classList.add('hidden');
+          renderMonteCarloChart(null);
         }
 
         els.rulerSlVal.textContent = fmtPrice(m.sl);
@@ -2269,6 +2584,12 @@
       }
 
       // ==================== EVENT LISTENERS ====================
+      if (els.btnCorrAll) {
+        els.btnCorrAll.addEventListener('click', () => { state.corrMode = 'all'; renderCorrelationMatrix(); });
+      }
+      if (els.btnCorrDown) {
+        els.btnCorrDown.addEventListener('click', () => { state.corrMode = 'down'; renderCorrelationMatrix(); });
+      }
       if (els.btnRefreshSignals) {
         els.btnRefreshSignals.addEventListener('click', () => fetchCloudSignals(true));
       }
