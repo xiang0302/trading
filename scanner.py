@@ -12,10 +12,15 @@ BOOTSTRAP_LOOKBACK = 252      # 历史块抽样回看窗口：252 个交易日�
 BLOCK_SIZE = 2                # 块抽样长度：连续 2 个交易日（保留隔夜与次日动量结构）
 MAX_PAIRWISE_CORR = 0.72      # 跨行业个股最大允许全天候相关系数
 MAX_DOWNSIDE_CORR = 0.78      # 大盘下跌日尾部最大允许相关系数
-EARNINGS_BLACKOUT_DAYS = 7    # 财报避雷窗口：未来 7 个交易日内有财报直接剔除
+EARNINGS_BLACKOUT_DAYS = 14   # 财报避雷窗口：未来 14 个自然日（约覆盖 10 个交易日持仓）内有财报直接剔除
 ATR_PERIOD = 14               # ATR 波动率周期
-STOP_LOSS_ATR_MULT = 1.8      # 止损距离：1.8 倍 ATR
-MIN_REWARD_RISK = 2.0         # 最低目标盈亏比：1 : 2.0
+STOP_LOSS_ATR_MULT = 1.8      # 保留兼容 backtest.py 的默认止损倍数
+MIN_REWARD_RISK = 2.0         # 保留兼容 backtest.py 的默认止盈倍数
+SL_SWING_LOOKBACK = 10        # 结构止损回看窗口：近 10 日波段低点
+SL_ATR_MIN_MULT = 1.0         # 结构止损最小距离（防单日毛刺扫损）
+SL_ATR_MAX_MULT = 2.0         # 结构止损最大距离（防单笔风险过深）
+TP_RESIST_LOOKBACK = 40       # 结构止盈参考窗口：近 40 日波段前高阻力
+MIN_NATURAL_RR = 1.5          # 自然盈亏比过滤门槛（绝不强凑，不达标直接过滤）
 TOP_N_SIGNALS = 5             # 最终每日精选跨行业标的上限
 VIX_CAUTION_LEVEL = 25.0      # VIX 警戒阈值
 
@@ -110,7 +115,7 @@ def check_earnings_status(symbol: str, days_ahead: int = EARNINGS_BLACKOUT_DAYS)
             return "unknown"
 
         now_date = datetime.now(timezone.utc).date()
-        limit_date = now_date + timedelta(days=days_ahead + 3)
+        limit_date = now_date + timedelta(days=days_ahead + 2)
         parsed_any = False
         for item in raw_dates:
             dt = _to_date(item)
@@ -162,7 +167,14 @@ def assess_market_regime(raw_data: pd.DataFrame, is_multi: bool) -> dict:
     )
     vix_desc = f"VIX={regime['vix']}" if regime["vix"] is not None else "VIX未获取"
 
-    vix_high = regime["vix"] is not None and regime["vix"] > VIX_CAUTION_LEVEL
+    if regime["spy_close"] is None or regime["vix"] is None:
+        regime["status"] = "DATA_ERROR"
+        regime["min_score"] = 999.0
+        regime["label"] = f"数据保护熔断：{spy_desc}，{vix_desc}，关键大盘指标缺失，已暂停出票"
+        print(f"大盘状态: {regime['label']}")
+        return regime
+
+    vix_high = regime["vix"] > VIX_CAUTION_LEVEL
     if not regime["spy_above_200"] and vix_high:
         regime["status"] = "HIGH_RISK"
         regime["min_score"] = 999.0
@@ -242,8 +254,14 @@ def evaluate_setup(
             vol_tag = "+放量"
         return round(min(oversold_score, 86.0), 1), f"超卖企稳(RSI {rsi:.1f}{vol_tag})"
 
-    # 分支 B：主路径——顺势回踩蓄力（必须站稳 200 日线）
+    # 分支 B：主路径——顺势回踩蓄力（必须站稳 200 日线，且严禁追高超买）
     if close <= sma200:
+        return -1.0, ""
+    if rsi > 62.0:
+        return -1.0, ""
+    dist_20_pre = (close - sma20) / sma20
+    dist_50_pre = (close - sma50) / sma50
+    if dist_20_pre > 0.05 and dist_50_pre > 0.06:
         return -1.0, ""
 
     score = 20.0
@@ -477,7 +495,7 @@ def run_joint_monte_carlo(
     dfs: dict[str, pd.DataFrame]
 ) -> tuple[list[dict], list[str], dict]:
     n_assets = len(selected)
-    empty_port = {"joint_sl_3plus_prob": 0.0, "portfolio_var95_r": 0.0, "evaluated_count": 0}
+    empty_port = {"joint_sl_threshold": 0, "joint_sl_prob_pct": 0.0, "portfolio_var95_r": 0.0, "evaluated_count": 0}
     if n_assets == 0:
         return [], [], empty_port
 
@@ -519,10 +537,22 @@ def run_joint_monte_carlo(
         atr = float(latest["ATR"])
         rsi = float(latest["RSI"])
 
-        stop_loss = round(entry_price - STOP_LOSS_ATR_MULT * atr, 2)
+        # 1. 自然结构止损：参考近 10 日波段低点 - 0.25×ATR 缓冲，并限制在 [1.0×ATR, 2.0×ATR] 合理区间
+        swing_low = float(df["Low"].tail(SL_SWING_LOOKBACK).min())
+        struct_sl = swing_low - 0.25 * atr
+        sl_floor = entry_price - SL_ATR_MAX_MULT * atr
+        sl_ceil = entry_price - SL_ATR_MIN_MULT * atr
+        stop_loss = round(max(sl_floor, min(sl_ceil, struct_sl)), 2)
         risk_per_share = entry_price - stop_loss
         if risk_per_share <= 0:
             continue
+
+        if struct_sl > sl_floor and struct_sl < sl_ceil:
+            sl_basis = f"近{SL_SWING_LOOKBACK}日低点(${swing_low:.2f})下移0.25ATR"
+        elif struct_sl <= sl_floor:
+            sl_basis = f"上限保护{SL_ATR_MAX_MULT}×ATR"
+        else:
+            sl_basis = f"下限保护{SL_ATR_MIN_MULT}×ATR"
 
         daily_log_returns = sampled_log_rets[:, :, idx]
         price_paths = entry_price * np.exp(np.cumsum(daily_log_returns, axis=1))
@@ -534,9 +564,20 @@ def run_joint_monte_carlo(
         path_maxs = intraday_highs.max(axis=1)
         path_ends = price_paths[:, -1]
 
-        upside_65 = float(np.percentile(path_maxs, 65) - entry_price)
-        reward_per_share = max(upside_65, risk_per_share * MIN_REWARD_RISK)
-        take_profit = round(entry_price + reward_per_share, 2)
+        # 2. 自然目标止盈：结合 10 日蒙特卡洛 70% 分位上沿与近 40 日前高阻力（若阻力在上方且更近，一律尊重阻力不硬穿）
+        mc_target_70 = float(np.percentile(path_maxs, 70))
+        recent_high = float(df["High"].tail(TP_RESIST_LOOKBACK).max())
+        if recent_high > entry_price and recent_high < mc_target_70:
+            take_profit = round(recent_high, 2)
+            tp_basis = f"近{TP_RESIST_LOOKBACK}日前高阻力(${recent_high:.2f})"
+        else:
+            take_profit = round(mc_target_70, 2)
+            tp_basis = f"MC模拟70%分位上沿(${mc_target_70:.2f})"
+
+        reward_per_share = take_profit - entry_price
+        if reward_per_share <= 0:
+            mc_rejected.append(f"{item['ticker']}(无合理上行空间)")
+            continue
         rr_ratio = round(reward_per_share / risk_per_share, 2)
 
         sl_mask = intraday_lows <= stop_loss
@@ -556,7 +597,7 @@ def run_joint_monte_carlo(
         win_rate = round(float(np.mean(realized_r > 0) * 100), 1)
         ev_r = round(float(np.mean(realized_r)), 2)
 
-        if win_rate >= 42.0 and ev_r >= 0.05:
+        if rr_ratio >= MIN_NATURAL_RR and win_rate >= 42.0 and ev_r >= 0.08:
             qualifying_realized_r.append(realized_r)
             qualifying_sl_hits.append(sl_loss)
 
@@ -565,7 +606,7 @@ def run_joint_monte_carlo(
             if item.get("earnings_unverified"):
                 reason = f"{reason} (财报日未确认)"
 
-            earnings_note = "财报日未确认，下单前请人工核对" if item.get("earnings_unverified") else "未来7个交易日内无财报"
+            earnings_note = "财报日未确认，下单前请人工核对" if item.get("earnings_unverified") else "未来14个自然日内无财报"
             corr_val = item.get("max_pair_corr", 0.0)
             down_corr_val = item.get("max_down_corr", 0.0)
             why_selected = (
@@ -574,9 +615,9 @@ def run_joint_monte_carlo(
                 f"下跌日尾部相关性 {down_corr_val} (≤{MAX_DOWNSIDE_CORR})。"
             )
             why_win_rate = (
-                f"基于该股近{len(ret_df)}个交易日真实2日块抽样10,000次（含日内高低影线与折半漂移），"
-                f"在 1.8×ATR 止损(${stop_loss})、{rr_ratio}:1 止盈(${take_profit})与10日到期平仓约束下，"
-                f"模拟正收益路径占比 {win_rate}%，单笔期望 +{ev_r}R。"
+                f"止损依据：{sl_basis}（${stop_loss}）；止盈依据：{tp_basis}（${take_profit}）。"
+                f"基于近{len(ret_df)}个交易日真实2日块抽样10,000次（含日内影线与折半漂移），"
+                f"自然盈亏比 {rr_ratio}:1，正收益路径占比 {win_rate}%，单笔期望 +{ev_r}R。"
             )
 
             # 生成轻量化蒙特卡洛场景图数据（分位带 + 12条典型路径 + 4类结局占比）
@@ -624,10 +665,12 @@ def run_joint_monte_carlo(
                 "rsi_14": round(rsi, 1),
                 "max_pair_corr": corr_val,
                 "max_down_corr": down_corr_val,
+                "sl_basis": sl_basis,
+                "tp_basis": tp_basis,
                 "mc_chart": mc_chart
             })
         else:
-            mc_rejected.append(f"{item['ticker']}(胜率{win_rate}%, EV {ev_r}R)")
+            mc_rejected.append(f"{item['ticker']}(盈亏比{rr_ratio}:1, 胜率{win_rate}%, EV {ev_r}R)")
 
     # 组合级联合压力测试：评估入选标的在同期暴跌中同时触发止损的尾部风险
     portfolio_stats = dict(empty_port)
@@ -691,7 +734,7 @@ def main():
     near_misses = []
     scanned_count = 0
 
-    if regime["status"] != "HIGH_RISK":
+    if regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
         for sector, tickers in universe.items():
             sector_cands = []
             sec_etf_df = sector_etf_dfs.get(sector)
@@ -731,7 +774,7 @@ def main():
             for cand in sector_cands[:3]:
                 earn_status = check_earnings_status(cand["ticker"])
                 if earn_status == "upcoming":
-                    print(f"[{cand['ticker']}] 未来 7 日内有财报，顺延同行业下一顺位。")
+                    print(f"[{cand['ticker']}] 未来 14 个自然日内有财报，顺延同行业下一顺位。")
                     earnings_skipped.append(cand["ticker"])
                     continue
                 cand["earnings_unverified"] = (earn_status == "unknown")
@@ -753,7 +796,7 @@ def main():
     # 生成透明、可追溯的空仓/过滤诊断原因
     empty_reason = ""
     if len(final_signals) == 0:
-        if regime["status"] == "HIGH_RISK":
+        if regime["status"] in ("HIGH_RISK", "DATA_ERROR"):
             empty_reason = f"触发大盘风控熔断：{regime['label']}，今日强制空仓。"
         elif len(sector_winners) == 0:
             near_misses.sort(key=lambda x: x[1], reverse=True)
@@ -767,7 +810,7 @@ def main():
             mc_str = "、".join(mc_rejected) if mc_rejected else "无"
             empty_reason = (
                 f"风控期望未达标：{len(uncorrelated_top)} 只通过技术面与相关性筛选，"
-                f"但10,000次块抽样模拟未达到门槛（胜率≥42% 且 EV≥0.05R）：{mc_str}。"
+                f"但自然定价模拟未达到门槛（自然盈亏比≥{MIN_NATURAL_RR}:1、胜率≥42%、EV≥0.08R）：{mc_str}。"
             )
 
     myt_tz = timezone(timedelta(hours=8))

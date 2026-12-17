@@ -236,7 +236,7 @@
                   </div>
 
                   <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                    <span>按模型推算胜率推荐（均不超规则上限）：</span>
+                    <span>按风控预算档位推荐（均不超规则上限）：</span>
                     <span id="model-wr-hint" class="font-medium text-zinc-200 tabular-nums">--</span>
                   </div>
                   <div class="grid grid-cols-3 gap-1.5">
@@ -1424,7 +1424,7 @@
             : 'border-zinc-800 hover:border-emerald-500/50 bg-zinc-900/90 hover:bg-zinc-800/80';
 
           const rawReason = String(sig.setup_reason || '顺势回踩蓄力');
-          const reasonTags = rawReason.split('+').map(s => s.trim()).filter(Boolean);
+          const reasonTags = rawReason.split(/\s+\+\s+/).map(s => s.trim()).filter(Boolean);
           const tagsHtml = reasonTags.map(tag =>
             `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 border border-zinc-700/60 text-[10px] leading-tight text-zinc-200 whitespace-normal break-words">${escapeHtml(tag)}</span>`
           ).join('');
@@ -1853,33 +1853,17 @@
           if (gRsk > 0 && gRew > 0) estRR = gRew / gRsk;
         }
 
-        let estWinRate = 0.50;
-        if (Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0) {
-          estWinRate = state.selectedSignalWinRate;
-        } else if (Number.isFinite(estRR) && estRR > 0) {
-          const beWR = 1 / (1 + estRR);
-          estWinRate = Math.min(0.68, Math.max(0.32, beWR + 0.12));
-        }
-
         if (els.modelWrHint) {
           if (Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0) {
-            els.modelWrHint.textContent = `蒙特卡洛胜率 ${(estWinRate * 100).toFixed(1)}%`;
+            els.modelWrHint.textContent = `模拟胜率 ${(state.selectedSignalWinRate * 100).toFixed(1)}%（仅供参考，仓位按风控上限）`;
           } else {
-            els.modelWrHint.textContent = Number.isFinite(estRR)
-              ? `推算胜率 ${(estWinRate * 100).toFixed(0)}%`
-              : '填止盈位后推算胜率';
+            els.modelWrHint.textContent = '手动模式 · 严格按风控上限分配（不预设胜率）';
           }
         }
 
         const roundShare = (val) => val >= 10 ? Math.floor(val) : Number(val.toFixed(2));
-        let edgeFactor = 0.85;
-        if (Number.isFinite(estRR) && estRR > 0) {
-          const ev = estWinRate * estRR - (1 - estWinRate);
-          edgeFactor = ev <= 0 ? 0 : Math.min(1.0, Math.max(0.55, 0.65 + ev * 0.5));
-        }
-
-        const qCons = roundShare(maxQty * 0.50 * edgeFactor);
-        const qNeut = roundShare(maxQty * 0.78 * edgeFactor);
+        const qCons = roundShare(maxQty * 0.50);
+        const qNeut = roundShare(maxQty * 0.75);
         const qAggr = maxQty;
 
         els.recQty1.textContent = `${qCons} 股/份`;
@@ -2056,7 +2040,42 @@
           els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-zinc-500';
           els.resRrBadge.textContent = '';
           els.resNominalRr.textContent = '--';
-          if (els.mcEvCard) els.mcEvCard.classList.add('hidden');
+          if (els.mcEvCard) {
+            if (state.selectedSignalObj) {
+              const sig = state.selectedSignalObj;
+              els.mcEvCard.classList.remove('hidden');
+              els.mcEvVal.textContent = `${Number(sig.expected_value_r) >= 0 ? '+' : ''}${Number(sig.expected_value_r).toFixed(2)}R`;
+              els.mcEvVal.className = `text-xl font-bold tabular-nums ${Number(sig.expected_value_r) >= 0 ? 'text-emerald-400' : 'text-rose-400'} leading-none`;
+              els.mcEvAmt.textContent = '填入股数后显示金额期望';
+              if (els.mcReasonBox && (sig.why_selected || sig.why_win_rate)) {
+                els.mcReasonBox.classList.remove('hidden');
+                if (els.mcReasonPills) {
+                  const pills = [];
+                  if (sig.tech_score !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-200 tabular-nums">技术分 ${Number(sig.tech_score).toFixed(1)}</span>`);
+                  if (sig.rsi_14 !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">RSI ${Number(sig.rsi_14).toFixed(1)}</span>`);
+                  if (sig.max_pair_corr !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">相关性 ${sig.max_pair_corr}</span>`);
+                  if (sig.max_down_corr !== undefined) pills.push(`<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 tabular-nums">下跌共振 ${sig.max_down_corr}</span>`);
+                  els.mcReasonPills.innerHTML = pills.join('');
+                }
+                if (sig.why_selected) {
+                  els.mcWhySelected.classList.remove('hidden');
+                  els.mcWhySelected.innerHTML = `<span class="block text-[10px] font-semibold text-emerald-400 mb-0.5">入选原因</span>${escapeHtml(sig.why_selected)}`;
+                } else {
+                  els.mcWhySelected.classList.add('hidden');
+                }
+                if (sig.why_win_rate) {
+                  els.mcWhyWinrate.classList.remove('hidden');
+                  els.mcWhyWinrate.innerHTML = `<span class="block text-[10px] font-semibold text-zinc-400 mb-0.5">胜率与定价依据</span>${escapeHtml(sig.why_win_rate)}`;
+                } else {
+                  els.mcWhyWinrate.classList.add('hidden');
+                }
+              }
+              renderMonteCarloChart(sig);
+            } else {
+              els.mcEvCard.classList.add('hidden');
+              renderMonteCarloChart(null);
+            }
+          }
           els.rulerSlVal.textContent = '--';
           els.rulerEntryVal.textContent = '--';
           els.rulerTpVal.textContent = '--';
@@ -2108,14 +2127,24 @@
           els.resActualRr.className = 'text-3xl font-bold tracking-tight tabular-nums text-white';
         }
 
-        if (els.mcEvCard && Number.isFinite(state.selectedSignalWinRate) && state.selectedSignalWinRate > 0 && Number.isFinite(m.actualRR)) {
-          const wr = state.selectedSignalWinRate;
-          const netEvR = wr * m.actualRR - (1 - wr) * 1.0;
-          const netEvDollar = wr * m.netReward - (1 - wr) * m.netRisk;
+        if (els.mcEvCard && state.selectedSignalObj && Number.isFinite(state.selectedSignalObj.expected_value_r)) {
+          const sig = state.selectedSignalObj;
+          const isUnchanged =
+            Math.abs(m.entry - Number(sig.entry_price)) / Math.max(1e-6, Number(sig.entry_price)) <= 0.01 &&
+            Math.abs(m.sl - Number(sig.stop_loss)) / Math.max(1e-6, Number(sig.stop_loss)) <= 0.01 &&
+            Math.abs(m.tp - Number(sig.take_profit)) / Math.max(1e-6, Number(sig.take_profit)) <= 0.01;
           els.mcEvCard.classList.remove('hidden');
-          els.mcEvVal.textContent = `${netEvR >= 0 ? '+' : ''}${netEvR.toFixed(2)}R`;
-          els.mcEvVal.className = `text-lg font-bold tabular-nums ${netEvR >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-          els.mcEvAmt.textContent = `单笔期望净赚 ${fmtSigned(netEvDollar)}`;
+          if (isUnchanged) {
+            const evR = Number(sig.expected_value_r);
+            const evDollar = evR * m.netRisk;
+            els.mcEvVal.textContent = `${evR >= 0 ? '+' : ''}${evR.toFixed(2)}R`;
+            els.mcEvVal.className = `text-xl font-bold tabular-nums ${evR >= 0 ? 'text-emerald-400' : 'text-rose-400'} leading-none`;
+            els.mcEvAmt.textContent = `扫描器真实模拟期望 ≈ ${fmtSigned(evDollar)}（未扣极端滑点）`;
+          } else {
+            els.mcEvVal.textContent = '已失效';
+            els.mcEvVal.className = 'text-lg font-bold tabular-nums text-amber-400 leading-none';
+            els.mcEvAmt.textContent = '已手动调整价位，原模拟 EV 与胜率不再适用';
+          }
           if (els.mcReasonBox && state.selectedSignalObj && (state.selectedSignalObj.why_selected || state.selectedSignalObj.why_win_rate)) {
             const sig = state.selectedSignalObj;
             els.mcReasonBox.classList.remove('hidden');
