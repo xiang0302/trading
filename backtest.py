@@ -23,7 +23,7 @@ from scanner import (
 BACKTEST_PERIOD = "3y"
 INITIAL_CAPITAL = 100000.0
 RISK_PER_TRADE_PCT = 0.02       # 每笔交易风险占总本金 2%
-ROUND_TRIP_FEE = 6.0            # 双边固定手续费（下单 $3 + 卖出 $3）
+ROUND_TRIP_FEE = 3.0            # 双边固定手续费（下单 $1.50 + 卖出 $1.50）
 SLIPPAGE_PCT = 0.0005           # 单边千分之 0.5 滑点缓冲
 MAX_CONCURRENT_POS = TOP_N_SIGNALS
 MAX_SINGLE_POS_CAPITAL_PCT = 1.0 / MAX_CONCURRENT_POS  # 单股最多占用总本金 20%

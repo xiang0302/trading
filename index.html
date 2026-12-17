@@ -57,6 +57,22 @@
     <section id="view-calc" class="flex-1 min-h-0 overflow-y-auto bg-[#0F1115] px-3 sm:px-6 py-4">
       <div class="max-w-5xl mx-auto space-y-5 pb-8">
 
+        <!-- ==================== PORTFOLIO QUOTA BAR (MULTI-POSITION) ==================== -->
+        <div id="portfolio-quota-bar" class="rounded-xl bg-[#161920] border border-zinc-800/90 px-3 sm:px-4 py-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs tabular-nums">
+            <div class="flex items-center flex-wrap gap-x-3 gap-y-1">
+              <span class="font-semibold text-white">组合额度</span>
+              <span class="text-zinc-300">持仓 <strong id="pq-pos-count" class="text-white">0 / 3</strong> 单</span>
+              <span class="text-zinc-300">已用风险 <strong id="pq-risk-used" class="text-emerald-400">0.0%</strong> <span id="pq-risk-cap" class="text-zinc-500">/ 6.0%</span></span>
+              <span class="text-zinc-300">剩余现金 <strong id="pq-cash-left" class="text-white">--</strong></span>
+            </div>
+            <span id="pq-status-badge" class="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/50 text-[10px] font-semibold text-emerald-300">可开新仓</span>
+          </div>
+          <div class="h-1.5 w-full bg-zinc-800/90 rounded-full overflow-hidden">
+            <div id="pq-risk-bar" class="h-full bg-emerald-500 smooth-transition" style="width: 0%"></div>
+          </div>
+        </div>
+
         <!-- ==================== CLOUD DAILY SIGNALS BAR ==================== -->
         <div class="rounded-xl bg-[#161920] border border-zinc-800/90 p-3 sm:p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -215,8 +231,8 @@
                       class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                   </div>
                   <div>
-                    <label for="input-total-cash" class="block text-[10px] text-zinc-400 mb-1">可用现金 (限最多买几股 · 留空同本金)</label>
-                    <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空默认等于总本金"
+                    <label for="input-total-cash" class="block text-[10px] text-zinc-400 mb-1">可用现金 (留空自动扣减已持仓资金)</label>
+                    <input id="input-total-cash" type="number" inputmode="decimal" step="any" min="0" placeholder="留空自动算：总本金 − 进行中占用"
                       class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-xs font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                   </div>
                 </div>
@@ -305,12 +321,12 @@
               <div id="fee-fixed-inputs" class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label for="input-fee" class="block text-[11px] text-zinc-400 mb-1">下单手续费 (已知)</label>
-                  <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                  <input id="input-fee" type="number" inputmode="decimal" step="any" min="0" value="1.5" placeholder="1.50"
                     class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                 </div>
                 <div>
                   <label for="input-sell-fee" class="block text-[11px] text-zinc-400 mb-1">预计卖出费 (按平时估算)</label>
-                  <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="3" placeholder="3.00"
+                  <input id="input-sell-fee" type="number" inputmode="decimal" step="any" min="0" value="1.5" placeholder="1.50"
                     class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900/80 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400 smooth-transition" />
                 </div>
               </div>
@@ -596,7 +612,7 @@
             </div>
             <div>
               <label for="rule-default-fee" class="block text-sm font-semibold text-zinc-200 mb-1.5">平时预计卖出手续费（美金）</label>
-              <input id="rule-default-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="3"
+              <input id="rule-default-fee" type="number" inputmode="decimal" step="any" min="0" placeholder="1.5"
                 class="w-full px-3.5 py-2.5 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold tabular-nums text-white focus:outline-none focus:border-zinc-400" />
             </div>
           </div>
@@ -826,7 +842,7 @@
         fbUser: null,
         fbDb: null,
         fbAuth: null,
-        rules: { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
+        rules: { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '1.5', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
         cloudSignals: [],
         cloudRegimeLabel: '',
         cloudEmptyReason: '',
@@ -846,6 +862,15 @@
         viewRules: document.getElementById('view-rules'),
         navTradeCount: document.getElementById('nav-trade-count'),
         navCalcLabel: document.getElementById('nav-calc-label'),
+
+        // Portfolio Quota Bar
+        portfolioQuotaBar: document.getElementById('portfolio-quota-bar'),
+        pqPosCount: document.getElementById('pq-pos-count'),
+        pqRiskUsed: document.getElementById('pq-risk-used'),
+        pqRiskCap: document.getElementById('pq-risk-cap'),
+        pqCashLeft: document.getElementById('pq-cash-left'),
+        pqStatusBadge: document.getElementById('pq-status-badge'),
+        pqRiskBar: document.getElementById('pq-risk-bar'),
 
         // Signals Bar
         signalsUpdatedAt: document.getElementById('signals-updated-at'),
@@ -1513,7 +1538,7 @@
             if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = state.rules.maxHeatPct !== undefined ? state.rules.maxHeatPct : '6';
             if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = state.rules.maxHeatPct !== undefined ? state.rules.maxHeatPct : '6';
             els.ruleMaxDaily.value = state.rules.maxDaily || '';
-            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '1.5';
             els.ruleCustomNote.value = state.rules.customNote || '';
             if (els.ruleFixedCapital) {
               els.ruleFixedCapital.value = state.rules.fixedCapital || '';
@@ -1805,11 +1830,112 @@
         return { qty: Math.max(0, rounded), isCapped: rawQty > maxAffordable && maxAffordable > 0 };
       }
 
+      function getPortfolioSnapshot() {
+        const rawCap = parseFloat(els.inputTotalCapital.value);
+        const fixedCap = parseFloat(state.rules.fixedCapital);
+        const capital = (Number.isFinite(fixedCap) && fixedCap > 0)
+          ? fixedCap
+          : (Number.isFinite(rawCap) && rawCap > 0 ? rawCap : NaN);
+
+        const ltSet = (state.rules.excludeLtHistory !== false && Array.isArray(state.rules.longTermHoldings))
+          ? new Set(state.rules.longTermHoldings.map(x => String(x.symbol || '').trim().toUpperCase()))
+          : new Set();
+        const openTrades = state.trades.filter(t => t.status === 'open' && !ltSet.has(String(t.symbol || '').trim().toUpperCase()));
+
+        let openRiskAmt = 0;
+        let occupiedCash = 0;
+        openTrades.forEach(t => {
+          const totalQty = Number(t.qty) || 0;
+          const exitedQty = Array.isArray(t.exits) ? t.exits.reduce((s, x) => s + (Number(x.qty) || 0), 0) : 0;
+          const remainQty = Math.max(0, totalQty - exitedQty);
+          const ratio = totalQty > 0 ? (remainQty / totalQty) : 0;
+          openRiskAmt += (Number(t.plannedNetRisk) || 0) * ratio;
+          occupiedCash += remainQty * (Number(t.entry) || 0) / Math.max(1, Number(t.leverage) || 1);
+        });
+
+        const maxHeatPct = parseFloat(state.rules.maxHeatPct);
+        const capHeatPct = (Number.isFinite(maxHeatPct) && maxHeatPct > 0) ? maxHeatPct : 6;
+        const maxRiskPct = parseFloat(state.rules.maxRiskPct);
+        const perTradePct = (Number.isFinite(maxRiskPct) && maxRiskPct > 0) ? maxRiskPct : 2;
+        const maxSlots = Math.max(1, Math.floor(capHeatPct / perTradePct + 1e-6));
+
+        const openHeatPct = (Number.isFinite(capital) && capital > 0) ? (openRiskAmt / capital) * 100 : 0;
+        const autoCashLeft = (Number.isFinite(capital) && capital > 0) ? Math.max(0, capital - occupiedCash) : NaN;
+
+        return {
+          capital,
+          openCount: openTrades.length,
+          maxSlots,
+          openRiskAmt,
+          openHeatPct,
+          capHeatPct,
+          perTradePct,
+          occupiedCash,
+          autoCashLeft
+        };
+      }
+
+      function renderPortfolioQuotaBar() {
+        if (!els.portfolioQuotaBar) return;
+        const snap = getPortfolioSnapshot();
+        els.pqPosCount.textContent = `${snap.openCount} / ${snap.maxSlots}`;
+        els.pqRiskCap.textContent = `/ ${snap.capHeatPct.toFixed(1)}%`;
+
+        const remainPct = Math.max(0, snap.capHeatPct - snap.openHeatPct);
+        const pctBar = snap.capHeatPct > 0 ? Math.min(100, (snap.openHeatPct / snap.capHeatPct) * 100) : 0;
+        els.pqRiskBar.style.width = `${pctBar.toFixed(1)}%`;
+
+        const rawCash = parseFloat(els.inputTotalCash.value);
+        const hasManualCash = Number.isFinite(rawCash) && rawCash > 0;
+        if (hasManualCash) {
+          els.pqCashLeft.textContent = `$${fmtNum(rawCash, 0)} (手动)`;
+        } else if (Number.isFinite(snap.autoCashLeft)) {
+          els.pqCashLeft.textContent = snap.occupiedCash > 0
+            ? `$${fmtNum(snap.autoCashLeft, 0)} (已扣 $${fmtNum(snap.occupiedCash, 0)})`
+            : `$${fmtNum(snap.autoCashLeft, 0)}`;
+        } else {
+          els.pqCashLeft.textContent = '待填本金';
+        }
+
+        if (!Number.isFinite(snap.capital) || snap.capital <= 0) {
+          els.pqRiskUsed.textContent = '0.0%';
+          els.pqRiskUsed.className = 'text-zinc-300';
+          els.pqRiskBar.className = 'h-full bg-zinc-600 smooth-transition';
+          els.pqStatusBadge.textContent = '先填总本金';
+          els.pqStatusBadge.className = 'px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[10px] font-semibold text-zinc-300';
+          return;
+        }
+
+        els.pqRiskUsed.textContent = `${snap.openHeatPct.toFixed(1)}%`;
+        if (snap.openHeatPct >= snap.capHeatPct - 0.05 || snap.openCount >= snap.maxSlots) {
+          els.pqRiskUsed.className = 'text-rose-400';
+          els.pqRiskBar.className = 'h-full bg-rose-500 smooth-transition';
+          els.portfolioQuotaBar.className = 'rounded-xl bg-rose-950/20 border border-rose-800/60 px-3 sm:px-4 py-2.5 space-y-2';
+          els.pqStatusBadge.textContent = '额度已满 · 暂停开新仓';
+          els.pqStatusBadge.className = 'px-2 py-0.5 rounded bg-rose-950/80 border border-rose-700/60 text-[10px] font-semibold text-rose-300';
+        } else if (snap.openHeatPct >= snap.capHeatPct * 0.65) {
+          els.pqRiskUsed.className = 'text-amber-400';
+          els.pqRiskBar.className = 'h-full bg-amber-500 smooth-transition';
+          els.portfolioQuotaBar.className = 'rounded-xl bg-[#161920] border border-amber-800/50 px-3 sm:px-4 py-2.5 space-y-2';
+          els.pqStatusBadge.textContent = `剩 ${remainPct.toFixed(1)}% 风险额度`;
+          els.pqStatusBadge.className = 'px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] font-semibold text-amber-300';
+        } else {
+          els.pqRiskUsed.className = 'text-emerald-400';
+          els.pqRiskBar.className = 'h-full bg-emerald-500 smooth-transition';
+          els.portfolioQuotaBar.className = 'rounded-xl bg-[#161920] border border-zinc-800/90 px-3 sm:px-4 py-2.5 space-y-2';
+          els.pqStatusBadge.textContent = `可开新仓（剩 ${remainPct.toFixed(1)}%）`;
+          els.pqStatusBadge.className = 'px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/50 text-[10px] font-semibold text-emerald-300';
+        }
+      }
+
       function updateCashRecommendations() {
         const rawCap = parseFloat(els.inputTotalCapital.value);
         const rawCash = parseFloat(els.inputTotalCash.value);
+        const snap = getPortfolioSnapshot();
         const capital = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : (Number.isFinite(rawCash) && rawCash > 0 ? rawCash : NaN);
-        const cash = Number.isFinite(rawCash) && rawCash > 0 ? rawCash : capital;
+        const cash = Number.isFinite(rawCash) && rawCash > 0
+          ? rawCash
+          : (Number.isFinite(snap.autoCashLeft) ? snap.autoCashLeft : capital);
         const entry = parseFloat(els.inputEntry.value);
         const sl = parseFloat(els.inputSl.value);
         const leverage = Math.max(1, parseFloat(els.inputLeverage.value) || 1);
@@ -1823,7 +1949,7 @@
 
         const maxAffordable = (cash * leverage) / entry;
         const maxLabel = maxAffordable >= 10 ? Math.floor(maxAffordable) : Number(maxAffordable.toFixed(2));
-        els.cashMaxShares.textContent = `可用现金上限 ${maxLabel} 股/份`;
+        els.cashMaxShares.textContent = (Number.isFinite(rawCash) && rawCash > 0) ? `可用现金上限 ${maxLabel} 股/份` : `自动扣减后可用 $${fmtNum(cash, 0)} · 上限 ${maxLabel} 股/份`;
 
         if (!Number.isFinite(sl) || sl <= 0 || Math.abs(entry - sl) <= 0) {
           els.cashRecBox.classList.add('hidden');
@@ -2026,6 +2152,7 @@
       }
 
       function renderCalculation() {
+        renderPortfolioQuotaBar();
         updateClearButtonsVisibility();
         updateCashRecommendations();
         updateRiskBasedQuantity();
@@ -2612,6 +2739,7 @@
 
       function renderAllViews() {
         els.navTradeCount.textContent = state.trades.length;
+        renderPortfolioQuotaBar();
         renderRulesSummary();
         renderJournal();
         if (window.lucide) lucide.createIcons();
@@ -2698,12 +2826,12 @@
       });
       els.btnSaveRules.addEventListener('click', () => applyAndSaveRulesFromInputs(true));
       els.btnResetRules.addEventListener('click', () => {
-        state.rules = { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '3', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
+        state.rules = { minRR: '', maxRiskPct: '', maxHeatPct: '6', maxDaily: '', defaultFee: '1.5', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] };
         els.ruleMinRr.value = '';
         els.ruleMaxRiskPct.value = '';
         if (els.ruleMaxHeatPct) els.ruleMaxHeatPct.value = '6';
         els.ruleMaxDaily.value = '';
-        els.ruleDefaultFee.value = '3';
+        els.ruleDefaultFee.value = '1.5';
         els.ruleCustomNote.value = '';
         if (els.ruleFixedCapital) els.ruleFixedCapital.value = '';
         if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = true;
@@ -3058,7 +3186,7 @@
             els.ruleMinRr.value = state.rules.minRR || '';
             els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
             els.ruleMaxDaily.value = state.rules.maxDaily || '';
-            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '3';
+            els.ruleDefaultFee.value = state.rules.defaultFee !== undefined ? state.rules.defaultFee : '1.5';
             els.ruleCustomNote.value = state.rules.customNote || '';
             if (els.ruleFixedCapital) els.ruleFixedCapital.value = state.rules.fixedCapital || '';
             if (els.ruleExcludeLtHistory) els.ruleExcludeLtHistory.checked = state.rules.excludeLtHistory !== false;
