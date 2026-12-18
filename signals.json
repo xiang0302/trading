@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-17 16:49:00 MYT",
+  "updated_at": "2026-12-18 09:41:04 MYT",
   "market_regime": "CAUTION",
-  "regime_label": "谨慎环境：SPY(696.15) <= 200日线(733.47)，VIX=22.53，选股门槛收紧至 70 分",
-  "scanned_count": 104,
+  "regime_label": "谨慎环境：SPY(696.15) <= 200日线(733.47)，VIX=20.38，选股门槛收紧至 70 分",
+  "scanned_count": 103,
   "tech_passed_count": 9,
   "portfolio_risk": {
     "joint_sl_threshold": 1,
@@ -222,7 +222,7 @@
             281.93,
             275.84,
             284.41,
-            284.78
+            284.77
           ],
           [
             290.5,
