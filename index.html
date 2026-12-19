@@ -47,12 +47,11 @@
     <div class="flex items-center gap-2 min-w-0">
       <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
       <h1 id="top-page-title" class="text-sm font-bold text-white truncate">今日选股池</h1>
-      <span id="signals-updated-at" class="text-[10px] text-zinc-500 hidden sm:inline tabular-nums">--</span>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
       <button id="btn-trigger-scan" type="button" class="text-[11px] font-semibold text-emerald-300 hover:text-white bg-emerald-950/70 hover:bg-emerald-700/80 border border-emerald-700/50 px-2.5 py-1 rounded-lg flex items-center gap-1 smooth-transition">
         <i data-lucide="play" class="w-3 h-3"></i>
-        <span id="btn-trigger-scan-label">重扫</span>
+        <span id="btn-trigger-scan-label">云端重扫</span>
       </button>
       <button id="btn-refresh-signals" type="button" class="p-1.5 rounded-lg text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-700 smooth-transition" title="刷新数据">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -70,8 +69,14 @@
     <section id="view-pool" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4">
       <div class="max-w-5xl mx-auto space-y-5 pb-8">
 
-        <!-- Market Regime Bar -->
-        <div id="signals-regime-bar" class="hidden text-[11px] leading-relaxed rounded-xl border px-3 py-2 space-y-1"></div>
+        <!-- Market Regime Bar & Always-Visible Mobile Update Time -->
+        <div class="space-y-1.5">
+          <div id="signals-regime-bar" class="hidden text-[11px] leading-relaxed rounded-xl border px-3 py-2 space-y-1"></div>
+          <div id="signals-updated-bar" class="flex items-center justify-between gap-2 px-1 text-[10px] text-zinc-400 tabular-nums">
+            <span id="signals-updated-text">上次扫描：读取中...</span>
+            <span id="scan-live-status" class="hidden text-emerald-400 font-medium"></span>
+          </div>
+        </div>
 
         <!-- Daily Pool Grid (Game-style cards) -->
         <div class="space-y-2.5">
@@ -225,7 +230,6 @@
                 </div>
               </div>
 
-              <!-- Fixed Round-Trip Fee -->
               <div class="grid grid-cols-2 gap-2.5 pt-1">
                 <div>
                   <label for="input-fee" class="block text-[10px] text-zinc-500 mb-1">买入手续费 ($)</label>
@@ -261,7 +265,6 @@
                 </div>
               </div>
 
-              <!-- Ruler -->
               <div class="space-y-1.5">
                 <div class="relative h-2 bg-zinc-800 rounded-full overflow-hidden flex">
                   <div id="ruler-risk-bar" class="h-full bg-rose-500 smooth-transition" style="width: 50%"></div>
@@ -290,7 +293,6 @@
               </div>
             </div>
 
-            <!-- Monte Carlo Card when coming from Pool/Watchlist -->
             <div id="mc-ev-card" class="hidden rounded-xl bg-emerald-950/20 border border-emerald-800/50 p-3.5 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-semibold text-emerald-300">10日蒙特卡洛期望 (EV)</span>
@@ -367,11 +369,11 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: RULES ==================== -->
+    <!-- ==================== VIEW 4: RULES (SIMPLIFIED, NO WHITELIST) ==================== -->
     <section id="view-rules" class="hidden flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4">
       <div class="max-w-3xl mx-auto space-y-5 pb-8">
         <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h2 class="text-sm font-bold text-white">交易规则与资金隔离</h2>
+          <h2 class="text-sm font-bold text-white">交易规则</h2>
           <span id="rules-summary-text" class="text-[11px] text-zinc-400"></span>
         </div>
 
@@ -407,22 +409,6 @@
           <label for="rule-custom-note" class="block text-xs font-semibold text-zinc-300 mb-1">个人铁律提醒</label>
           <textarea id="rule-custom-note" rows="2" placeholder="例如：只做顺势回踩 + POC 支撑位，不追高。"
             class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs text-zinc-200"></textarea>
-        </div>
-
-        <div class="pt-3 border-t border-zinc-800 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-zinc-200">长期持仓白名单（不计入短线统计）</span>
-            <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
-              <input id="rule-exclude-lt-history" type="checkbox" checked class="w-3.5 h-3.5 rounded bg-zinc-900 border-zinc-600" />
-              <span>排除统计</span>
-            </label>
-          </div>
-          <div class="flex items-center gap-2">
-            <input id="input-lt-symbol" type="text" placeholder="代码，如 VOOV、JEPI"
-              class="flex-1 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs uppercase text-white" />
-            <button id="btn-add-lt" type="button" class="px-3.5 py-2 rounded-lg bg-white text-zinc-900 text-xs font-semibold">添加</button>
-          </div>
-          <div id="lt-whitelist-box" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <div class="pt-3 border-t border-zinc-800 space-y-1.5">
@@ -478,8 +464,8 @@
           <input id="settle-price" type="number" inputmode="decimal" step="any" class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm text-white tabular-nums" />
         </div>
         <div>
-          <label class="block text-[11px] text-zinc-400 mb-1">卖出股数</label>
-          <input id="settle-qty" type="number" inputmode="decimal" step="any" class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-sm text-white tabular-nums" />
+          <label class="block text-[11px] text-zinc-400 mb-1">结算股数（全仓）</label>
+          <input id="settle-qty" type="number" readonly class="w-full px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-sm text-zinc-400 tabular-nums opacity-80 cursor-not-allowed" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2.5">
@@ -561,7 +547,7 @@
         filter: 'all',
         trades: [],
         watchlist: [],
-        rules: { minRR: '1.5', maxRiskPct: '2', maxHeatPct: '6', defaultFee: '1.5', customNote: '', fixedCapital: '', excludeLtHistory: true, longTermHoldings: [] },
+        rules: { minRR: '1.5', maxRiskPct: '2', maxHeatPct: '6', defaultFee: '1.5', customNote: '', fixedCapital: '' },
         cloudSignals: [],
         cloudRegimeLabel: '',
         cloudEmptyReason: '',
@@ -581,7 +567,9 @@
         topPageTitle: $('top-page-title'),
         viewPool: $('view-pool'), viewCalc: $('view-calc'), viewJournal: $('view-journal'), viewRules: $('view-rules'),
         tabPool: $('tab-btn-pool'), tabCalc: $('tab-btn-calc'), tabJournal: $('tab-btn-journal'), tabRules: $('tab-btn-rules'),
-        signalsUpdatedAt: $('signals-updated-at'), signalsRegimeBar: $('signals-regime-bar'),
+        signalsRegimeBar: $('signals-regime-bar'),
+        signalsUpdatedText: $('signals-updated-text'),
+        scanLiveStatus: $('scan-live-status'),
         signalsCardsWrap: $('signals-cards-wrap'), signalsCountBadge: $('signals-count-badge'),
         btnRefreshSignals: $('btn-refresh-signals'), btnTriggerScan: $('btn-trigger-scan'), btnTriggerScanLabel: $('btn-trigger-scan-label'),
         watchlistPanel: $('watchlist-panel'), watchlistCountBadge: $('watchlist-count-badge'),
@@ -612,9 +600,8 @@
         btnExportCsv: $('btn-export-csv'), btnClearAll: $('btn-clear-all'),
         ruleMinRr: $('rule-min-rr'), ruleMaxRiskPct: $('rule-max-risk-pct'), ruleMaxHeatPct: $('rule-max-heat-pct'),
         ruleDefaultFee: $('rule-default-fee'), ruleFixedCapital: $('rule-fixed-capital'),
-        ruleCustomNote: $('rule-custom-note'), ruleExcludeLt: $('rule-exclude-lt-history'),
-        rulesSummaryText: $('rules-summary-text'), inputLtSymbol: $('input-lt-symbol'), btnAddLt: $('btn-add-lt'),
-        ltWhitelistBox: $('lt-whitelist-box'), ruleGhToken: $('rule-gh-token'), ghTokenStatus: $('gh-token-status'),
+        ruleCustomNote: $('rule-custom-note'), rulesSummaryText: $('rules-summary-text'),
+        ruleGhToken: $('rule-gh-token'), ghTokenStatus: $('gh-token-status'),
         btnSaveRules: $('btn-save-rules'),
         modalSettle: $('modal-settle'), settleTitle: $('settle-title'), settleSubtitle: $('settle-subtitle'),
         settlePrice: $('settle-price'), settleQty: $('settle-qty'), settleFee: $('settle-fee'), settleVerdict: $('settle-verdict'),
@@ -637,7 +624,7 @@
         els.toast.classList.remove('opacity-0', 'translate-y-3');
         els.toast.classList.add('opacity-100', 'translate-y-0');
         clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => { els.toast.classList.add('opacity-0', 'translate-y-3'); els.toast.classList.remove('opacity-100', 'translate-y-0'); }, 2200);
+        showToast._t = setTimeout(() => { els.toast.classList.add('opacity-0', 'translate-y-3'); els.toast.classList.remove('opacity-100', 'translate-y-0'); }, 2400);
       }
       function countTradingDaysSince(iso) {
         if (!iso) return 0;
@@ -671,7 +658,6 @@
       els.tabJournal.addEventListener('click', () => switchTab('journal'));
       els.tabRules.addEventListener('click', () => switchTab('rules'));
 
-      // Storage
       function loadStorage() {
         try {
           const t = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (Array.isArray(t)) state.trades = t;
@@ -683,8 +669,6 @@
           els.ruleDefaultFee.value = state.rules.defaultFee || '1.5';
           els.ruleFixedCapital.value = state.rules.fixedCapital || '';
           els.ruleCustomNote.value = state.rules.customNote || '';
-          els.ruleExcludeLt.checked = state.rules.excludeLtHistory !== false;
-          if (!Array.isArray(state.rules.longTermHoldings)) state.rules.longTermHoldings = [];
           const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
           if (p) {
             if (p.feeValue !== undefined) els.inputFee.value = p.feeValue;
@@ -706,22 +690,74 @@
         els.ghTokenStatus.className = clean ? 'text-[11px] text-emerald-400' : 'text-[11px] text-zinc-500';
       }
 
-      // GitHub Scan Trigger
+      // GitHub Scan Trigger with real-time polling
+      let scanPollingTimer = null;
+      function setScanUi(busy, btnLabel, liveText) {
+        els.btnTriggerScan.disabled = busy;
+        els.btnTriggerScanLabel.textContent = btnLabel || (busy ? '扫描中' : '云端重扫');
+        els.btnTriggerScan.classList.toggle('opacity-70', busy);
+        if (liveText) {
+          els.scanLiveStatus.textContent = liveText;
+          els.scanLiveStatus.classList.remove('hidden');
+        } else {
+          els.scanLiveStatus.classList.add('hidden');
+        }
+      }
+
       async function triggerCloudScan() {
         const token = (localStorage.getItem(GH_TOKEN_KEY) || '').trim();
         if (!token) { switchTab('rules'); els.ruleGhToken.focus(); showToast('请先填入 GitHub Token'); return; }
-        els.btnTriggerScan.disabled = true; els.btnTriggerScanLabel.textContent = '启动中';
+        if (scanPollingTimer) { clearInterval(scanPollingTimer); scanPollingTimer = null; }
+        setScanUi(true, '启动中...', '● 正在启动云端任务...');
         try {
-          const r = await fetch(`https://api.github.com/repos/${GH_REPO}`, { headers: { Authorization: `Bearer ${token}` } });
-          if (!r.ok) throw new Error(`访问失败 (${r.status})`);
+          const headers = { 'Accept': 'application/vnd.github+json', 'Authorization': `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' };
+          const r = await fetch(`https://api.github.com/repos/${GH_REPO}`, { headers });
+          if (!r.ok) throw new Error(`仓库访问失败 (${r.status})`);
           const branch = (await r.json()).default_branch || 'main';
           const d = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/dispatches`, {
-            method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch })
+            method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch })
           });
-          if (!d.ok) throw new Error(`触发失败 (${d.status})`);
-          showToast('已触发云端扫描，稍后点刷新查看');
-        } catch (err) { showToast(err.message || '触发失败'); }
-        finally { els.btnTriggerScan.disabled = false; els.btnTriggerScanLabel.textContent = '重扫'; }
+          if (!d.ok) throw new Error(`触发失败 (${d.status})，请检查 Token Actions 权限`);
+
+          const triggerTime = Date.now() - 5000;
+          setScanUi(true, '排队中...', '● 已触发，等待云端开始计算...');
+          showToast('已触发云端扫描，完成后会自动刷新');
+
+          let attempts = 0;
+          scanPollingTimer = setInterval(async () => {
+            attempts++;
+            try {
+              const rr = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/runs?event=workflow_dispatch&per_page=3`, { headers });
+              if (rr.ok) {
+                const runs = (await rr.json()).workflow_runs || [];
+                const latest = runs.find(x => new Date(x.created_at).getTime() >= triggerTime);
+                if (latest) {
+                  if (latest.status === 'completed') {
+                    clearInterval(scanPollingTimer); scanPollingTimer = null;
+                    if (latest.conclusion === 'success') {
+                      setScanUi(false, '云端重扫', '');
+                      await fetchCloudSignals(true);
+                    } else {
+                      setScanUi(false, '云端重扫', `● 扫描结束：${latest.conclusion}`);
+                      showToast(`云端扫描异常（${latest.conclusion}）`);
+                    }
+                    return;
+                  } else {
+                    const txt = latest.status === 'in_progress' ? '正在计算...' : '排队中...';
+                    setScanUi(true, txt, `● 云端${txt} (${attempts * 6}s)`);
+                  }
+                }
+              }
+            } catch (e) {}
+            if (attempts >= 30) {
+              clearInterval(scanPollingTimer); scanPollingTimer = null;
+              setScanUi(false, '云端重扫', '● 后台仍在运行，可稍后点刷新');
+            }
+          }, 6000);
+        } catch (err) {
+          setScanUi(false, '云端重扫', '');
+          showToast(err.message || '触发失败');
+        }
       }
 
       // Watchlist
@@ -775,7 +811,7 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      // Signals (Game-Pool Cards)
+      // Signals
       async function fetchCloudSignals(notify = false) {
         try {
           const resp = await fetch(`./signals.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -785,7 +821,7 @@
           state.cloudRegimeLabel = data.regime_label || '';
           state.cloudEmptyReason = data.empty_reason || '';
           state.cloudCorrMatrix = data.correlation_matrix || null;
-          if (data.updated_at) els.signalsUpdatedAt.textContent = data.updated_at;
+          els.signalsUpdatedText.textContent = data.updated_at ? `上次扫描：${data.updated_at}` : '上次扫描：未知';
           if (state.cloudRegimeLabel) {
             const c = (data.market_regime === 'HIGH_RISK' || data.market_regime === 'DATA_ERROR') ? 'text-rose-300 border-rose-800/60 bg-rose-950/25' : data.market_regime === 'CAUTION' ? 'text-amber-200 border-amber-800/50 bg-amber-950/20' : 'text-emerald-200 border-emerald-800/50 bg-emerald-950/20';
             els.signalsRegimeBar.className = `text-[11px] leading-relaxed rounded-xl border px-3 py-2 ${c}`;
@@ -796,6 +832,7 @@
           renderCorrelationMatrix();
           if (notify) showToast('已刷新选股池');
         } catch (e) {
+          els.signalsUpdatedText.textContent = '上次扫描：未读取到 signals.json';
           els.signalsCardsWrap.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-zinc-500">暂未读取到 signals.json，请先在 GitHub Actions 运行一次扫描。</div>`;
         }
       }
@@ -829,16 +866,13 @@
                     <strong class="text-xl font-extrabold tabular-nums text-emerald-400 leading-none">+${ev}R</strong>
                   </div>
                 </div>
-
                 ${poc ? `<span class="inline-block px-2 py-0.5 rounded-md bg-amber-950/60 border border-amber-700/50 text-[10px] font-medium text-amber-300 tabular-nums">${esc(poc)}</span>` : ''}
-
                 <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-zinc-800/80 text-center tabular-nums">
                   <div><span class="text-[10px] text-zinc-500 block">胜率</span><strong class="text-xs font-bold text-white">${Number(sig.win_rate || 0).toFixed(1)}%</strong></div>
                   <div><span class="text-[10px] text-zinc-500 block">盈亏比</span><strong class="text-xs font-bold text-emerald-400">${Number(sig.reward_risk_ratio || 0).toFixed(2)}:1</strong></div>
                   <div><span class="text-[10px] text-zinc-500 block">入场参考</span><strong class="text-xs font-bold text-zinc-200">$${fmtPrice(sig.entry_price)}</strong></div>
                 </div>
               </button>
-
               <div class="flex items-center gap-2 pt-1">
                 <button type="button" data-add-watch="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold border smooth-transition ${isWatched ? 'bg-amber-950/60 border-amber-700/60 text-amber-300' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-amber-500 hover:text-amber-300'}">${isWatched ? '已加入观察' : '+ 观察'}</button>
                 <button type="button" data-open-calc="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white smooth-transition">去计算</button>
@@ -864,7 +898,6 @@
         els.corrWrap.innerHTML = `<table class="w-full border-separate border-spacing-1"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
       }
 
-      // Open signal in standalone Calculator
       function openSignalInCalculator(sig) {
         if (!sig) return;
         state.selectedSignalObj = sig;
@@ -879,12 +912,10 @@
         switchTab('calc');
       }
 
-      // Portfolio Quota & Drawdown Circuit Breaker
       function getRealizedDrawdownInfo() {
         const cap = parseFloat(state.rules.fixedCapital) || parseFloat(els.inputTotalCapital.value);
         if (!Number.isFinite(cap) || cap <= 0) return { ddPct: 0 };
-        const ltSet = (state.rules.excludeLtHistory !== false) ? new Set((state.rules.longTermHoldings || []).map(x => String(x.symbol || '').toUpperCase())) : new Set();
-        const closed = state.trades.filter(t => t.status === 'closed' && !ltSet.has(String(t.symbol || '').toUpperCase())).sort((a, b) => new Date(a.closedAt || a.createdAt) - new Date(b.closedAt || b.createdAt));
+        const closed = state.trades.filter(t => t.status === 'closed').sort((a, b) => new Date(a.closedAt || a.createdAt) - new Date(b.closedAt || b.createdAt));
         let eq = cap, peak = cap;
         closed.forEach(t => { eq += (Number(t.realNetPnl) || 0); if (eq > peak) peak = eq; });
         return { ddPct: peak > 0 ? ((eq - peak) / peak) * 100 : 0 };
@@ -924,7 +955,6 @@
         }
       }
 
-      // Pure Spot Long Calculation
       function renderMonteCarloChart(sig) {
         if (state.mcChartInstance) { state.mcChartInstance.destroy(); state.mcChartInstance = null; }
         const mc = sig && sig.mc_chart;
@@ -1032,11 +1062,8 @@
         }
       }
 
-      // Journal
       function renderJournal() {
-        const ltSet = state.rules.excludeLtHistory !== false ? new Set((state.rules.longTermHoldings || []).map(x => String(x.symbol || '').toUpperCase())) : new Set();
-        const base = state.trades.filter(t => !ltSet.has(String(t.symbol || '').toUpperCase()));
-        const closed = base.filter(t => t.status === 'closed');
+        const closed = state.trades.filter(t => t.status === 'closed');
         const totalPnl = closed.reduce((s, t) => s + (t.realNetPnl || 0), 0);
         const wins = closed.filter(t => (t.realNetPnl || 0) > 0).length;
         const avgR = closed.length > 0 ? closed.reduce((s, t) => s + (t.realizedR || 0), 0) / closed.length : 0;
@@ -1058,7 +1085,7 @@
           });
         }
 
-        const filtered = base.filter(t => state.filter === 'all' ? true : state.filter === 'open' ? t.status === 'open' : state.filter === 'win' ? (t.status === 'closed' && (t.realNetPnl || 0) > 0) : (t.status === 'closed' && (t.realNetPnl || 0) < 0));
+        const filtered = state.trades.filter(t => state.filter === 'all' ? true : state.filter === 'open' ? t.status === 'open' : state.filter === 'win' ? (t.status === 'closed' && (t.realNetPnl || 0) > 0) : (t.status === 'closed' && (t.realNetPnl || 0) < 0));
         els.filteredSummary.textContent = `共 ${filtered.length} 笔`;
         if (filtered.length === 0) { els.journalList.innerHTML = `<div class="py-10 text-center text-xs text-zinc-500">暂无记录</div>`; return; }
         els.journalList.innerHTML = filtered.map(t => {
@@ -1088,14 +1115,7 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      function renderLtWhitelist() {
-        const list = state.rules.longTermHoldings || [];
-        els.ltWhitelistBox.innerHTML = list.map((x, i) => `
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-200">${esc(x.symbol)}<button type="button" data-rm-lt="${i}" class="text-zinc-400 hover:text-rose-400">×</button></span>
-        `).join('');
-      }
       function renderRulesSummary() {
-        renderLtWhitelist();
         els.rulesSummaryText.textContent = `盈亏比≥${state.rules.minRR || 1.5} · 单笔≤${state.rules.maxRiskPct || 2}% · 总敞口≤${state.rules.maxHeatPct || 6}%`;
       }
 
@@ -1209,15 +1229,13 @@
       els.btnConfirmOk.addEventListener('click', () => { if (state.pendingConfirmAction) state.pendingConfirmAction(); state.pendingConfirmAction = null; els.modalConfirm.classList.add('hidden'); });
 
       els.btnSaveRules.addEventListener('click', () => {
-        state.rules = { ...state.rules, minRR: els.ruleMinRr.value.trim(), maxRiskPct: els.ruleMaxRiskPct.value.trim(), maxHeatPct: els.ruleMaxHeatPct.value.trim(), defaultFee: els.ruleDefaultFee.value.trim(), fixedCapital: els.ruleFixedCapital.value.trim(), customNote: els.ruleCustomNote.value.trim(), excludeLtHistory: els.ruleExcludeLt.checked };
+        state.rules = { minRR: els.ruleMinRr.value.trim(), maxRiskPct: els.ruleMaxRiskPct.value.trim(), maxHeatPct: els.ruleMaxHeatPct.value.trim(), defaultFee: els.ruleDefaultFee.value.trim(), fixedCapital: els.ruleFixedCapital.value.trim(), customNote: els.ruleCustomNote.value.trim() };
         if (state.rules.defaultFee) els.inputSellFee.value = state.rules.defaultFee;
         saveRules(); savePrefs(); renderRulesSummary(); renderCalculation(); showToast('规则已保存');
       });
       els.ruleGhToken.addEventListener('input', e => setGhToken(e.target.value));
-      els.btnAddLt.addEventListener('click', () => { const s = els.inputLtSymbol.value.trim().toUpperCase(); if (!s) return; state.rules.longTermHoldings.push({ symbol: s }); els.inputLtSymbol.value = ''; saveRules(); renderRulesSummary(); });
-      els.ltWhitelistBox.addEventListener('click', e => { const r = e.target.closest('[data-rm-lt]'); if (!r) return; state.rules.longTermHoldings.splice(Number(r.dataset.rmLt), 1); saveRules(); renderRulesSummary(); });
 
-      // Firebase Cloud Sync
+      // Firebase Cloud Sync with merge/deduplication
       let cloudTimer = null;
       const scheduleCloudPush = () => { if (!state.fbUser || !state.fbDb) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => pushCloud(true), 800); };
       function updateCloudUI() {
@@ -1248,8 +1266,20 @@
         if (!snap.exists) { await pushCloud(true); return; }
         const d = snap.data();
         if (d.rules) { state.rules = { ...state.rules, ...d.rules }; try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {} }
-        if (Array.isArray(d.trades)) { state.trades = d.trades; saveTrades(true); }
-        if (Array.isArray(d.watchlist)) { state.watchlist = d.watchlist; saveWatchlist(true); }
+        if (Array.isArray(d.trades)) {
+          const cloudMap = new Map(d.trades.filter(t => t && t.id).map(t => [t.id, t]));
+          const localOnly = state.trades.filter(t => t && t.id && !cloudMap.has(t.id));
+          state.trades = [...localOnly, ...d.trades].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          saveTrades(true);
+          if (localOnly.length > 0) scheduleCloudPush();
+        }
+        if (Array.isArray(d.watchlist)) {
+          const wMap = new Map(d.watchlist.filter(w => w && w.ticker).map(w => [w.ticker, w]));
+          const localOnlyW = state.watchlist.filter(w => w && w.ticker && !wMap.has(w.ticker));
+          state.watchlist = [...localOnlyW, ...d.watchlist];
+          saveWatchlist(true);
+          if (localOnlyW.length > 0) scheduleCloudPush();
+        }
         renderRulesSummary(); renderWatchlist(); renderSignalCards(); renderCalculation();
         if (!silent) showToast('已从云端拉取');
       }
