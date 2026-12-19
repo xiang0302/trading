@@ -20,6 +20,8 @@ SL_SWING_LOOKBACK = 10        # 结构止损回看窗口：近 10 日波段低�
 SL_ATR_MIN_MULT = 1.0         # 结构止损最小距离（防单日毛刺扫损）
 SL_ATR_MAX_MULT = 2.0         # 结构止损最大距离（防单笔风险过深）
 TP_RESIST_LOOKBACK = 40       # 结构止盈参考窗口：近 40 日波段前高阻力
+POC_LOOKBACK = 40             # 筹码密集区（POC）回看窗口：近 40 个交易日
+POC_BINS = 20                 # 筹码密集区价格分桶数
 MIN_NATURAL_RR = 1.5          # 自然盈亏比过滤门槛（绝不强凑，不达标直接过滤）
 TOP_N_SIGNALS = 5             # 最终每日精选跨行业标的上限
 VIX_CAUTION_LEVEL = 25.0      # VIX 警戒阈值
@@ -193,6 +195,33 @@ def assess_market_regime(raw_data: pd.DataFrame, is_multi: bool) -> dict:
     return regime
 
 
+def calculate_poc(df: pd.DataFrame, lookback: int = POC_LOOKBACK, bins: int = POC_BINS) -> float | None:
+    """
+    计算近 lookback 个交易日的简化成交量分布控制点（POC, Point of Control）。
+    使用典型价 (High + Low + Close) / 3 与成交量加权分桶，仅作入场位置参考，不介入打分以防过拟合。
+    """
+    if df is None or len(df) < 10 or "Volume" not in df.columns:
+        return None
+    sub = df.tail(lookback).dropna(subset=["High", "Low", "Close", "Volume"])
+    if len(sub) < 10:
+        return None
+
+    low_min = float(sub["Low"].min())
+    high_max = float(sub["High"].max())
+    if high_max <= low_min or low_min <= 0:
+        return None
+
+    typical_price = ((sub["High"] + sub["Low"] + sub["Close"]) / 3.0).values
+    volumes = sub["Volume"].clip(lower=0).values
+    if float(np.sum(volumes)) <= 0:
+        return None
+
+    hist, edges = np.histogram(typical_price, bins=bins, range=(low_min, high_max), weights=volumes)
+    max_idx = int(np.argmax(hist))
+    poc = (edges[max_idx] + edges[max_idx + 1]) / 2.0
+    return round(float(poc), 2)
+
+
 def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["Return"] = df["Close"].pct_change()
@@ -219,7 +248,6 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
     df["ATR"] = tr.ewm(alpha=1 / ATR_PERIOD, min_periods=ATR_PERIOD, adjust=False).mean()
 
-    # 记录日内上下影线相对收盘价比例，供蒙特卡洛路径还原日内触损/触盈
     df["LowToClose"] = (df["Low"] / df["Close"]).clip(upper=1.0)
     df["HighToClose"] = (df["High"] / df["Close"]).clip(lower=1.0)
 
@@ -398,7 +426,6 @@ def filter_correlated_candidates(
                         conflict_type = f"全天候相关性 {corr:.2f}"
                         break
 
-            # 下行尾部相关性检查：大盘下跌日是否高度共振
             if spy_down_dates is not None:
                 aligned_down = pd.concat([returns_252[sym], returns_252[chosen_sym]], axis=1).dropna()
                 aligned_down = aligned_down.loc[aligned_down.index.isin(spy_down_dates)]
@@ -540,7 +567,13 @@ def run_joint_monte_carlo(
         atr = float(latest["ATR"])
         rsi = float(latest["RSI"])
 
-        # 1. 自然结构止损：参考近 10 日波段低点 - 0.25×ATR 缓冲，并限制在 [1.0×ATR, 2.0×ATR] 合理区间
+        # 计算 40 日筹码密集区 POC（仅作位置参考展示）
+        poc_price = calculate_poc(df, lookback=POC_LOOKBACK, bins=POC_BINS)
+        poc_dist_pct = None
+        if poc_price is not None and poc_price > 0:
+            poc_dist_pct = round(((entry_price - poc_price) / poc_price) * 100.0, 2)
+
+        # 1. 自然结构止损
         swing_low = float(df["Low"].tail(SL_SWING_LOOKBACK).min())
         struct_sl = swing_low - 0.25 * atr
         sl_floor = entry_price - SL_ATR_MAX_MULT * atr
@@ -560,14 +593,13 @@ def run_joint_monte_carlo(
         daily_log_returns = sampled_log_rets[:, :, idx]
         price_paths = entry_price * np.exp(np.cumsum(daily_log_returns, axis=1))
 
-        # 还原真实历史日内最低/最高影线，消除仅用收盘价导致的止损乐观偏差
         intraday_lows = price_paths * sampled_low_ratios[:, :, idx]
         intraday_highs = price_paths * sampled_high_ratios[:, :, idx]
 
         path_maxs = intraday_highs.max(axis=1)
         path_ends = price_paths[:, -1]
 
-        # 2. 自然目标止盈：结合 10 日蒙特卡洛 70% 分位上沿与近 40 日前高阻力（若阻力在上方且更近，一律尊重阻力不硬穿）
+        # 2. 自然目标止盈
         mc_target_70 = float(np.percentile(path_maxs, 70))
         recent_high = float(df["High"].tail(TP_RESIST_LOOKBACK).max())
         if recent_high > entry_price and recent_high < mc_target_70:
@@ -612,10 +644,14 @@ def run_joint_monte_carlo(
             earnings_note = "财报日未确认，下单前请人工核对" if item.get("earnings_unverified") else "未来14个自然日内无财报"
             corr_val = item.get("max_pair_corr", 0.0)
             down_corr_val = item.get("max_down_corr", 0.0)
+            poc_note = (
+                f"；近{POC_LOOKBACK}日筹码密集区 POC ${poc_price}（入场距 POC {'+' if poc_dist_pct >= 0 else ''}{poc_dist_pct}%）"
+                if poc_price is not None and poc_dist_pct is not None else ""
+            )
             why_selected = (
                 f"技术评分 {item['tech_score']}/100（{item['setup_reason']}）；"
                 f"{earnings_note}；全天候最高相关性 {corr_val} (≤{MAX_PAIRWISE_CORR})，"
-                f"下跌日尾部相关性 {down_corr_val} (≤{MAX_DOWNSIDE_CORR})。"
+                f"下跌日尾部相关性 {down_corr_val} (≤{MAX_DOWNSIDE_CORR}){poc_note}。"
             )
             why_win_rate = (
                 f"止损依据：{sl_basis}（${stop_loss}）；止盈依据：{tp_basis}（${take_profit}）。"
@@ -623,7 +659,6 @@ def run_joint_monte_carlo(
                 f"自然盈亏比 {rr_ratio}:1，正收益路径占比 {win_rate}%，单笔期望 +{ev_r}R。"
             )
 
-            # 生成轻量化蒙特卡洛场景图数据（分位带 + 12条典型路径 + 4类结局占比）
             paths_with_entry = np.column_stack([np.full((SIMULATIONS, 1), entry_price), price_paths])
             pcts = np.percentile(paths_with_entry, [10, 25, 50, 75, 90], axis=0)
             sample_indices = np.linspace(0, SIMULATIONS - 1, 12, dtype=int)
@@ -662,6 +697,8 @@ def run_joint_monte_carlo(
                 "entry_price": entry_price,
                 "stop_loss": stop_loss,
                 "take_profit": take_profit,
+                "poc_price": poc_price,
+                "poc_dist_pct": poc_dist_pct,
                 "reward_risk_ratio": rr_ratio,
                 "expected_value_r": ev_r,
                 "atr_14": round(atr, 2),
@@ -675,7 +712,6 @@ def run_joint_monte_carlo(
         else:
             mc_rejected.append(f"{item['ticker']}(盈亏比{rr_ratio}:1, 胜率{win_rate}%, EV {ev_r}R)")
 
-    # 组合级联合压力测试：评估入选标的在同期暴跌中同时触发止损的尾部风险
     portfolio_stats = dict(empty_port)
     if qualifying_realized_r:
         r_mat = np.column_stack(qualifying_realized_r)
@@ -796,7 +832,6 @@ def main():
         var95 = portfolio_stats["portfolio_var95_r"]
         regime_label = f"{regime_label} ｜ 组合压力测试：10日内≥{k}只同时止损概率 {p_sl}%，95%分位风险 {var95}R"
 
-    # 生成透明、可追溯的空仓/过滤诊断原因
     empty_reason = ""
     if len(final_signals) == 0:
         if regime["status"] in ("HIGH_RISK", "DATA_ERROR"):
