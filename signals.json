@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-19 19:21:24 MYT",
+  "updated_at": "2026-12-19 19:29:57 MYT",
   "market_regime": "CAUTION",
   "regime_label": "谨慎环境：SPY(727.39) <= 200日线(731.55)，VIX=17.39，选股门槛收紧至 70 分",
-  "scanned_count": 104,
+  "scanned_count": 103,
   "tech_passed_count": 11,
   "portfolio_risk": {
     "joint_sl_threshold": 0,
