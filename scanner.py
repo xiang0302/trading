@@ -23,6 +23,8 @@ TP_RESIST_LOOKBACK = 40       # 结构止盈参考窗口：近 40 日波段前�
 POC_LOOKBACK = 40             # 筹码密集区（POC）回看窗口：近 40 个交易日
 POC_BINS = 20                 # 筹码密集区价格分桶数
 MIN_NATURAL_RR = 1.5          # 自然盈亏比过滤门槛（绝不强凑，不达标直接过滤）
+MIN_WIN_RATE = 42.0           # 蒙特卡洛正收益路径最低胜率（%）
+MIN_EV_R = 0.08               # 蒙特卡洛单笔最低期望（R）
 TOP_N_SIGNALS = 5             # 最终每日精选跨行业标的上限
 VIX_CAUTION_LEVEL = 25.0      # VIX 警戒阈值
 
@@ -117,7 +119,7 @@ def check_earnings_status(symbol: str, days_ahead: int = EARNINGS_BLACKOUT_DAYS)
             return "unknown"
 
         now_date = datetime.now(timezone.utc).date()
-        limit_date = now_date + timedelta(days=days_ahead + 2)
+        limit_date = now_date + timedelta(days=days_ahead)
         parsed_any = False
         for item in raw_dates:
             dt = _to_date(item)
@@ -383,9 +385,17 @@ def evaluate_setup(
 def filter_correlated_candidates(
     candidates: list[dict],
     dfs: dict[str, pd.DataFrame],
-    spy_df: pd.DataFrame | None = None
+    spy_df: pd.DataFrame | None = None,
+    sort_key: str = "tech_score",
+    max_select: int | None = TOP_N_SIGNALS
 ) -> tuple[list[dict], list[str]]:
-    candidates.sort(key=lambda x: x["tech_score"], reverse=True)
+    if sort_key == "expected_value_r":
+        candidates.sort(
+            key=lambda x: (x.get("expected_value_r", -999.0), x.get("win_rate", 0.0), x.get("tech_score", 0.0)),
+            reverse=True
+        )
+    else:
+        candidates.sort(key=lambda x: x.get("tech_score", 0.0), reverse=True)
     selected = []
     dropped_reasons = []
 
@@ -446,7 +456,7 @@ def filter_correlated_candidates(
             cand["max_down_corr"] = round(max_down_corr_seen, 2)
             selected.append(cand)
 
-        if len(selected) >= TOP_N_SIGNALS:
+        if max_select is not None and len(selected) >= max_select:
             break
 
     return selected, dropped_reasons
@@ -520,14 +530,39 @@ def build_correlation_matrix(
     }
 
 
+def compute_portfolio_stats(
+    tickers: list[str],
+    realized_r_map: dict[str, np.ndarray],
+    sl_hit_map: dict[str, np.ndarray]
+) -> dict:
+    empty_port = {"joint_sl_threshold": 0, "joint_sl_prob_pct": 0.0, "portfolio_var95_r": 0.0, "evaluated_count": 0}
+    valid_tickers = [t for t in tickers if t in realized_r_map and t in sl_hit_map]
+    if not valid_tickers:
+        return empty_port
+    r_mat = np.column_stack([realized_r_map[t] for t in valid_tickers])
+    sl_mat = np.column_stack([sl_hit_map[t] for t in valid_tickers])
+    n_q = r_mat.shape[1]
+    sl_threshold = min(3, n_q) if n_q >= 2 else 1
+    joint_sl_prob = float(np.mean(sl_mat.sum(axis=1) >= sl_threshold) * 100)
+    port_total_r = r_mat.sum(axis=1)
+    var95_r = float(np.percentile(port_total_r, 5))
+    return {
+        "joint_sl_threshold": sl_threshold,
+        "joint_sl_prob_pct": round(joint_sl_prob, 1),
+        "portfolio_var95_r": round(var95_r, 2),
+        "evaluated_count": n_q,
+    }
+
+
 def run_joint_monte_carlo(
     selected: list[dict],
-    dfs: dict[str, pd.DataFrame]
-) -> tuple[list[dict], list[str], dict]:
+    dfs: dict[str, pd.DataFrame],
+    return_sim_maps: bool = False
+):
     n_assets = len(selected)
     empty_port = {"joint_sl_threshold": 0, "joint_sl_prob_pct": 0.0, "portfolio_var95_r": 0.0, "evaluated_count": 0}
     if n_assets == 0:
-        return [], [], empty_port
+        return ([], [], empty_port, {}, {}) if return_sim_maps else ([], [], empty_port)
 
     tickers = [item["ticker"] for item in selected]
     ret_df = pd.DataFrame({
@@ -535,7 +570,8 @@ def run_joint_monte_carlo(
     }).tail(BOOTSTRAP_LOOKBACK + 5).dropna().tail(BOOTSTRAP_LOOKBACK)
 
     if len(ret_df) < 40:
-        return [], [f"共同有效历史交易日不足40天({len(ret_df)}天)"], empty_port
+        msg = [f"共同有效历史交易日不足40天({len(ret_df)}天)"]
+        return ([], msg, empty_port, {}, {}) if return_sim_maps else ([], msg, empty_port)
 
     common_idx = ret_df.index
     low_ratio_df = pd.DataFrame({t: dfs[t].loc[common_idx, "LowToClose"] for t in tickers}).fillna(1.0)
@@ -557,8 +593,8 @@ def run_joint_monte_carlo(
 
     final_output = []
     mc_rejected = []
-    qualifying_realized_r = []
-    qualifying_sl_hits = []
+    realized_r_map = {}
+    sl_hit_map = {}
 
     for idx, item in enumerate(selected):
         df = dfs[item["ticker"]]
@@ -632,9 +668,9 @@ def run_joint_monte_carlo(
         win_rate = round(float(np.mean(realized_r > 0) * 100), 1)
         ev_r = round(float(np.mean(realized_r)), 2)
 
-        if rr_ratio >= MIN_NATURAL_RR and win_rate >= 42.0 and ev_r >= 0.08:
-            qualifying_realized_r.append(realized_r)
-            qualifying_sl_hits.append(sl_loss)
+        if rr_ratio >= MIN_NATURAL_RR and win_rate >= MIN_WIN_RATE and ev_r >= MIN_EV_R:
+            realized_r_map[item["ticker"]] = realized_r
+            sl_hit_map[item["ticker"]] = sl_loss
 
             sector_en = item["sector"]
             reason = item["setup_reason"]
@@ -712,23 +748,12 @@ def run_joint_monte_carlo(
         else:
             mc_rejected.append(f"{item['ticker']}(盈亏比{rr_ratio}:1, 胜率{win_rate}%, EV {ev_r}R)")
 
-    portfolio_stats = dict(empty_port)
-    if qualifying_realized_r:
-        r_mat = np.column_stack(qualifying_realized_r)
-        sl_mat = np.column_stack(qualifying_sl_hits)
-        n_q = r_mat.shape[1]
-        sl_threshold = min(3, n_q) if n_q >= 2 else 1
-        joint_sl_prob = float(np.mean(sl_mat.sum(axis=1) >= sl_threshold) * 100)
-        port_total_r = r_mat.sum(axis=1)
-        var95_r = float(np.percentile(port_total_r, 5))
-        portfolio_stats = {
-            "joint_sl_threshold": sl_threshold,
-            "joint_sl_prob_pct": round(joint_sl_prob, 1),
-            "portfolio_var95_r": round(var95_r, 2),
-            "evaluated_count": n_q,
-        }
-
     final_output.sort(key=lambda x: x["expected_value_r"], reverse=True)
+    portfolio_stats = compute_portfolio_stats(
+        [x["ticker"] for x in final_output], realized_r_map, sl_hit_map
+    )
+    if return_sim_maps:
+        return final_output, mc_rejected, portfolio_stats, realized_r_map, sl_hit_map
     return final_output, mc_rejected, portfolio_stats
 
 
@@ -820,8 +845,28 @@ def main():
                 sector_winners.append(cand)
                 break
 
-    uncorrelated_top, corr_dropped = filter_correlated_candidates(sector_winners, processed_dfs, spy_df=spy_df)
-    final_signals, mc_rejected, portfolio_stats = run_joint_monte_carlo(uncorrelated_top, processed_dfs)
+    # 先对全部技术面合格的行业冠军执行联合蒙特卡洛评估，避免先截断为5只而漏掉后6名中的优质标的
+    mc_qualified, mc_rejected, _, realized_r_map, sl_hit_map = run_joint_monte_carlo(
+        sector_winners, processed_dfs, return_sim_maps=True
+    )
+    final_signals, corr_dropped = filter_correlated_candidates(
+        mc_qualified, processed_dfs, spy_df=spy_df, sort_key="expected_value_r", max_select=TOP_N_SIGNALS
+    )
+    # 使用最终入选组合的实际相关性刷新说明文案，并仅基于最终组合计算压力测试
+    for sig in final_signals:
+        earnings_note = "财报日未确认，下单前请人工核对" if "(财报日未确认)" in sig.get("setup_reason", "") else f"未来{EARNINGS_BLACKOUT_DAYS}个自然日内无财报"
+        poc_note = (
+            f"；近{POC_LOOKBACK}日筹码密集区 POC ${sig['poc_price']}（入场距 POC {'+' if sig['poc_dist_pct'] >= 0 else ''}{sig['poc_dist_pct']}%）"
+            if sig.get("poc_price") is not None and sig.get("poc_dist_pct") is not None else ""
+        )
+        sig["why_selected"] = (
+            f"技术评分 {sig['tech_score']}/100（{sig['setup_reason']}）；"
+            f"{earnings_note}；全天候最高相关性 {sig.get('max_pair_corr', 0.0)} (≤{MAX_PAIRWISE_CORR})，"
+            f"下跌日尾部相关性 {sig.get('max_down_corr', 0.0)} (≤{MAX_DOWNSIDE_CORR}){poc_note}。"
+        )
+    portfolio_stats = compute_portfolio_stats(
+        [s["ticker"] for s in final_signals], realized_r_map, sl_hit_map
+    )
     final_tickers = [s["ticker"] for s in final_signals]
     correlation_matrix = build_correlation_matrix(final_tickers, processed_dfs, spy_df=spy_df)
 
@@ -846,9 +891,10 @@ def main():
             )
         else:
             mc_str = "、".join(mc_rejected) if mc_rejected else "无"
+            corr_str = f"；相关性剔除：{'、'.join(corr_dropped)}" if corr_dropped else ""
             empty_reason = (
-                f"风控期望未达标：{len(uncorrelated_top)} 只通过技术面与相关性筛选，"
-                f"但自然定价模拟未达到门槛（自然盈亏比≥{MIN_NATURAL_RR}:1、胜率≥42%、EV≥0.08R）：{mc_str}。"
+                f"风控期望未达标：共评估 {len(sector_winners)} 只技术面合格行业冠军，"
+                f"但自然定价模拟未达到门槛（自然盈亏比≥{MIN_NATURAL_RR}:1、胜率≥{int(MIN_WIN_RATE)}%、EV≥{MIN_EV_R}R）：{mc_str}{corr_str}。"
             )
 
     myt_tz = timezone(timedelta(hours=8))

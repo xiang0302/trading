@@ -1,11 +1,10 @@
 {
   "updated_at": "2026-12-15 23:17:49 MYT",
-  "source": "S&P 500 Dynamic Filter (>50B Market Cap)",
-  "total_tickers": 104,
+  "source": "S&P 500 Dynamic Filter (>50B Market Cap, Deduplicated)",
+  "total_tickers": 103,
   "sectors": {
     "Communication Services": [
       "GOOGL",
-      "GOOG",
       "META",
       "NFLX",
       "DIS",

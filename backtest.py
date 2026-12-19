@@ -16,6 +16,8 @@ from scanner import (
     SL_ATR_MAX_MULT,
     TP_RESIST_LOOKBACK,
     MIN_NATURAL_RR,
+    MIN_WIN_RATE,
+    MIN_EV_R,
     TOP_N_SIGNALS,
     BOOTSTRAP_LOOKBACK,
     VIX_CAUTION_LEVEL,
@@ -53,7 +55,51 @@ def estimate_target_upside_pct(df: pd.DataFrame, signal_idx: int) -> float | Non
     return float(np.percentile(upside_ratios, 70))
 
 
-def simulate_trade(df: pd.DataFrame, signal_idx: int, current_equity: float) -> dict | None:
+def estimate_historical_edge(df: pd.DataFrame, signal_idx: int, entry_price: float, stop_loss: float, take_profit: float) -> tuple[float, float] | None:
+    """快速历史滚动 10 日路径估算胜率与期望 R，用于与 scanner.py 的胜率/EV 门槛对齐。"""
+    risk_per_share = entry_price - stop_loss
+    if risk_per_share <= 0:
+        return None
+    rr = (take_profit - entry_price) / risk_per_share
+    sl_ratio = stop_loss / entry_price
+    tp_ratio = take_profit / entry_price
+
+    start = max(0, signal_idx - BOOTSTRAP_LOOKBACK)
+    closes = df["Close"].iloc[start : signal_idx + 1].values
+    highs = df["High"].iloc[start : signal_idx + 1].values
+    lows = df["Low"].iloc[start : signal_idx + 1].values
+    n = len(closes) - FORECAST_DAYS
+    if n < 20:
+        return None
+
+    realized_rs = []
+    for i in range(n):
+        c0 = closes[i]
+        if c0 <= 0:
+            continue
+        win_lows = lows[i + 1 : i + 1 + FORECAST_DAYS] / c0
+        win_highs = highs[i + 1 : i + 1 + FORECAST_DAYS] / c0
+        sl_hits = np.flatnonzero(win_lows <= sl_ratio)
+        tp_hits = np.flatnonzero(win_highs >= tp_ratio)
+        first_sl = int(sl_hits[0]) if sl_hits.size > 0 else FORECAST_DAYS + 1
+        first_tp = int(tp_hits[0]) if tp_hits.size > 0 else FORECAST_DAYS + 1
+        if first_tp < first_sl:
+            realized_rs.append(rr)
+        elif first_sl <= first_tp and first_sl <= FORECAST_DAYS:
+            realized_rs.append(-1.0)
+        else:
+            end_ratio = closes[i + FORECAST_DAYS] / c0
+            realized_rs.append((end_ratio - 1.0) * entry_price / risk_per_share)
+
+    if len(realized_rs) < 20:
+        return None
+    arr = np.array(realized_rs, dtype=float)
+    win_rate = float(np.mean(arr > 0) * 100.0)
+    ev_r = float(np.mean(arr))
+    return win_rate, ev_r
+
+
+def simulate_trade(df: pd.DataFrame, signal_idx: int, current_equity: float, check_edge: bool = True) -> dict | None:
     entry_idx = signal_idx + 1
     if entry_idx >= len(df):
         return None
@@ -103,6 +149,14 @@ def simulate_trade(df: pd.DataFrame, signal_idx: int, current_equity: float) -> 
     planned_rr = reward_per_share / risk_per_share
     if planned_rr < MIN_NATURAL_RR:
         return None
+
+    if check_edge:
+        edge = estimate_historical_edge(df, signal_idx, entry_price, stop_loss, take_profit)
+        if edge is None:
+            return None
+        est_wr, est_ev = edge
+        if est_wr < MIN_WIN_RATE or est_ev < MIN_EV_R:
+            return None
 
     risk_budget = current_equity * RISK_PER_TRADE_PCT
     usable_risk = max(0.0, risk_budget - ROUND_TRIP_FEE)
@@ -310,7 +364,7 @@ def run_random_baseline(dfs: dict, base_equity: float, target_count: int, strate
             continue
         indices = np.arange(200, len(df) - 1, per_sym_step)
         for idx in indices:
-            res = simulate_trade(df, int(idx), base_equity)
+            res = simulate_trade(df, int(idx), base_equity, check_edge=False)
             if res is not None:
                 pool_rs.append(res["realized_r"])
                 pool_wins.append(1.0 if res["net_pnl"] > 0 else 0.0)
@@ -414,7 +468,8 @@ def main():
 
         still_open = []
         for p in open_positions:
-            if p["exit_date"] <= dt_str:
+            # 仅结算已严格在前一交易日平仓的头寸，避免当日平仓收益与板块占用被开盘前提前释放
+            if p["exit_date"] < dt_str:
                 current_equity += p["net_pnl"]
             else:
                 still_open.append(p)
@@ -475,7 +530,7 @@ def main():
                 if not isinstance(h_idx, slice):
                     sub_dfs_for_date[held_sym] = dfs[held_sym].iloc[: h_idx + 1]
 
-        filtered_cands, _ = filter_correlated_candidates(daily_cands, sub_dfs_for_date, spy_df=sub_spy)
+        filtered_cands, _ = filter_correlated_candidates(daily_cands, sub_dfs_for_date, spy_df=sub_spy, max_select=None)
 
         for cand in filtered_cands:
             if len(open_positions) >= MAX_CONCURRENT_POS:
@@ -507,9 +562,10 @@ def main():
             held_tickers.append(cand["ticker"])
             seen_sectors.add(cand["sector"])
 
-    overall = compute_stats(executed_trades)
-    bull_stats = compute_stats([t for t in executed_trades if t["spy_bull"]])
-    bear_stats = compute_stats([t for t in executed_trades if not t["spy_bull"]])
+    total_years = max(0.1, (all_dates[-1] - all_dates[0]).days / 365.25) if len(all_dates) >= 2 else 1.0
+    overall = compute_stats(executed_trades, period_years=total_years)
+    bull_stats = compute_stats([t for t in executed_trades if t["spy_bull"]], period_years=total_years)
+    bear_stats = compute_stats([t for t in executed_trades if not t["spy_bull"]], period_years=total_years)
 
     # 样本内外分段对照（最近 365 天为样本外 OOS，之前为样本内 IS）
     oos_split_date = ""
@@ -518,10 +574,12 @@ def main():
     if all_dates:
         oos_cutoff = all_dates[-1] - timedelta(days=365)
         oos_split_date = oos_cutoff.strftime("%Y-%m-%d")
+        is_years = max(0.1, (oos_cutoff - all_dates[0]).days / 365.25)
+        oos_years = max(0.1, (all_dates[-1] - oos_cutoff).days / 365.25)
         is_trades = [t for t in executed_trades if t["entry_date"] < oos_split_date]
         oos_trades = [t for t in executed_trades if t["entry_date"] >= oos_split_date]
-        in_sample_stats = compute_stats(is_trades)
-        out_of_sample_stats = compute_stats(oos_trades)
+        in_sample_stats = compute_stats(is_trades, period_years=is_years)
+        out_of_sample_stats = compute_stats(oos_trades, period_years=oos_years)
 
     baseline = run_random_baseline(
         dfs, INITIAL_CAPITAL, overall.get("count", 0),

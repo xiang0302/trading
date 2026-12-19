@@ -302,7 +302,9 @@
                 </div>
               </div>
               <div id="mc-poc-pill" class="hidden"></div>
+              <div id="mc-ev-stale-warn" class="hidden text-[11px] font-semibold text-amber-300 bg-amber-950/60 border border-amber-700/60 rounded-lg px-2.5 py-1.5">已失效：入场/止损/止盈已手动修改，以下为原扫描信号数据</div>
               <div id="mc-why-selected" class="text-[11px] leading-relaxed text-zinc-300 bg-zinc-950/50 border border-zinc-800/80 rounded-lg p-2"></div>
+              <div id="mc-why-win-rate" class="hidden text-[11px] leading-relaxed text-zinc-400 bg-zinc-950/40 border border-zinc-800/70 rounded-lg p-2"></div>
               <div id="mc-chart-section" class="hidden space-y-1.5">
                 <div class="relative h-44 w-full rounded-lg bg-zinc-950/70 border border-zinc-800/80 p-1.5">
                   <canvas id="mc-scenario-chart"></canvas>
@@ -538,6 +540,8 @@
       const PREFS_KEY = 'trade_rr_prefs_v1';
       const RULES_KEY = 'trade_rr_rules_v1';
       const WATCHLIST_KEY = 'trade_rr_watchlist_v1';
+      const DELETED_TRADES_KEY = 'trade_rr_deleted_trades_v1';
+      const DELETED_WATCH_KEY = 'trade_rr_deleted_watch_v1';
       const GH_REPO = 'xiang0302/trading';
       const GH_WORKFLOW = 'daily_scan.yml';
       const GH_TOKEN_KEY = 'trade_rr_gh_token_v1';
@@ -547,6 +551,8 @@
         filter: 'all',
         trades: [],
         watchlist: [],
+        deletedTradeIds: [],
+        deletedWatchTickers: [],
         rules: { minRR: '1.5', maxRiskPct: '2', maxHeatPct: '6', defaultFee: '1.5', customNote: '', fixedCapital: '' },
         cloudSignals: [],
         cloudRegimeLabel: '',
@@ -591,7 +597,7 @@
         rulerSlVal: $('ruler-sl-val'), rulerTpVal: $('ruler-tp-val'), resBreakevenPrice: $('res-breakeven-price'),
         resNetReward: $('res-net-reward'), resNetRisk: $('res-net-risk'), resBreakevenWr: $('res-breakeven-wr'),
         mcEvCard: $('mc-ev-card'), mcEvVal: $('mc-ev-val'), mcEvAmt: $('mc-ev-amt'),
-        mcPocPill: $('mc-poc-pill'), mcWhySelected: $('mc-why-selected'),
+        mcPocPill: $('mc-poc-pill'), mcEvStaleWarn: $('mc-ev-stale-warn'), mcWhySelected: $('mc-why-selected'), mcWhyWinRate: $('mc-why-win-rate'),
         mcChartSection: $('mc-chart-section'), mcCanvas: $('mc-scenario-chart'), mcOutcomePills: $('mc-outcome-pills'),
         btnRecordPlan: $('btn-record-plan'),
         kpiTotalPnl: $('kpi-total-pnl'), kpiWinRate: $('kpi-win-rate'), kpiAvgR: $('kpi-avg-r'),
@@ -662,6 +668,8 @@
         try {
           const t = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (Array.isArray(t)) state.trades = t;
           const w = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || 'null'); if (Array.isArray(w)) state.watchlist = w;
+          const dt = JSON.parse(localStorage.getItem(DELETED_TRADES_KEY) || 'null'); if (Array.isArray(dt)) state.deletedTradeIds = dt;
+          const dw = JSON.parse(localStorage.getItem(DELETED_WATCH_KEY) || 'null'); if (Array.isArray(dw)) state.deletedWatchTickers = dw;
           const r = JSON.parse(localStorage.getItem(RULES_KEY) || 'null'); if (r && typeof r === 'object') state.rules = { ...state.rules, ...r };
           els.ruleMinRr.value = state.rules.minRR || '';
           els.ruleMaxRiskPct.value = state.rules.maxRiskPct || '';
@@ -680,6 +688,30 @@
       }
       function saveTrades(skip) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades)); } catch (e) {} if (!skip) scheduleCloudPush(); }
       function saveWatchlist(skip) { try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify(state.watchlist)); } catch (e) {} if (!skip) scheduleCloudPush(); }
+      function saveTombstones() {
+        try {
+          localStorage.setItem(DELETED_TRADES_KEY, JSON.stringify(state.deletedTradeIds.slice(-300)));
+          localStorage.setItem(DELETED_WATCH_KEY, JSON.stringify(state.deletedWatchTickers.slice(-200)));
+        } catch (e) {}
+      }
+      function markTradeDeleted(id) {
+        if (!id) return;
+        if (!state.deletedTradeIds.includes(id)) state.deletedTradeIds.push(id);
+        saveTombstones();
+      }
+      function markWatchDeleted(sym) {
+        if (!sym) return;
+        const s = String(sym).trim().toUpperCase();
+        if (!state.deletedWatchTickers.includes(s)) state.deletedWatchTickers.push(s);
+        saveTombstones();
+      }
+      function unmarkWatchDeleted(sym) {
+        const s = String(sym).trim().toUpperCase();
+        if (state.deletedWatchTickers.includes(s)) {
+          state.deletedWatchTickers = state.deletedWatchTickers.filter(x => x !== s);
+          saveTombstones();
+        }
+      }
       function saveRules() { try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {} scheduleCloudPush(); }
       function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ feeValue: els.inputFee.value, sellFeeValue: els.inputSellFee.value, totalCapital: els.inputTotalCapital.value })); } catch (e) {} scheduleCloudPush(); }
       function setGhToken(val) {
@@ -714,12 +746,21 @@
           const r = await fetch(`https://api.github.com/repos/${GH_REPO}`, { headers });
           if (!r.ok) throw new Error(`仓库访问失败 (${r.status})`);
           const branch = (await r.json()).default_branch || 'main';
+          let prevRunId = null;
+          try {
+            const pre = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/runs?event=workflow_dispatch&per_page=1`, { headers });
+            if (pre.ok) {
+              const preRuns = (await pre.json()).workflow_runs || [];
+              if (preRuns.length > 0 && preRuns[0].id) prevRunId = preRuns[0].id;
+            }
+          } catch (e) {}
+
           const d = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/dispatches`, {
             method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch })
           });
           if (!d.ok) throw new Error(`触发失败 (${d.status})，请检查 Token Actions 权限`);
 
-          const triggerTime = Date.now() - 5000;
+          const triggerTime = Date.now() - 60000;
           setScanUi(true, '排队中...', '● 已触发，等待云端开始计算...');
           showToast('已触发云端扫描，完成后会自动刷新');
 
@@ -727,10 +768,12 @@
           scanPollingTimer = setInterval(async () => {
             attempts++;
             try {
-              const rr = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/runs?event=workflow_dispatch&per_page=3`, { headers });
+              const rr = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${encodeURIComponent(GH_WORKFLOW)}/runs?event=workflow_dispatch&per_page=5`, { headers });
               if (rr.ok) {
                 const runs = (await rr.json()).workflow_runs || [];
-                const latest = runs.find(x => new Date(x.created_at).getTime() >= triggerTime);
+                const latest = prevRunId != null
+                  ? runs.find(x => x.id && x.id > prevRunId)
+                  : runs.find(x => new Date(x.created_at).getTime() >= triggerTime);
                 if (latest) {
                   if (latest.status === 'completed') {
                     clearInterval(scanPollingTimer); scanPollingTimer = null;
@@ -764,6 +807,7 @@
       function addToWatchlist(sig) {
         if (!sig || !sig.ticker) return;
         const sym = String(sig.ticker).trim().toUpperCase();
+        unmarkWatchDeleted(sym);
         const snap = { ...sig, ticker: sym, addedAt: new Date().toISOString() };
         const i = state.watchlist.findIndex(w => w.ticker === sym);
         if (i >= 0) { state.watchlist[i] = snap; showToast(`已更新观察池 ${sym}`); }
@@ -771,6 +815,7 @@
         saveWatchlist(); renderWatchlist(); renderSignalCards();
       }
       function removeFromWatchlist(sym) {
+        markWatchDeleted(sym);
         state.watchlist = state.watchlist.filter(w => w.ticker !== sym);
         saveWatchlist(); renderWatchlist(); renderSignalCards();
         showToast(`已移出 ${sym}`);
@@ -896,6 +941,14 @@
           return `<td class="px-2 py-1 text-[10px] tabular-nums text-center rounded ${cls}">${v.toFixed(2)}</td>`;
         }).join('')}</tr>`).join('');
         els.corrWrap.innerHTML = `<table class="w-full border-separate border-spacing-1"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        if (cm.spy_corr && Object.keys(cm.spy_corr).length > 0) {
+          els.corrSpyRow.innerHTML = `<span class="text-zinc-500">与 SPY 相关性(60日)：</span>` + tks
+            .filter(t => cm.spy_corr[t] !== undefined)
+            .map(t => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 tabular-nums">${esc(t)} ${Number(cm.spy_corr[t]).toFixed(2)}</span>`)
+            .join('');
+        } else {
+          els.corrSpyRow.innerHTML = '';
+        }
       }
 
       function openSignalInCalculator(sig) {
@@ -1002,10 +1055,19 @@
         const fee = (parseFloat(els.inputFee.value) || 0) + (parseFloat(els.inputSellFee.value) || 0);
         const riskPct = parseFloat(state.rules.maxRiskPct) || 2;
         if (cap > 0 && entry > 0 && sl > 0 && entry > sl) {
-          const maxLoss = cap * (riskPct / 100);
-          const maxQ = Math.min(Math.floor(Math.max(0, maxLoss - fee) / (entry - sl)), Math.floor(cap / entry));
+          const openTrades = state.trades.filter(t => t.status === 'open');
+          const occupied = openTrades.reduce((s, t) => s + (Number(t.entry) || 0) * (Number(t.qty) || 0), 0);
+          const openRisk = openTrades.reduce((s, t) => s + (Number(t.plannedNetRisk) || 0), 0);
+          const maxHeatPct = parseFloat(state.rules.maxHeatPct) || 6;
+          const availCash = Math.max(0, cap - occupied);
+          const buyFee = parseFloat(els.inputFee.value) || 0;
+          const remHeat = Math.max(0, cap * (maxHeatPct / 100) - openRisk);
+          const maxLoss = Math.min(cap * (riskPct / 100), remHeat);
+          const maxQByRisk = Math.floor(Math.max(0, maxLoss - fee) / (entry - sl));
+          const maxQByCash = Math.floor(Math.max(0, availCash - buyFee) / entry);
+          const maxQ = Math.min(maxQByRisk, maxQByCash);
           els.cashRecBox.classList.remove('hidden');
-          els.cashRecHint.textContent = `上限 $${fmtNum(maxLoss, 0)} (${riskPct}%)`;
+          els.cashRecHint.textContent = `可用风险 $${fmtNum(maxLoss, 0)} · 可用现金 $${fmtNum(availCash, 0)}`;
           const q1 = Math.floor(maxQ * 0.5), q2 = Math.floor(maxQ * 0.75), q3 = maxQ;
           els.recQty1.textContent = `${q1} 股`; els.recQty1.dataset.q = q1;
           els.recQty2.textContent = `${q2} 股`; els.recQty2.dataset.q = q2;
@@ -1048,14 +1110,28 @@
         if (state.selectedSignalObj) {
           const sig = state.selectedSignalObj;
           els.mcEvCard.classList.remove('hidden');
+          const origE = Number(sig.entry_price), origS = Number(sig.stop_loss), origT = Number(sig.take_profit);
+          const curE = parseFloat(els.inputEntry.value), curS = parseFloat(els.inputSl.value), curT = parseFloat(els.inputTp.value);
+          const tol = Math.max(0.01, Math.abs(origE - origS) * 0.05);
+          const isStale = (Number.isFinite(curE) && Math.abs(curE - origE) > tol) ||
+                          (Number.isFinite(curS) && Math.abs(curS - origS) > tol) ||
+                          (Number.isFinite(curT) && Math.abs(curT - origT) > tol);
+          els.mcEvStaleWarn.classList.toggle('hidden', !isStale);
           const evR = Number(sig.expected_value_r || 0);
           els.mcEvVal.textContent = `${evR >= 0 ? '+' : ''}${evR.toFixed(2)}R`;
-          els.mcEvAmt.textContent = m.valid ? `单笔期望 ≈ ${fmtSigned(evR * m.netRsk)}` : '填入股数显示金额期望';
+          els.mcEvVal.className = `text-lg font-bold tabular-nums ${isStale ? 'text-amber-300 line-through opacity-75' : 'text-emerald-400'}`;
+          els.mcEvAmt.textContent = isStale ? '原信号期望（已失效）' : (m.valid ? `单笔期望 ≈ ${fmtSigned(evR * m.netRsk)}` : '填入股数显示金额期望');
           if (sig.poc_price != null) {
             els.mcPocPill.innerHTML = `<span class="inline-block px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] text-amber-300 tabular-nums">近40日 POC $${fmtPrice(sig.poc_price)}${sig.poc_dist_pct != null ? `（距入场 ${sig.poc_dist_pct >= 0 ? '+' : ''}${Number(sig.poc_dist_pct).toFixed(1)}%）` : ''}</span>`;
             els.mcPocPill.classList.remove('hidden');
           } else els.mcPocPill.classList.add('hidden');
           els.mcWhySelected.textContent = sig.why_selected || sig.setup_reason || '';
+          if (sig.why_win_rate) {
+            els.mcWhyWinRate.textContent = sig.why_win_rate;
+            els.mcWhyWinRate.classList.remove('hidden');
+          } else {
+            els.mcWhyWinRate.classList.add('hidden');
+          }
           renderMonteCarloChart(sig);
         } else {
           els.mcEvCard.classList.add('hidden');
@@ -1148,7 +1224,7 @@
       els.btnClearWatchlist.addEventListener('click', () => {
         if (!state.watchlist.length) return;
         els.confirmTitle.textContent = '清空观察池'; els.confirmMessage.textContent = '确定清空全部观察池股票吗？（不影响历史成交）';
-        state.pendingConfirmAction = () => { state.watchlist = []; saveWatchlist(); renderWatchlist(); renderSignalCards(); showToast('已清空观察池'); };
+        state.pendingConfirmAction = () => { state.watchlist.forEach(w => markWatchDeleted(w.ticker)); state.watchlist = []; saveWatchlist(); renderWatchlist(); renderSignalCards(); showToast('已清空观察池'); };
         els.modalConfirm.classList.remove('hidden');
       });
 
@@ -1191,7 +1267,7 @@
         if (d) {
           const id = d.dataset.delTrade;
           els.confirmTitle.textContent = '删除记录'; els.confirmMessage.textContent = '确定删除这条交易记录吗？';
-          state.pendingConfirmAction = () => { state.trades = state.trades.filter(x => x.id !== id); saveTrades(); renderJournal(); renderPortfolioQuotaBar(); };
+          state.pendingConfirmAction = () => { markTradeDeleted(id); state.trades = state.trades.filter(x => x.id !== id); saveTrades(); renderJournal(); renderPortfolioQuotaBar(); };
           els.modalConfirm.classList.remove('hidden');
         }
       });
@@ -1221,7 +1297,7 @@
       });
       els.btnClearAll.addEventListener('click', () => {
         els.confirmTitle.textContent = '清空历史'; els.confirmMessage.textContent = '确定清空全部历史记录吗？';
-        state.pendingConfirmAction = () => { state.trades = []; saveTrades(); renderJournal(); renderPortfolioQuotaBar(); };
+        state.pendingConfirmAction = () => { state.trades.forEach(x => markTradeDeleted(x.id)); state.trades = []; saveTrades(); renderJournal(); renderPortfolioQuotaBar(); };
         els.modalConfirm.classList.remove('hidden');
       });
 
@@ -1257,7 +1333,14 @@
       }
       async function pushCloud(silent) {
         if (!state.fbUser || !state.fbDb) return;
-        await state.fbDb.collection('trading_users').doc(state.fbUser.uid).set({ rules: state.rules, trades: state.trades, watchlist: state.watchlist, updatedAt: new Date().toISOString() }, { merge: true });
+        await state.fbDb.collection('trading_users').doc(state.fbUser.uid).set({
+          rules: state.rules,
+          trades: state.trades,
+          watchlist: state.watchlist,
+          deletedTradeIds: state.deletedTradeIds.slice(-300),
+          deletedWatchTickers: state.deletedWatchTickers.slice(-200),
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
         if (!silent) showToast('已同步至云端');
       }
       async function pullCloud(silent) {
@@ -1266,20 +1349,36 @@
         if (!snap.exists) { await pushCloud(true); return; }
         const d = snap.data();
         if (d.rules) { state.rules = { ...state.rules, ...d.rules }; try { localStorage.setItem(RULES_KEY, JSON.stringify(state.rules)); } catch (e) {} }
+        const delTradesSet = new Set([
+          ...(state.deletedTradeIds || []),
+          ...(Array.isArray(d.deletedTradeIds) ? d.deletedTradeIds : [])
+        ]);
+        const delWatchSet = new Set([
+          ...(state.deletedWatchTickers || []),
+          ...(Array.isArray(d.deletedWatchTickers) ? d.deletedWatchTickers : [])
+        ]);
+        state.deletedTradeIds = Array.from(delTradesSet).slice(-300);
+        state.deletedWatchTickers = Array.from(delWatchSet).slice(-200);
+        saveTombstones();
+
+        let needPush = false;
         if (Array.isArray(d.trades)) {
-          const cloudMap = new Map(d.trades.filter(t => t && t.id).map(t => [t.id, t]));
-          const localOnly = state.trades.filter(t => t && t.id && !cloudMap.has(t.id));
-          state.trades = [...localOnly, ...d.trades].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          const cloudTrades = d.trades.filter(t => t && t.id && !delTradesSet.has(t.id));
+          const cloudMap = new Map(cloudTrades.map(t => [t.id, t]));
+          const localOnly = state.trades.filter(t => t && t.id && !delTradesSet.has(t.id) && !cloudMap.has(t.id));
+          if (localOnly.length > 0 || cloudTrades.length !== d.trades.length) needPush = true;
+          state.trades = [...localOnly, ...cloudTrades].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
           saveTrades(true);
-          if (localOnly.length > 0) scheduleCloudPush();
         }
         if (Array.isArray(d.watchlist)) {
-          const wMap = new Map(d.watchlist.filter(w => w && w.ticker).map(w => [w.ticker, w]));
-          const localOnlyW = state.watchlist.filter(w => w && w.ticker && !wMap.has(w.ticker));
-          state.watchlist = [...localOnlyW, ...d.watchlist];
+          const cloudW = d.watchlist.filter(w => w && w.ticker && !delWatchSet.has(String(w.ticker).toUpperCase()));
+          const wMap = new Map(cloudW.map(w => [String(w.ticker).toUpperCase(), w]));
+          const localOnlyW = state.watchlist.filter(w => w && w.ticker && !delWatchSet.has(String(w.ticker).toUpperCase()) && !wMap.has(String(w.ticker).toUpperCase()));
+          if (localOnlyW.length > 0 || cloudW.length !== d.watchlist.length) needPush = true;
+          state.watchlist = [...localOnlyW, ...cloudW];
           saveWatchlist(true);
-          if (localOnlyW.length > 0) scheduleCloudPush();
         }
+        if (needPush) scheduleCloudPush();
         renderRulesSummary(); renderWatchlist(); renderSignalCards(); renderCalculation();
         if (!silent) showToast('已从云端拉取');
       }
