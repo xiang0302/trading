@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-15 23:17:49 MYT",
+  "updated_at": "2026-12-21 22:21:49 MYT",
   "source": "S&P 500 Dynamic Filter (>50B Market Cap, Deduplicated)",
-  "total_tickers": 103,
+  "total_tickers": 104,
   "sectors": {
     "Communication Services": [
       "GOOGL",
@@ -10,8 +10,8 @@
       "DIS",
       "VZ",
       "TMUS",
-      "T",
       "APP",
+      "T",
       "CMCSA"
     ],
     "Consumer Discretionary": [
@@ -29,8 +29,8 @@
     "Consumer Staples": [
       "WMT",
       "COST",
-      "KO",
       "PG",
+      "KO",
       "PM",
       "PEP",
       "MO",
@@ -42,18 +42,18 @@
       "XOM",
       "CVX",
       "COP",
-      "MPC",
       "VLO",
+      "MPC",
       "PSX",
       "WMB",
       "EOG",
       "KMI",
-      "TRGP"
+      "SLB"
     ],
     "Financials": [
       "BRK-B",
-      "V",
       "JPM",
+      "V",
       "MA",
       "BAC",
       "MS",
@@ -68,8 +68,8 @@
       "ABBV",
       "MRK",
       "UNH",
-      "AMGN",
       "TMO",
+      "AMGN",
       "GILD",
       "ABT",
       "DHR"
@@ -79,17 +79,17 @@
       "RTX",
       "CAT",
       "GEV",
-      "UNP",
       "DE",
+      "UNP",
       "LMT",
       "ETN",
-      "ADP",
-      "BA"
+      "BA",
+      "ADP"
     ],
     "Information Technology": [
       "AAPL",
-      "MSFT",
       "NVDA",
+      "MSFT",
       "AVGO",
       "MU",
       "AMD",
@@ -105,8 +105,8 @@
       "SHW",
       "FCX",
       "APD",
-      "CRH",
-      "NUE"
+      "NUE",
+      "CRH"
     ],
     "Real Estate": [
       "WELL",
@@ -126,7 +126,8 @@
       "CEG",
       "AEP",
       "D",
-      "SRE"
+      "SRE",
+      "XEL"
     ]
   }
 }
