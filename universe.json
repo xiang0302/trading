@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-21 22:21:49 MYT",
+  "updated_at": "2026-12-28 23:47:19 MYT",
   "source": "S&P 500 Dynamic Filter (>50B Market Cap, Deduplicated)",
-  "total_tickers": 104,
+  "total_tickers": 105,
   "sectors": {
     "Communication Services": [
       "GOOGL",
@@ -29,8 +29,8 @@
     "Consumer Staples": [
       "WMT",
       "COST",
-      "PG",
       "KO",
+      "PG",
       "PM",
       "PEP",
       "MO",
@@ -52,13 +52,13 @@
     ],
     "Financials": [
       "BRK-B",
-      "JPM",
       "V",
+      "JPM",
       "MA",
       "BAC",
       "MS",
-      "GS",
       "WFC",
+      "GS",
       "AXP",
       "C"
     ],
@@ -79,8 +79,8 @@
       "RTX",
       "CAT",
       "GEV",
-      "DE",
       "UNP",
+      "DE",
       "LMT",
       "ETN",
       "BA",
@@ -88,8 +88,8 @@
     ],
     "Information Technology": [
       "AAPL",
-      "NVDA",
       "MSFT",
+      "NVDA",
       "AVGO",
       "MU",
       "AMD",
@@ -127,7 +127,8 @@
       "AEP",
       "D",
       "SRE",
-      "XEL"
+      "XEL",
+      "ETR"
     ]
   }
 }
