@@ -1021,7 +1021,7 @@
               });
             });
             state.poolStocks = rows;
-            state.poolMap = new Map();
+            state.poolMap = new Map(rows.map(s => [s.ticker, s]));
             els.fullPoolSourceBadge.textContent = `名单来源：universe.json（点云端重扫获取最新价）`;
             renderPoolSectorChips();
             return;
@@ -1452,7 +1452,7 @@
         const wBtn = e.target.closest('[data-pool-watch]');
         if (wBtn) {
           const s = state.poolMap.get(wBtn.dataset.poolWatch);
-          if (!s) return;
+          if (!s) { showToast('未找到该股票数据，请刷新'); return; }
           addToWatchlist({
             ticker: s.ticker,
             sector: s.sector,
@@ -1468,7 +1468,7 @@
         const cBtn = e.target.closest('[data-pool-calc]');
         if (cBtn) {
           const s = state.poolMap.get(cBtn.dataset.poolCalc);
-          if (!s) return;
+          if (!s) { showToast('未找到该股票数据，请刷新'); return; }
           openSignalInCalculator({
             ticker: s.ticker,
             sector: s.sector,
