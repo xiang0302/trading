@@ -2030,13 +2030,17 @@
         candleSeries.setData(candles);
 
         chart.priceScale('right').applyOptions({
-          scaleMargins: { top: 0.08, bottom: 0.24 }
+          scaleMargins: { top: 0.06, bottom: 0.24 }
         });
 
         const volSeries = chart.addHistogramSeries({
           priceFormat: { type: 'volume' },
           priceScaleId: '',
-          scaleMargins: { top: 0.80, bottom: 0 }
+          lastValueVisible: false,
+          priceLineVisible: false
+        });
+        volSeries.priceScale().applyOptions({
+          scaleMargins: { top: 0.82, bottom: 0 }
         });
         volSeries.setData(volumes);
 
@@ -2060,7 +2064,11 @@
           }
         }
 
-        chart.timeScale().fitContent();
+        if (candles.length > 120) {
+          chart.timeScale().setVisibleLogicalRange({ from: candles.length - 120, to: candles.length + 6 });
+        } else {
+          chart.timeScale().fitContent();
+        }
         state.klineChart = chart;
         state.klineCandleSeries = candleSeries;
         state.klineVolSeries = volSeries;
@@ -2097,7 +2105,7 @@
       async function loadTwelveDataBars(ticker, tf) {
         const apiKey = (localStorage.getItem(TD_KEY_STORAGE) || '').trim();
         if (!apiKey) return null;
-        const outputsize = tf === '1day' ? 120 : 100;
+        const outputsize = tf === '1day' ? 760 : 300;
         const sym = ticker.replace('-', '.'); // BRK-B -> BRK.B for Twelve Data
         const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`;
         const resp = await fetch(url);
