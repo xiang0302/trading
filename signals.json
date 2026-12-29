@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-29 12:23:05 MYT",
+  "updated_at": "2026-12-29 13:06:20 MYT",
   "market_regime": "NORMAL",
   "regime_label": "正常多头：SPY(738.58) > 200日线(733.25)，VIX=15.43，选股门槛 60 分",
-  "scanned_count": 104,
+  "scanned_count": 105,
   "tech_passed_count": 9,
   "portfolio_risk": {
     "joint_sl_threshold": 0,
