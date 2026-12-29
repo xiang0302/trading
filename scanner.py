@@ -640,6 +640,7 @@ def run_joint_monte_carlo(
     mc_rejected = []
     realized_r_map = {}
     sl_hit_map = {}
+    mc_details = {}
 
     for idx, item in enumerate(selected):
         df = dfs[item["ticker"]]
@@ -715,6 +716,14 @@ def run_joint_monte_carlo(
         if rr_ratio >= MIN_NATURAL_RR and win_rate >= MIN_WIN_RATE and ev_r >= MIN_EV_R:
             realized_r_map[item["ticker"]] = realized_r
             sl_hit_map[item["ticker"]] = sl_loss
+            mc_details[item["ticker"]] = {
+                "mc_rr": rr_ratio,
+                "mc_tp": take_profit,
+                "mc_sl": stop_loss,
+                "mc_win_rate": win_rate,
+                "mc_ev_r": ev_r,
+                "reject_reason": ""
+            }
 
             sector_en = item["sector"]
             reason = item["setup_reason"]
@@ -792,6 +801,22 @@ def run_joint_monte_carlo(
                 "mc_chart": mc_chart
             })
         else:
+            reasons = []
+            if rr_ratio < MIN_NATURAL_RR:
+                reasons.append(f"盈亏比{rr_ratio}:1(<{MIN_NATURAL_RR})")
+            if win_rate < MIN_WIN_RATE:
+                reasons.append(f"胜率{win_rate}%(<{int(MIN_WIN_RATE)}%)")
+            if ev_r < MIN_EV_R:
+                reasons.append(f"EV {ev_r}R(<{MIN_EV_R}R)")
+            reason_str = " / ".join(reasons)
+            mc_details[item["ticker"]] = {
+                "mc_rr": rr_ratio,
+                "mc_tp": take_profit,
+                "mc_sl": stop_loss,
+                "mc_win_rate": win_rate,
+                "mc_ev_r": ev_r,
+                "reject_reason": f"未过MC: {reason_str}"
+            }
             mc_rejected.append(f"{item['ticker']}(盈亏比{rr_ratio}:1, 胜率{win_rate}%, EV {ev_r}R)")
 
     final_output.sort(key=lambda x: x["expected_value_r"], reverse=True)
@@ -799,7 +824,7 @@ def run_joint_monte_carlo(
         [x["ticker"] for x in final_output], realized_r_map, sl_hit_map
     )
     if return_sim_maps:
-        return final_output, mc_rejected, portfolio_stats, realized_r_map, sl_hit_map
+        return final_output, mc_rejected, portfolio_stats, realized_r_map, sl_hit_map, mc_details
     return final_output, mc_rejected, portfolio_stats
 
 
@@ -931,7 +956,7 @@ def main():
                 sector_winners.append(cand)
                 break
 
-    mc_qualified, mc_rejected, _, realized_r_map, sl_hit_map = run_joint_monte_carlo(
+    mc_qualified, mc_rejected, _, realized_r_map, sl_hit_map, mc_details = run_joint_monte_carlo(
         sector_winners, processed_dfs, return_sim_maps=True
     )
     final_signals, corr_dropped = filter_correlated_candidates(
@@ -956,15 +981,33 @@ def main():
     winner_ticker_set = {w["ticker"] for w in sector_winners}
     correlation_matrix = build_correlation_matrix(final_tickers, processed_dfs, spy_df=spy_df)
 
-    # 标记全池状态
+    # 标记全池状态并回写 MC 实际盈亏比与淘汰原因
     for row in pool_rows:
         tk = row["ticker"]
+        row["reject_reason"] = ""
+        row["mc_rr"] = None
+        row["mc_win_rate"] = None
+        row["mc_ev_r"] = None
+        if tk in mc_details:
+            d = mc_details[tk]
+            row["mc_rr"] = d["mc_rr"]
+            row["mc_win_rate"] = d["mc_win_rate"]
+            row["mc_ev_r"] = d["mc_ev_r"]
+            row["est_rr"] = d["mc_rr"]
+            row["est_tp"] = d["mc_tp"]
+            row["est_sl"] = d["mc_sl"]
+            row["reject_reason"] = d["reject_reason"]
         if tk in final_ticker_set:
             row["status"] = "MC入选"
         elif tk in winner_ticker_set:
             row["status"] = "技术达标"
+            if not row["reject_reason"] and tk not in {x["ticker"] for x in mc_qualified}:
+                row["reject_reason"] = "未过MC模拟"
+            elif not row["reject_reason"]:
+                row["reject_reason"] = "相关性过滤剔除"
         elif row["tech_score"] >= min_score and regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
             row["status"] = "技术候选"
+            row["reject_reason"] = "同行业顺位落后于冠军"
 
     pool_rows.sort(key=lambda x: (
         2 if x["status"] == "MC入选" else (1 if x["status"] in ("技术达标", "技术候选") else 0),
