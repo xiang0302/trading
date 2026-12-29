@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trading-calc-v46';
+const CACHE_NAME = 'trading-calc-v47';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS = [
 const CDN_ALLOWLIST = [
   'https://cdn.tailwindcss.com/3.4.17',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
-  'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'
+  'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
+  'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -37,7 +38,8 @@ self.addEventListener('fetch', (event) => {
     if (
       url.pathname.endsWith('signals.json') ||
       url.pathname.endsWith('pool_snapshot.json') ||
-      url.pathname.endsWith('universe.json')
+      url.pathname.endsWith('universe.json') ||
+      url.pathname.endsWith('kline_data.json')
     ) return;
     event.respondWith(
       fetch(req)

@@ -1071,7 +1071,32 @@ def main():
     with open("pool_snapshot.json", "w", encoding="utf-8") as f:
         json.dump(pool_payload, f, ensure_ascii=False, indent=2)
 
-    print(f"扫描完成！状态: {regime['status']} | 选中: {len(final_signals)} 只 | 全池快照: {len(pool_rows)} 只 | 诊断: {empty_reason or '正常出票'}")
+    # 导出最近 120 根日 K 线快照（精简数组格式：[date, o, h, l, c, v]），供前端 0 延迟秒开与离线兜底
+    kline_map = {}
+    for sym, df in processed_dfs.items():
+        sub = df.tail(120).dropna(subset=["Open", "High", "Low", "Close"])
+        bars = []
+        for idx_dt, r in sub.iterrows():
+            vol_val = int(r["Volume"]) if ("Volume" in sub.columns and not pd.isna(r["Volume"])) else 0
+            bars.append([
+                idx_dt.strftime("%Y-%m-%d"),
+                round(float(r["Open"]), 2),
+                round(float(r["High"]), 2),
+                round(float(r["Low"]), 2),
+                round(float(r["Close"]), 2),
+                vol_val
+            ])
+        if bars:
+            kline_map[sym] = bars
+    kline_payload = {
+        "updated_at": now_myt,
+        "bars": 120,
+        "data": kline_map
+    }
+    with open("kline_data.json", "w", encoding="utf-8") as f:
+        json.dump(kline_payload, f, ensure_ascii=False, separators=(",", ":"))
+
+    print(f"扫描完成！状态: {regime['status']} | 选中: {len(final_signals)} 只 | 全池快照: {len(pool_rows)} 只 | K线快照: {len(kline_map)} 只 | 诊断: {empty_reason or '正常出票'}")
 
 
 if __name__ == "__main__":

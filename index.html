@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body {
@@ -451,6 +452,16 @@
             class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs text-white" />
         </div>
 
+        <div class="pt-3 border-t border-zinc-800 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="rule-td-key" class="text-xs font-semibold text-zinc-200">Twelve Data 实时 K 线密钥（仅存本机）</label>
+            <span id="td-key-status" class="text-[11px] text-zinc-500">未配置</span>
+          </div>
+          <input id="rule-td-key" type="password" autocomplete="off" placeholder="填入 twelvedata.com 免费 API Key..."
+            class="w-full px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-xs text-white" />
+          <p class="text-[10px] text-zinc-500">不填也可秒开本地 120 日 K 线快照；填入后可实时刷新日线 / 1小时 / 15分钟 K 线。</p>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
           <button id="btn-save-rules" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold bg-white text-zinc-900">保存规则</button>
         </div>
@@ -557,6 +568,56 @@
     </div>
   </div>
 
+  <!-- K-Line Chart Modal (Lightweight Charts + Twelve Data Live + Local Fallback) -->
+  <div id="modal-kline" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#0F1218] w-full sm:max-w-3xl h-[86dvh] sm:h-[620px] rounded-t-2xl sm:rounded-2xl border border-zinc-800 flex flex-col overflow-hidden shadow-2xl">
+      <!-- Header -->
+      <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="kline-title" class="text-base font-extrabold text-white tracking-tight">--</h3>
+            <span id="kline-price" class="text-sm font-bold tabular-nums text-zinc-200">--</span>
+            <span id="kline-source-badge" class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-400">本地快照</span>
+          </div>
+          <p id="kline-subtitle" class="text-[10px] text-zinc-500 truncate mt-0.5">--</p>
+        </div>
+        <button id="btn-close-kline" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 smooth-transition shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Timeframe & Overlay Legend Bar -->
+      <div class="px-4 py-2 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-[#0B0D12]">
+        <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+          <button type="button" data-kl-tf="1day" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold bg-white text-zinc-900">日线</button>
+          <button type="button" data-kl-tf="1h" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">1小时</button>
+          <button type="button" data-kl-tf="15min" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">15分</button>
+        </div>
+        <div class="flex items-center gap-2 text-[10px] tabular-nums flex-wrap">
+          <span class="text-zinc-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-white inline-block"></span>入场</span>
+          <span class="text-rose-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-rose-500 inline-block"></span>止损</span>
+          <span class="text-emerald-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-500 inline-block"></span>止盈</span>
+          <span class="text-amber-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span>POC</span>
+        </div>
+      </div>
+
+      <!-- Chart Container -->
+      <div class="flex-1 min-h-0 relative bg-[#0B0D12]">
+        <div id="kline-chart-container" class="w-full h-full"></div>
+        <div id="kline-status-overlay" class="hidden absolute inset-0 flex items-center justify-center bg-[#0B0D12]/80 text-xs text-zinc-400">正在加载 K 线...</div>
+      </div>
+
+      <!-- Bottom Quick Levels & Actions -->
+      <div class="px-4 py-3 border-t border-zinc-800 bg-[#0F1218] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div id="kline-levels-bar" class="flex items-center gap-2 text-[10px] text-zinc-300 tabular-nums flex-wrap"></div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-kline-watch" type="button" class="px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-200 hover:border-amber-500 hover:text-amber-300 text-xs font-semibold smooth-transition">+ 观察</button>
+          <button id="btn-kline-calc" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold smooth-transition">带入计算器</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 smooth-transition">
     <div class="px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-white text-xs font-medium shadow-lg">
       <span id="toast-text">已保存</span>
@@ -574,6 +635,7 @@
       const GH_REPO = 'xiang0302/trading';
       const GH_WORKFLOW = 'daily_scan.yml';
       const GH_TOKEN_KEY = 'trade_rr_gh_token_v1';
+      const TD_KEY_STORAGE = 'trade_rr_twelvedata_key_v1';
 
       const SECTOR_ZH = {
         "Information Technology": "信息技术",
@@ -614,6 +676,13 @@
         settlingTradeId: null,
         chartInstance: null,
         mcChartInstance: null,
+        klineDataMap: null,
+        klineUpdatedAt: '',
+        activeKlineSig: null,
+        klineTf: '1day',
+        klineChart: null,
+        klineCandleSeries: null,
+        klineVolSeries: null,
         fbUser: null, fbDb: null, fbAuth: null
       };
 
@@ -669,6 +738,12 @@
         btnCloseCloud: $('btn-close-cloud-modal'), cloudSignedIn: $('cloud-signed-in-box'), cloudSignin: $('cloud-signin-box'),
         cloudUserEmail: $('cloud-user-email'), btnCloudGoogle: $('btn-cloud-google-signin'),
         btnCloudSignout: $('btn-cloud-signout'), btnCloudPush: $('btn-cloud-push'), btnCloudPull: $('btn-cloud-pull'),
+        ruleTdKey: $('rule-td-key'), tdKeyStatus: $('td-key-status'),
+        modalKline: $('modal-kline'), btnCloseKline: $('btn-close-kline'),
+        klineTitle: $('kline-title'), klinePrice: $('kline-price'),
+        klineSourceBadge: $('kline-source-badge'), klineSubtitle: $('kline-subtitle'),
+        klineChartContainer: $('kline-chart-container'), klineStatusOverlay: $('kline-status-overlay'),
+        klineLevelsBar: $('kline-levels-bar'), btnKlineWatch: $('btn-kline-watch'), btnKlineCalc: $('btn-kline-calc'),
         toast: $('toast'), toastText: $('toast-text')
       };
 
@@ -739,6 +814,7 @@
             if (p.totalCapital !== undefined) els.inputTotalCapital.value = p.totalCapital;
           }
           setGhToken(localStorage.getItem(GH_TOKEN_KEY) || '');
+          setTdKey(localStorage.getItem(TD_KEY_STORAGE) || '');
         } catch (e) {}
       }
       function saveTrades(skip) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades)); } catch (e) {} if (!skip) scheduleCloudPush(); }
@@ -775,6 +851,15 @@
         if (els.ruleGhToken.value !== clean) els.ruleGhToken.value = clean;
         els.ghTokenStatus.textContent = clean ? '已配置' : '未配置';
         els.ghTokenStatus.className = clean ? 'text-[11px] text-emerald-400' : 'text-[11px] text-zinc-500';
+      }
+      function setTdKey(val) {
+        const clean = (val || '').trim();
+        try { if (clean) localStorage.setItem(TD_KEY_STORAGE, clean); else localStorage.removeItem(TD_KEY_STORAGE); } catch (e) {}
+        if (els.ruleTdKey && els.ruleTdKey.value !== clean) els.ruleTdKey.value = clean;
+        if (els.tdKeyStatus) {
+          els.tdKeyStatus.textContent = clean ? '已配置' : '未配置';
+          els.tdKeyStatus.className = clean ? 'text-[11px] text-emerald-400' : 'text-[11px] text-zinc-500';
+        }
       }
 
       // GitHub Scan Trigger with real-time polling
@@ -927,9 +1012,12 @@
                   </div>
                   <span class="text-[10px] ${exp ? 'text-amber-300 font-semibold' : 'text-zinc-500'}">${exp ? `已观察 ${days} 天 · 建议重评` : `已观察 ${days} 个交易日`}</span>
                 </button>
-                <button type="button" data-watch-del="${esc(w.ticker)}" class="p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-zinc-800" title="删除">
-                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-watch-kline="${idx}" class="px-2 py-0.5 rounded border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 text-[10px] font-semibold">K线</button>
+                  <button type="button" data-watch-del="${esc(w.ticker)}" class="p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-zinc-800" title="删除">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
               </div>
               <button type="button" data-watch-fill="${idx}" class="text-left space-y-1.5">
                 <div class="flex items-center justify-between text-[11px] tabular-nums">
@@ -1095,6 +1183,7 @@
               <div class="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums pt-1 border-t border-zinc-800/60">
                 <span>RSI ${rsiStr} · ${s.above_sma200 ? '站稳200日线' : '200日线下'}</span>
                 <div class="flex items-center gap-1">
+                  <button type="button" data-pool-kline="${esc(s.ticker)}" class="px-2 py-0.5 rounded border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 text-[10px] font-semibold">K线</button>
                   <button type="button" data-pool-watch="${esc(s.ticker)}" class="px-2 py-0.5 rounded border text-[10px] ${isWatched ? 'border-amber-600/60 text-amber-300 bg-amber-950/40' : 'border-zinc-700 text-zinc-300 hover:border-amber-500'}">${isWatched ? '已观察' : '+ 观察'}</button>
                   <button type="button" data-pool-calc="${esc(s.ticker)}" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-white text-[10px] font-semibold">计算</button>
                 </div>
@@ -1141,8 +1230,9 @@
                   <div><span class="text-[10px] text-zinc-500 block">入场参考</span><strong class="text-xs font-bold text-zinc-200">$${fmtPrice(sig.entry_price)}</strong></div>
                 </div>
               </button>
-              <div class="flex items-center gap-2 pt-1">
-                <button type="button" data-add-watch="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold border smooth-transition ${isWatched ? 'bg-amber-950/60 border-amber-700/60 text-amber-300' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-amber-500 hover:text-amber-300'}">${isWatched ? '已加入观察' : '+ 观察'}</button>
+              <div class="flex items-center gap-1.5 pt-1">
+                <button type="button" data-sig-kline="${idx}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 smooth-transition">K线</button>
+                <button type="button" data-add-watch="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold border smooth-transition ${isWatched ? 'bg-amber-950/60 border-amber-700/60 text-amber-300' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-amber-500 hover:text-amber-300'}">${isWatched ? '已观察' : '+ 观察'}</button>
                 <button type="button" data-open-calc="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white smooth-transition">去计算</button>
               </div>
             </div>`;
@@ -1456,6 +1546,13 @@
         renderFullPool();
       });
       els.fullPoolList.addEventListener('click', e => {
+        const kBtn = e.target.closest('[data-pool-kline]');
+        if (kBtn) {
+          const s = state.poolMap.get(kBtn.dataset.poolKline);
+          if (!s) { showToast('未找到该股票数据，请刷新'); return; }
+          openKlineModal(s);
+          return;
+        }
         const wBtn = e.target.closest('[data-pool-watch]');
         if (wBtn) {
           const s = state.poolMap.get(wBtn.dataset.poolWatch);
@@ -1490,6 +1587,8 @@
       });
 
       els.signalsCardsWrap.addEventListener('click', e => {
+        const k = e.target.closest('[data-sig-kline]');
+        if (k) { const sig = state.cloudSignals[Number(k.dataset.sigKline)]; if (sig) openKlineModal(sig); return; }
         const w = e.target.closest('[data-add-watch]');
         if (w) { const sig = state.cloudSignals[Number(w.dataset.addWatch)]; if (sig) addToWatchlist(sig); return; }
         const c = e.target.closest('[data-open-calc]');
@@ -1497,6 +1596,15 @@
       });
 
       els.watchlistCardsWrap.addEventListener('click', e => {
+        const k = e.target.closest('[data-watch-kline]');
+        if (k) {
+          const w = state.watchlist[Number(k.dataset.watchKline)];
+          if (w) {
+            const live = state.poolMap.get(w.ticker);
+            openKlineModal(live ? { ...w, entry_price: live.close || w.entry_price, vp_75: live.vp_75 || w.vp_75, vp_250: live.vp_250 || w.vp_250 } : w);
+          }
+          return;
+        }
         const d = e.target.closest('[data-watch-del]');
         if (d) {
           const sym = d.dataset.watchDel;
@@ -1598,6 +1706,241 @@
         saveRules(); savePrefs(); renderRulesSummary(); renderWatchlist(); renderCalculation(); showToast('规则已保存');
       });
       els.ruleGhToken.addEventListener('input', e => setGhToken(e.target.value));
+
+
+      // ==================== K-LINE MODAL (Lightweight Charts + Twelve Data Live + Local Fallback) ====================
+      async function ensureLocalKlineLoaded() {
+        if (state.klineDataMap) return state.klineDataMap;
+        try {
+          const resp = await fetch(`./kline_data.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const payload = await resp.json();
+            state.klineDataMap = payload.data || {};
+            state.klineUpdatedAt = payload.updated_at || '';
+            return state.klineDataMap;
+          }
+        } catch (e) {}
+        state.klineDataMap = {};
+        return state.klineDataMap;
+      }
+
+      function normalizePoolSig(s) {
+        if (!s) return null;
+        return {
+          ticker: s.ticker,
+          sector: s.sector,
+          sector_zh: s.sector_zh || SECTOR_ZH[s.sector] || s.sector || '',
+          entry_price: s.entry_price != null ? s.entry_price : s.close,
+          stop_loss: s.stop_loss != null ? s.stop_loss : s.est_sl,
+          take_profit: s.take_profit != null ? s.take_profit : s.est_tp,
+          poc_price: s.poc_price,
+          vp_75: s.vp_75,
+          vp_250: s.vp_250,
+          setup_reason: s.setup_reason || ''
+        };
+      }
+
+      function destroyKlineChart() {
+        if (state.klineChart) {
+          try { state.klineChart.remove(); } catch (e) {}
+          state.klineChart = null;
+          state.klineCandleSeries = null;
+          state.klineVolSeries = null;
+        }
+      }
+
+      function drawKlineData(candles, volumes, sig, isIntraday) {
+        if (!window.LightweightCharts) {
+          els.klineStatusOverlay.textContent = '图表组件未加载，请检查网络';
+          els.klineStatusOverlay.classList.remove('hidden');
+          return;
+        }
+        destroyKlineChart();
+        const container = els.klineChartContainer;
+        const chart = LightweightCharts.createChart(container, {
+          width: container.clientWidth || 340,
+          height: container.clientHeight || 360,
+          layout: { background: { color: '#0B0D12' }, textColor: '#A1A1AA', fontSize: 11 },
+          grid: { vertLines: { color: 'rgba(39,39,42,0.45)' }, horzLines: { color: 'rgba(39,39,42,0.45)' } },
+          rightPriceScale: { borderColor: '#27272A' },
+          timeScale: { borderColor: '#27272A', timeVisible: isIntraday, secondsVisible: false },
+          crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+        });
+
+        const candleSeries = chart.addCandlestickSeries({
+          upColor: '#10B981', downColor: '#F43F5E',
+          borderUpColor: '#10B981', borderDownColor: '#F43F5E',
+          wickUpColor: '#10B981', wickDownColor: '#F43F5E'
+        });
+        candleSeries.setData(candles);
+
+        const volSeries = chart.addHistogramSeries({
+          priceFormat: { type: 'volume' },
+          priceScaleId: '',
+          scaleMargins: { top: 0.82, bottom: 0 }
+        });
+        volSeries.setData(volumes);
+
+        // Draw system reference price lines (entry, SL, TP, POC 75/250)
+        const addLine = (price, color, title, style = 2) => {
+          const p = Number(price);
+          if (!Number.isFinite(p) || p <= 0) return;
+          candleSeries.createPriceLine({
+            price: p, color, lineWidth: 1,
+            lineStyle: style, axisLabelVisible: true, title
+          });
+        };
+        if (sig) {
+          addLine(sig.entry_price, '#E4E4E7', '入场', 2);
+          addLine(sig.stop_loss, '#F43F5E', '止损', 2);
+          addLine(sig.take_profit, '#10B981', '止盈', 2);
+          if (sig.vp_75 && sig.vp_75.poc) addLine(sig.vp_75.poc, '#FBBF24', 'POC75', 3);
+          if (sig.vp_250 && sig.vp_250.poc) addLine(sig.vp_250.poc, '#F59E0B', 'POC250', 3);
+          else if (sig.poc_price) addLine(sig.poc_price, '#FBBF24', 'POC', 3);
+        }
+
+        chart.timeScale().fitContent();
+        state.klineChart = chart;
+        state.klineCandleSeries = candleSeries;
+        state.klineVolSeries = volSeries;
+        els.klineStatusOverlay.classList.add('hidden');
+      }
+
+      function renderKlineLevelsBar(sig) {
+        const parts = [];
+        if (sig.entry_price > 0) parts.push(`<span>入场 <strong class="text-white">$${fmtPrice(sig.entry_price)}</strong></span>`);
+        if (sig.stop_loss > 0) parts.push(`<span>止损 <strong class="text-rose-400">$${fmtPrice(sig.stop_loss)}</strong></span>`);
+        if (sig.take_profit > 0) parts.push(`<span>止盈 <strong class="text-emerald-400">$${fmtPrice(sig.take_profit)}</strong></span>`);
+        if (sig.vp_75 && sig.vp_75.poc) parts.push(`<span>POC75 <strong class="text-amber-300">$${fmtPrice(sig.vp_75.poc)}</strong></span>`);
+        els.klineLevelsBar.innerHTML = parts.join('');
+      }
+
+      function updateKlineWatchBtn(ticker) {
+        const isWatched = (state.watchlist || []).some(w => w.ticker === ticker);
+        els.btnKlineWatch.textContent = isWatched ? '已观察' : '+ 观察';
+        els.btnKlineWatch.className = isWatched
+          ? 'px-3 py-1.5 rounded-lg border border-amber-600/60 bg-amber-950/50 text-amber-300 text-xs font-semibold smooth-transition'
+          : 'px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-200 hover:border-amber-500 hover:text-amber-300 text-xs font-semibold smooth-transition';
+      }
+
+      async function loadTwelveDataBars(ticker, tf) {
+        const apiKey = (localStorage.getItem(TD_KEY_STORAGE) || '').trim();
+        if (!apiKey) return null;
+        const outputsize = tf === '1day' ? 120 : 100;
+        const sym = ticker.replace('-', '.'); // BRK-B -> BRK.B for Twelve Data
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (!data || data.status === 'error' || !Array.isArray(data.values)) return null;
+
+        const isIntraday = tf !== '1day';
+        const sorted = [...data.values].reverse();
+        const candles = [];
+        const volumes = [];
+        for (const v of sorted) {
+          const o = parseFloat(v.open), h = parseFloat(v.high), l = parseFloat(v.low), c = parseFloat(v.close), vol = parseFloat(v.volume || 0);
+          if (!Number.isFinite(c)) continue;
+          const timeVal = isIntraday ? Math.floor(new Date(v.datetime.replace(' ', 'T') + 'Z').getTime() / 1000) : v.datetime.slice(0, 10);
+          if (isIntraday && !Number.isFinite(timeVal)) continue;
+          candles.push({ time: timeVal, open: o, high: h, low: l, close: c });
+          volumes.push({ time: timeVal, value: vol, color: c >= o ? 'rgba(16,185,129,0.28)' : 'rgba(244,63,94,0.28)' });
+        }
+        return candles.length ? { candles, volumes, isIntraday } : null;
+      }
+
+      async function loadKlineForActive(tf) {
+        const sig = state.activeKlineSig;
+        if (!sig) return;
+        state.klineTf = tf;
+        document.querySelectorAll('.kl-tf-btn').forEach(b => {
+          b.className = b.dataset.klTf === tf
+            ? 'kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold bg-white text-zinc-900'
+            : 'kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white';
+        });
+
+        const hasKey = !!(localStorage.getItem(TD_KEY_STORAGE) || '').trim();
+        els.klineStatusOverlay.textContent = '正在加载 K 线...';
+        els.klineStatusOverlay.classList.remove('hidden');
+
+        // 1. If daily timeframe, show local snapshot immediately (0 latency)
+        if (tf === '1day') {
+          const map = await ensureLocalKlineLoaded();
+          const raw = map[sig.ticker];
+          if (Array.isArray(raw) && raw.length > 0) {
+            const candles = raw.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] }));
+            const volumes = raw.map(b => ({ time: b[0], value: b[5] || 0, color: b[4] >= b[1] ? 'rgba(16,185,129,0.28)' : 'rgba(244,63,94,0.28)' }));
+            const last = candles[candles.length - 1];
+            els.klinePrice.textContent = `$${fmtPrice(last.close)}`;
+            els.klineSourceBadge.textContent = state.klineUpdatedAt ? `本地快照 ${state.klineUpdatedAt.slice(5, 16)}` : '本地快照';
+            els.klineSourceBadge.className = 'px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300';
+            drawKlineData(candles, volumes, sig, false);
+          } else if (!hasKey) {
+            els.klineStatusOverlay.textContent = '暂无本地 K 线快照（请点「云端重扫」或在规则页填入 Twelve Data Key）';
+            return;
+          }
+        }
+
+        // 2. If Twelve Data API key is configured, fetch live bars silently in background
+        if (hasKey) {
+          try {
+            const live = await loadTwelveDataBars(sig.ticker, tf);
+            if (live && state.activeKlineSig && state.activeKlineSig.ticker === sig.ticker && state.klineTf === tf) {
+              const last = live.candles[live.candles.length - 1];
+              els.klinePrice.textContent = `$${fmtPrice(last.close)}`;
+              els.klineSourceBadge.textContent = 'Twelve Data 实时';
+              els.klineSourceBadge.className = 'px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-[10px] text-emerald-300';
+              drawKlineData(live.candles, live.volumes, sig, live.isIntraday);
+            } else if (tf !== '1day') {
+              els.klineStatusOverlay.textContent = 'Twelve Data 未返回该周期数据，请检查密钥额度或切回日线';
+            }
+          } catch (e) {
+            if (tf !== '1day') els.klineStatusOverlay.textContent = '实时请求失败，请检查网络或 API Key';
+          }
+        } else if (tf !== '1day') {
+          els.klineStatusOverlay.textContent = '1小时 / 15分钟 K 线需先在「规则」页配置 Twelve Data API Key';
+        }
+      }
+
+      async function openKlineModal(rawSig) {
+        const sig = normalizePoolSig(rawSig);
+        if (!sig || !sig.ticker) return;
+        state.activeKlineSig = sig;
+        els.klineTitle.textContent = sig.ticker;
+        els.klinePrice.textContent = sig.entry_price > 0 ? `$${fmtPrice(sig.entry_price)}` : '--';
+        els.klineSubtitle.textContent = `${sig.sector_zh || ''}${sig.setup_reason ? ' · ' + sig.setup_reason : ''}`;
+        renderKlineLevelsBar(sig);
+        updateKlineWatchBtn(sig.ticker);
+        els.modalKline.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        await loadKlineForActive('1day');
+      }
+
+      els.btnCloseKline.addEventListener('click', () => { els.modalKline.classList.add('hidden'); destroyKlineChart(); state.activeKlineSig = null; });
+      els.modalKline.addEventListener('click', e => { if (e.target === els.modalKline) { els.modalKline.classList.add('hidden'); destroyKlineChart(); state.activeKlineSig = null; } });
+      document.querySelectorAll('.kl-tf-btn').forEach(b => b.addEventListener('click', () => loadKlineForActive(b.dataset.klTf)));
+      els.btnKlineWatch.addEventListener('click', () => {
+        if (!state.activeKlineSig) return;
+        addToWatchlist(state.activeKlineSig);
+        updateKlineWatchBtn(state.activeKlineSig.ticker);
+      });
+      els.btnKlineCalc.addEventListener('click', () => {
+        const sig = state.activeKlineSig;
+        if (!sig) return;
+        els.modalKline.classList.add('hidden');
+        destroyKlineChart();
+        state.activeKlineSig = null;
+        openSignalInCalculator(sig, true);
+      });
+      if (els.ruleTdKey) els.ruleTdKey.addEventListener('input', e => setTdKey(e.target.value));
+      window.addEventListener('resize', () => {
+        if (state.klineChart && els.klineChartContainer && !els.modalKline.classList.contains('hidden')) {
+          state.klineChart.applyOptions({
+            width: els.klineChartContainer.clientWidth,
+            height: els.klineChartContainer.clientHeight
+          });
+        }
+      });
 
       // Firebase Cloud Sync with merge/deduplication
       let cloudTimer = null;
