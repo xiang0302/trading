@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29 13:20:40 MYT",
+  "updated_at": "2026-12-29 22:25:17 MYT",
   "total": 105,
   "stocks": [
     {
@@ -14,8 +14,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 多头排列 + RSI蓄力(46.0) + 回踩50日线 + 收阳企稳 + 缩量蓄力",
       "est_sl": 211.28,
-      "est_tp": 243.48,
-      "est_rr": 2.81,
+      "est_tp": 232.57,
+      "est_rr": 1.52,
       "poc_price": 230.11,
       "vp_75": {
         "days": 75,
@@ -28,7 +28,11 @@
         "poc": 216.54,
         "val": 191.17,
         "vah": 241.91
-      }
+      },
+      "reject_reason": "未过MC: 胜率40.5%(<42%) / EV -0.05R(<0.08R)",
+      "mc_rr": 1.52,
+      "mc_win_rate": 40.5,
+      "mc_ev_r": -0.05
     },
     {
       "ticker": "AMD",
@@ -42,8 +46,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 50>200线 + RSI蓄力(52.5) + 回踩50日线 + 收阳企稳 + 缩量蓄力 + 强于板块(+9.4%) + 领涨板块",
       "est_sl": 419.23,
-      "est_tp": 594.0,
-      "est_rr": 1.69,
+      "est_tp": 567.64,
+      "est_rr": 1.29,
       "poc_price": 420.71,
       "vp_75": {
         "days": 75,
@@ -56,7 +60,11 @@
         "poc": 198.02,
         "val": 188.22,
         "vah": 501.75
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.29:1(<1.5)",
+      "mc_rr": 1.29,
+      "mc_win_rate": 54.0,
+      "mc_ev_r": 0.15
     },
     {
       "ticker": "SPG",
@@ -70,8 +78,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 多头排列 + RSI蓄力(50.5) + 回踩20日线 + 收阳企稳 + 缩量蓄力 + 领涨板块",
       "est_sl": 217.14,
-      "est_tp": 234.92,
-      "est_rr": 1.56,
+      "est_tp": 233.56,
+      "est_rr": 1.36,
       "poc_price": 230.04,
       "vp_75": {
         "days": 75,
@@ -84,7 +92,11 @@
         "poc": 176.26,
         "val": 172.35,
         "vah": 216.67
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.36:1(<1.5) / EV 0.07R(<0.08R)",
+      "mc_rr": 1.36,
+      "mc_win_rate": 49.3,
+      "mc_ev_r": 0.07
     },
     {
       "ticker": "MAR",
@@ -112,7 +124,11 @@
         "poc": 357.24,
         "val": 311.36,
         "vah": 381.53
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "JNJ",
@@ -126,8 +142,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 50>200线 + RSI蓄力(45.6) + 回踩20日线 + 收阳企稳 + 缩量蓄力",
       "est_sl": 249.02,
-      "est_tp": 288.81,
-      "est_rr": 2.94,
+      "est_tp": 272.22,
+      "est_rr": 1.29,
       "poc_price": 268.39,
       "vp_75": {
         "days": 75,
@@ -140,7 +156,11 @@
         "poc": 267.71,
         "val": 231.27,
         "vah": 281.14
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.29:1(<1.5)",
+      "mc_rr": 1.29,
+      "mc_win_rate": 51.3,
+      "mc_ev_r": 0.09
     },
     {
       "ticker": "MDLZ",
@@ -154,8 +174,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 50>200线 + RSI蓄力(48.6) + 回踩20日线 + 收阳企稳 + 缩量蓄力",
       "est_sl": 61.96,
-      "est_tp": 68.92,
-      "est_rr": 1.95,
+      "est_tp": 67.75,
+      "est_rr": 1.45,
       "poc_price": 66.57,
       "vp_75": {
         "days": 75,
@@ -168,7 +188,11 @@
         "poc": 60.6,
         "val": 55.45,
         "vah": 63.37
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.45:1(<1.5)",
+      "mc_rr": 1.45,
+      "mc_win_rate": 48.2,
+      "mc_ev_r": 0.08
     },
     {
       "ticker": "COST",
@@ -196,7 +220,11 @@
         "poc": 965.27,
         "val": 873.36,
         "vah": 983.65
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ABNB",
@@ -224,7 +252,11 @@
         "poc": 134.4,
         "val": 115.53,
         "vah": 173.85
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "KO",
@@ -252,7 +284,11 @@
         "poc": 77.8,
         "val": 72.79,
         "vah": 92.84
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PSA",
@@ -280,7 +316,11 @@
         "poc": 292.73,
         "val": 274.74,
         "vah": 322.71
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "GILD",
@@ -308,7 +348,11 @@
         "poc": 129.01,
         "val": 116.91,
         "vah": 149.18
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CL",
@@ -336,7 +380,11 @@
         "poc": 83.97,
         "val": 82.24,
         "vah": 93.75
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "TSLA",
@@ -364,7 +412,11 @@
         "poc": 376.8,
         "val": 366.44,
         "vah": 442.4
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "LLY",
@@ -392,7 +444,11 @@
         "poc": 1147.94,
         "val": 899.18,
         "vah": 1213.4
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "UNP",
@@ -406,8 +462,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 50>200线 + RSI蓄力(54.4) + 回踩20日线 + 收阳企稳 + 缩量蓄力",
       "est_sl": 282.35,
-      "est_tp": 308.4,
-      "est_rr": 1.46,
+      "est_tp": 307.14,
+      "est_rr": 1.35,
       "poc_price": 302.38,
       "vp_75": {
         "days": 75,
@@ -420,7 +476,11 @@
         "poc": 262.34,
         "val": 256.25,
         "vah": 304.94
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.35:1(<1.5)",
+      "mc_rr": 1.35,
+      "mc_win_rate": 50.7,
+      "mc_ev_r": 0.09
     },
     {
       "ticker": "SHW",
@@ -434,8 +494,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 多头排列 + RSI蓄力(48.9) + 回踩20日线 + 缩量蓄力",
       "est_sl": 328.89,
-      "est_tp": 370.37,
-      "est_rr": 1.61,
+      "est_tp": 365.85,
+      "est_rr": 1.33,
       "poc_price": 341.81,
       "vp_75": {
         "days": 75,
@@ -448,7 +508,11 @@
         "poc": 322.46,
         "val": 302.82,
         "vah": 349.24
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.33:1(<1.5) / EV 0.0R(<0.08R)",
+      "mc_rr": 1.33,
+      "mc_win_rate": 45.7,
+      "mc_ev_r": 0.0
     },
     {
       "ticker": "AMGN",
@@ -476,7 +540,11 @@
         "poc": 343.51,
         "val": 317.48,
         "vah": 414.16
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "LIN",
@@ -504,7 +572,11 @@
         "poc": 488.71,
         "val": 475.37,
         "vah": 523.39
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ECL",
@@ -532,7 +604,11 @@
         "poc": 278.02,
         "val": 250.79,
         "vah": 289.23
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PM",
@@ -560,7 +636,11 @@
         "poc": 184.19,
         "val": 169.37,
         "vah": 201.71
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AAPL",
@@ -588,7 +668,11 @@
         "poc": 333.73,
         "val": 272.14,
         "vah": 355.9
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "DE",
@@ -616,7 +700,11 @@
         "poc": 581.9,
         "val": 554.38,
         "vah": 664.46
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MNST",
@@ -644,7 +732,11 @@
         "poc": 44.34,
         "val": 40.34,
         "vah": 48.94
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MRK",
@@ -672,7 +764,11 @@
         "poc": 116.12,
         "val": 101.67,
         "vah": 139.45
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MPC",
@@ -686,8 +782,8 @@
       "status": "技术达标",
       "setup_reason": "站稳200日线 + 50>200线 + RSI蓄力(48.2) + 回踩20日线 + 缩量蓄力",
       "est_sl": 341.0,
-      "est_tp": 444.82,
-      "est_rr": 3.26,
+      "est_tp": 399.77,
+      "est_rr": 1.41,
       "poc_price": 360.86,
       "vp_75": {
         "days": 75,
@@ -700,7 +796,11 @@
         "poc": 249.81,
         "val": 159.63,
         "vah": 367.74
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比1.41:1(<1.5)",
+      "mc_rr": 1.41,
+      "mc_win_rate": 56.7,
+      "mc_ev_r": 0.23
     },
     {
       "ticker": "WMT",
@@ -728,7 +828,11 @@
         "poc": 117.58,
         "val": 112.82,
         "vah": 130.49
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MSFT",
@@ -756,7 +860,11 @@
         "poc": 396.04,
         "val": 365.39,
         "vah": 479.25
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "XOM",
@@ -784,7 +892,11 @@
         "poc": 146.76,
         "val": 139.25,
         "vah": 166.29
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "HD",
@@ -812,7 +924,11 @@
         "poc": 333.31,
         "val": 303.16,
         "vah": 358.81
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "VLO",
@@ -840,7 +956,11 @@
         "poc": 239.78,
         "val": 170.62,
         "vah": 346.67
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "SBUX",
@@ -868,7 +988,11 @@
         "poc": 103.71,
         "val": 94.0,
         "vah": 108.24
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MO",
@@ -896,7 +1020,11 @@
         "poc": 63.56,
         "val": 60.67,
         "vah": 73.38
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "EOG",
@@ -924,7 +1052,11 @@
         "poc": 131.14,
         "val": 124.18,
         "vah": 152.01
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "COP",
@@ -952,7 +1084,11 @@
         "poc": 115.35,
         "val": 106.2,
         "vah": 137.58
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CVX",
@@ -980,7 +1116,11 @@
         "poc": 184.69,
         "val": 175.46,
         "vah": 216.07
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "SO",
@@ -1008,7 +1148,11 @@
         "poc": 92.45,
         "val": 88.64,
         "vah": 95.57
-      }
+      },
+      "reject_reason": "未过MC: 盈亏比0.99:1(<1.5)",
+      "mc_rr": 0.99,
+      "mc_win_rate": 54.4,
+      "mc_ev_r": 0.08
     },
     {
       "ticker": "PG",
@@ -1036,7 +1180,11 @@
         "poc": 142.08,
         "val": 137.45,
         "vah": 155.99
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "D",
@@ -1064,7 +1212,11 @@
         "poc": 65.58,
         "val": 60.3,
         "vah": 68.75
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PSX",
@@ -1092,7 +1244,11 @@
         "poc": 171.62,
         "val": 124.73,
         "vah": 247.36
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "APD",
@@ -1120,7 +1276,11 @@
         "poc": 276.07,
         "val": 274.25,
         "vah": 307.06
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "DUK",
@@ -1148,7 +1308,11 @@
         "poc": 124.45,
         "val": 118.52,
         "vah": 129.47
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ABBV",
@@ -1176,7 +1340,11 @@
         "poc": 214.54,
         "val": 193.03,
         "vah": 259.95
-      }
+      },
+      "reject_reason": "同行业顺位落后于冠军",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "XEL",
@@ -1204,7 +1372,11 @@
         "poc": 77.93,
         "val": 75.87,
         "vah": 81.17
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ADP",
@@ -1232,7 +1404,11 @@
         "poc": 204.98,
         "val": 190.31,
         "vah": 266.58
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AEP",
@@ -1260,7 +1436,11 @@
         "poc": 125.65,
         "val": 121.38,
         "vah": 132.36
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "LMT",
@@ -1288,7 +1468,11 @@
         "poc": 505.42,
         "val": 492.05,
         "vah": 607.93
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "DHR",
@@ -1316,7 +1500,11 @@
         "poc": 175.21,
         "val": 170.16,
         "vah": 224.09
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ABT",
@@ -1344,7 +1532,11 @@
         "poc": 104.55,
         "val": 92.25,
         "vah": 114.96
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "TMO",
@@ -1372,7 +1564,11 @@
         "poc": 686.59,
         "val": 495.76,
         "vah": 729.68
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "O",
@@ -1400,7 +1596,11 @@
         "poc": 58.88,
         "val": 57.52,
         "vah": 63.47
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "KMI",
@@ -1428,7 +1628,11 @@
         "poc": 30.95,
         "val": 30.4,
         "vah": 33.34
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PEP",
@@ -1456,7 +1660,11 @@
         "poc": 138.98,
         "val": 127.47,
         "vah": 146.95
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "WMB",
@@ -1484,7 +1692,11 @@
         "poc": 71.61,
         "val": 68.47,
         "vah": 74.75
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "NVDA",
@@ -1512,7 +1724,11 @@
         "poc": 188.41,
         "val": 170.22,
         "vah": 227.39
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "JPM",
@@ -1540,7 +1756,11 @@
         "poc": 306.8,
         "val": 278.8,
         "vah": 334.81
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MS",
@@ -1568,7 +1788,11 @@
         "poc": 184.95,
         "val": 150.24,
         "vah": 199.83
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "FCX",
@@ -1596,7 +1820,11 @@
         "poc": 62.01,
         "val": 55.5,
         "vah": 71.4
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "C",
@@ -1624,7 +1852,11 @@
         "poc": 110.99,
         "val": 104.29,
         "vah": 131.09
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MU",
@@ -1652,7 +1884,11 @@
         "poc": 425.44,
         "val": 283.92,
         "vah": 930.88
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AXP",
@@ -1680,7 +1916,11 @@
         "poc": 316.25,
         "val": 298.1,
         "vah": 342.47
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "UNH",
@@ -1708,7 +1948,11 @@
         "poc": 281.16,
         "val": 251.34,
         "vah": 387.68
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "BAC",
@@ -1736,7 +1980,11 @@
         "poc": 50.96,
         "val": 46.16,
         "vah": 55.75
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "WFC",
@@ -1764,7 +2012,11 @@
         "poc": 86.24,
         "val": 77.86,
         "vah": 87.72
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "BKNG",
@@ -1792,7 +2044,11 @@
         "poc": 166.72,
         "val": 152.58,
         "vah": 184.0
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "GS",
@@ -1820,7 +2076,11 @@
         "poc": 916.0,
         "val": 768.19,
         "vah": 954.9
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "NEM",
@@ -1848,7 +2108,11 @@
         "poc": 106.67,
         "val": 103.78,
         "vah": 128.87
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "SRE",
@@ -1876,7 +2140,11 @@
         "poc": 77.79,
         "val": 76.33,
         "vah": 89.94
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ETN",
@@ -1904,7 +2172,11 @@
         "poc": 399.93,
         "val": 345.21,
         "vah": 432.76
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "SLB",
@@ -1932,7 +2204,11 @@
         "poc": 46.12,
         "val": 45.65,
         "vah": 54.13
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "BA",
@@ -1960,7 +2236,11 @@
         "poc": 216.67,
         "val": 187.86,
         "vah": 254.35
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CRH",
@@ -1988,7 +2268,11 @@
         "poc": 98.58,
         "val": 80.43,
         "vah": 112.47
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "NEE",
@@ -2016,7 +2300,11 @@
         "poc": 84.76,
         "val": 80.49,
         "vah": 90.91
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "GEV",
@@ -2044,7 +2332,11 @@
         "poc": 821.19,
         "val": 760.86,
         "vah": 1098.71
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ETR",
@@ -2072,7 +2364,11 @@
         "poc": 110.55,
         "val": 101.72,
         "vah": 113.5
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "ORCL",
@@ -2100,7 +2396,11 @@
         "poc": 141.08,
         "val": 105.29,
         "vah": 163.86
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CAT",
@@ -2128,7 +2428,11 @@
         "poc": 870.31,
         "val": 671.68,
         "vah": 1022.2
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "TJX",
@@ -2156,7 +2460,11 @@
         "poc": 154.33,
         "val": 135.92,
         "vah": 161.12
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "DLR",
@@ -2184,7 +2492,11 @@
         "poc": 177.11,
         "val": 171.15,
         "vah": 192.59
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "GOOGL",
@@ -2212,7 +2524,11 @@
         "poc": 342.69,
         "val": 283.8,
         "vah": 364.39
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "NFLX",
@@ -2240,7 +2556,11 @@
         "poc": 72.93,
         "val": 58.74,
         "vah": 89.3
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "NUE",
@@ -2268,7 +2588,11 @@
         "poc": 245.88,
         "val": 187.33,
         "vah": 282.12
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "BRK-B",
@@ -2296,7 +2620,11 @@
         "poc": 505.54,
         "val": 469.55,
         "vah": 513.85
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CEG",
@@ -2324,7 +2652,11 @@
         "poc": 266.28,
         "val": 250.57,
         "vah": 300.84
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "RTX",
@@ -2352,7 +2684,11 @@
         "poc": 196.03,
         "val": 183.04,
         "vah": 209.02
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "META",
@@ -2380,7 +2716,11 @@
         "poc": 611.14,
         "val": 573.19,
         "vah": 681.63
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "TMUS",
@@ -2408,7 +2748,11 @@
         "poc": 179.59,
         "val": 158.77,
         "vah": 197.21
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PLTR",
@@ -2436,7 +2780,11 @@
         "poc": 135.23,
         "val": 124.13,
         "vah": 172.98
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "DIS",
@@ -2464,7 +2812,11 @@
         "poc": 103.2,
         "val": 94.61,
         "vah": 111.8
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "WELL",
@@ -2492,7 +2844,11 @@
         "poc": 206.65,
         "val": 193.71,
         "vah": 241.78
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "APP",
@@ -2520,7 +2876,11 @@
         "poc": 314.17,
         "val": 304.28,
         "vah": 502.0
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CSCO",
@@ -2548,7 +2908,11 @@
         "poc": 78.33,
         "val": 71.86,
         "vah": 115.85
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "T",
@@ -2576,7 +2940,11 @@
         "poc": 22.6,
         "val": 21.29,
         "vah": 25.8
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MCD",
@@ -2604,7 +2972,11 @@
         "poc": 273.66,
         "val": 232.0,
         "vah": 289.0
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "VZ",
@@ -2632,7 +3004,11 @@
         "poc": 45.83,
         "val": 42.44,
         "vah": 48.6
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "MA",
@@ -2660,7 +3036,11 @@
         "poc": 495.56,
         "val": 481.62,
         "vah": 574.52
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PANW",
@@ -2688,7 +3068,11 @@
         "poc": 162.53,
         "val": 139.57,
         "vah": 353.85
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "VMRK",
@@ -2716,7 +3100,11 @@
         "poc": 64.71,
         "val": 60.64,
         "vah": 68.16
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AMT",
@@ -2744,7 +3132,11 @@
         "poc": 175.01,
         "val": 162.27,
         "vah": 181.86
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "CMCSA",
@@ -2772,7 +3164,11 @@
         "poc": 24.4,
         "val": 22.79,
         "vah": 28.79
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AMZN",
@@ -2800,7 +3196,11 @@
         "poc": 251.1,
         "val": 230.2,
         "vah": 272.0
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "V",
@@ -2828,7 +3228,11 @@
         "poc": 328.05,
         "val": 298.72,
         "vah": 370.41
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "GE",
@@ -2856,7 +3260,11 @@
         "poc": 315.29,
         "val": 277.81,
         "vah": 337.77
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "PLD",
@@ -2884,7 +3292,11 @@
         "poc": 137.86,
         "val": 126.1,
         "vah": 140.96
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "AVGO",
@@ -2912,7 +3324,11 @@
         "poc": 326.74,
         "val": 313.31,
         "vah": 393.9
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     },
     {
       "ticker": "EQIX",
@@ -2940,7 +3356,11 @@
         "poc": 1012.13,
         "val": 973.3,
         "vah": 1097.55
-      }
+      },
+      "reject_reason": "",
+      "mc_rr": null,
+      "mc_win_rate": null,
+      "mc_ev_r": null
     }
   ]
 }
