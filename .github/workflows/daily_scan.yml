@@ -2,26 +2,15 @@ name: Daily Stock Scan
 
 on:
   workflow_dispatch:
-    inputs:
-      force_update_universe:
-        description: '强制立即更新股票池 (update_universe.py)'
-        required: false
-        default: false
-        type: boolean
   schedule:
     - cron: '30 22 * * 1-5'
 
 permissions:
   contents: write
 
-concurrency:
-  group: daily-stock-scan
-  cancel-in-progress: true
-
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,14 +19,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Update blue-chip universe (weekly, first run, or forced)
+      - name: Update blue-chip universe (weekly or first run)
         run: |
-          if [ ! -f universe.json ] || [ "$(date -u +%u)" = "1" ] || [ "${{ inputs.force_update_universe }}" = "true" ]; then
+          if [ ! -f universe.json ] || [ "$(date +%u)" = "1" ]; then
             python update_universe.py
           fi
 
@@ -49,9 +37,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add signals.json
+          if [ -f pool_snapshot.json ]; then git add pool_snapshot.json; fi
           if [ -f universe.json ]; then git add universe.json; fi
           if ! git diff --staged --quiet; then
-            git commit -m "chore: update daily signals"
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            git commit -m "chore: update daily signals and pool snapshot"
             git push
           fi
