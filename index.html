@@ -86,7 +86,7 @@
               <h2 class="text-xs sm:text-sm font-bold text-white">今日精选卡池</h2>
               <span id="signals-count-badge" class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300 tabular-nums">0</span>
             </div>
-            <span class="text-[10px] text-zinc-500">点卡片直达计算器</span>
+            <span class="text-[10px] text-zinc-500">点卡片看全屏 K 线</span>
           </div>
 
           <div id="signals-cards-wrap" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -468,13 +468,67 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW 5: FULL-SCREEN K-LINE CHART PAGE ==================== -->
+    <section id="view-kline" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0B0D12]">
+      <!-- Chart Sub-header with Ticker, Price & Back Button -->
+      <div class="px-3 sm:px-6 py-2 bg-[#0B0D12] border-b border-zinc-800/90 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btn-close-kline" type="button" class="p-1 -ml-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 smooth-transition shrink-0" title="返回选股池">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 id="kline-title" class="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">--</h3>
+            <span id="kline-price" class="text-sm font-bold tabular-nums text-zinc-200">--</span>
+          </div>
+        </div>
+        <span id="kline-source-badge" class="px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-400 shrink-0">本地快照</span>
+      </div>
+
+      <!-- Subtitle & Timeframe / Overlay Bar -->
+      <div class="px-3 sm:px-6 py-2 border-b border-zinc-800/80 bg-[#0F1218] flex flex-col gap-1.5 shrink-0">
+        <p id="kline-subtitle" class="text-[10px] text-zinc-400 truncate">--</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+            <button type="button" data-kl-tf="1day" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold bg-white text-zinc-900">日线</button>
+            <button type="button" data-kl-tf="1h" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">1小时</button>
+            <button type="button" data-kl-tf="15min" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">15分</button>
+          </div>
+          <div class="flex items-center gap-2.5 text-[10px] tabular-nums flex-wrap">
+            <span class="text-zinc-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-white inline-block"></span>入场</span>
+            <span class="text-rose-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-rose-500 inline-block"></span>止损</span>
+            <span class="text-emerald-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-500 inline-block"></span>止盈</span>
+            <span class="text-amber-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span>POC</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-Screen Chart Container -->
+      <div class="flex-1 min-h-0 relative bg-[#0B0D12]">
+        <div id="kline-chart-container" class="w-full h-full"></div>
+        <div id="kline-status-overlay" class="hidden absolute inset-0 flex items-center justify-center bg-[#0B0D12]/85 text-xs text-zinc-400 px-6 text-center">正在加载 K 线...</div>
+      </div>
+
+      <!-- Bottom Levels & Actions (Safe Area Aware) -->
+      <div class="px-3 sm:px-6 py-3 pb-safe border-t border-zinc-800 bg-[#0F1218] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div id="kline-levels-bar" class="flex items-center gap-2.5 text-[10px] text-zinc-300 tabular-nums flex-wrap"></div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-kline-watch" type="button" class="px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-200 hover:border-amber-500 hover:text-amber-300 text-xs font-semibold smooth-transition">+ 观察</button>
+          <button id="btn-kline-calc" type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold smooth-transition">带入计算器</button>
+        </div>
+      </div>
+    </section>
+
   </main>
 
-  <!-- ==================== 4-TAB BOTTOM NAV ==================== -->
-  <nav class="h-12 bg-[#0B0D12] border-t border-zinc-800/90 px-2 pb-safe grid grid-cols-4 items-center shrink-0 z-30">
+  <!-- ==================== 5-TAB BOTTOM NAV ==================== -->
+  <nav class="h-12 bg-[#0B0D12] border-t border-zinc-800/90 px-1 pb-safe grid grid-cols-5 items-center shrink-0 z-30">
     <button id="tab-btn-pool" type="button" class="flex flex-col items-center justify-center gap-0.5 py-1 text-white smooth-transition">
       <i data-lucide="layout-grid" class="w-4 h-4"></i>
       <span class="text-[10px] font-semibold">选股池</span>
+    </button>
+    <button id="tab-btn-kline" type="button" class="flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition">
+      <i data-lucide="candlestick-chart" class="w-4 h-4"></i>
+      <span class="text-[10px] font-medium">图表</span>
     </button>
     <button id="tab-btn-calc" type="button" class="flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition">
       <i data-lucide="calculator" class="w-4 h-4"></i>
@@ -568,56 +622,6 @@
     </div>
   </div>
 
-  <!-- K-Line Chart Modal (Lightweight Charts + Twelve Data Live + Local Fallback) -->
-  <div id="modal-kline" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-[#0F1218] w-full sm:max-w-3xl h-[86dvh] sm:h-[620px] rounded-t-2xl sm:rounded-2xl border border-zinc-800 flex flex-col overflow-hidden shadow-2xl">
-      <!-- Header -->
-      <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 id="kline-title" class="text-base font-extrabold text-white tracking-tight">--</h3>
-            <span id="kline-price" class="text-sm font-bold tabular-nums text-zinc-200">--</span>
-            <span id="kline-source-badge" class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-400">本地快照</span>
-          </div>
-          <p id="kline-subtitle" class="text-[10px] text-zinc-500 truncate mt-0.5">--</p>
-        </div>
-        <button id="btn-close-kline" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 smooth-transition shrink-0">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <!-- Timeframe & Overlay Legend Bar -->
-      <div class="px-4 py-2 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-[#0B0D12]">
-        <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
-          <button type="button" data-kl-tf="1day" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold bg-white text-zinc-900">日线</button>
-          <button type="button" data-kl-tf="1h" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">1小时</button>
-          <button type="button" data-kl-tf="15min" class="kl-tf-btn px-2.5 py-1 rounded-md text-[10px] font-semibold text-zinc-400 hover:text-white">15分</button>
-        </div>
-        <div class="flex items-center gap-2 text-[10px] tabular-nums flex-wrap">
-          <span class="text-zinc-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-white inline-block"></span>入场</span>
-          <span class="text-rose-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-rose-500 inline-block"></span>止损</span>
-          <span class="text-emerald-400 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-500 inline-block"></span>止盈</span>
-          <span class="text-amber-300 flex items-center gap-1"><span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span>POC</span>
-        </div>
-      </div>
-
-      <!-- Chart Container -->
-      <div class="flex-1 min-h-0 relative bg-[#0B0D12]">
-        <div id="kline-chart-container" class="w-full h-full"></div>
-        <div id="kline-status-overlay" class="hidden absolute inset-0 flex items-center justify-center bg-[#0B0D12]/80 text-xs text-zinc-400">正在加载 K 线...</div>
-      </div>
-
-      <!-- Bottom Quick Levels & Actions -->
-      <div class="px-4 py-3 border-t border-zinc-800 bg-[#0F1218] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div id="kline-levels-bar" class="flex items-center gap-2 text-[10px] text-zinc-300 tabular-nums flex-wrap"></div>
-        <div class="flex items-center gap-2 ml-auto">
-          <button id="btn-kline-watch" type="button" class="px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-200 hover:border-amber-500 hover:text-amber-300 text-xs font-semibold smooth-transition">+ 观察</button>
-          <button id="btn-kline-calc" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold smooth-transition">带入计算器</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 smooth-transition">
     <div class="px-4 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-white text-xs font-medium shadow-lg">
       <span id="toast-text">已保存</span>
@@ -690,7 +694,7 @@
       const els = {
         topPageTitle: $('top-page-title'),
         viewPool: $('view-pool'), viewCalc: $('view-calc'), viewJournal: $('view-journal'), viewRules: $('view-rules'),
-        tabPool: $('tab-btn-pool'), tabCalc: $('tab-btn-calc'), tabJournal: $('tab-btn-journal'), tabRules: $('tab-btn-rules'),
+        tabPool: $('tab-btn-pool'), tabKline: $('tab-btn-kline'), tabCalc: $('tab-btn-calc'), tabJournal: $('tab-btn-journal'), tabRules: $('tab-btn-rules'),
         signalsRegimeBar: $('signals-regime-bar'),
         signalsUpdatedText: $('signals-updated-text'),
         scanLiveStatus: $('scan-live-status'),
@@ -739,7 +743,7 @@
         cloudUserEmail: $('cloud-user-email'), btnCloudGoogle: $('btn-cloud-google-signin'),
         btnCloudSignout: $('btn-cloud-signout'), btnCloudPush: $('btn-cloud-push'), btnCloudPull: $('btn-cloud-pull'),
         ruleTdKey: $('rule-td-key'), tdKeyStatus: $('td-key-status'),
-        modalKline: $('modal-kline'), btnCloseKline: $('btn-close-kline'),
+        modalKline: $('view-kline'), btnCloseKline: $('btn-close-kline'),
         klineTitle: $('kline-title'), klinePrice: $('kline-price'),
         klineSourceBadge: $('kline-source-badge'), klineSubtitle: $('kline-subtitle'),
         klineChartContainer: $('kline-chart-container'), klineStatusOverlay: $('kline-status-overlay'),
@@ -774,22 +778,49 @@
 
       function switchTab(tab) {
         state.activeTab = tab;
-        const titles = { pool: '今日选股池', calc: '现货计算器', journal: '历史记录', rules: '交易规则' };
+        const titles = { pool: '今日选股池', kline: 'K线图表', calc: '现货计算器', journal: '历史记录', rules: '交易规则' };
         els.topPageTitle.textContent = titles[tab] || '今日选股池';
         els.viewPool.classList.toggle('hidden', tab !== 'pool');
+        els.modalKline.classList.toggle('hidden', tab !== 'kline');
         els.viewCalc.classList.toggle('hidden', tab !== 'calc');
         els.viewJournal.classList.toggle('hidden', tab !== 'journal');
         els.viewRules.classList.toggle('hidden', tab !== 'rules');
         const active = 'flex flex-col items-center justify-center gap-0.5 py-1 text-white smooth-transition';
         const idle = 'flex flex-col items-center justify-center gap-0.5 py-1 text-zinc-500 hover:text-zinc-200 smooth-transition';
         els.tabPool.className = tab === 'pool' ? active : idle;
+        if (els.tabKline) els.tabKline.className = tab === 'kline' ? active : idle;
         els.tabCalc.className = tab === 'calc' ? active : idle;
         els.tabJournal.className = tab === 'journal' ? active : idle;
         els.tabRules.className = tab === 'rules' ? active : idle;
         if (tab === 'journal') renderJournal();
         if (tab === 'calc') renderCalculation();
+        if (tab === 'kline') {
+          if (state.activeKlineSig) {
+            if (state.klineChart && els.klineChartContainer) {
+              setTimeout(() => {
+                state.klineChart.applyOptions({
+                  width: els.klineChartContainer.clientWidth,
+                  height: els.klineChartContainer.clientHeight
+                });
+              }, 30);
+            } else {
+              loadKlineForActive(state.klineTf || '1day');
+            }
+          } else {
+            const fallback = (state.cloudSignals && state.cloudSignals[0]) || (state.watchlist && state.watchlist[0]) || (state.poolStocks && state.poolStocks[0]);
+            if (fallback) openKlineModal(fallback);
+            else {
+              els.klineTitle.textContent = '图表';
+              els.klinePrice.textContent = '--';
+              els.klineSubtitle.textContent = '请先在选股池点击任意股票查看 K 线';
+              els.klineStatusOverlay.textContent = '暂无选中的股票，请在「选股池」点击任意卡片';
+              els.klineStatusOverlay.classList.remove('hidden');
+            }
+          }
+        }
       }
       els.tabPool.addEventListener('click', () => switchTab('pool'));
+      if (els.tabKline) els.tabKline.addEventListener('click', () => switchTab('kline'));
       els.tabCalc.addEventListener('click', () => switchTab('calc'));
       els.tabJournal.addEventListener('click', () => switchTab('journal'));
       els.tabRules.addEventListener('click', () => switchTab('rules'));
@@ -1004,7 +1035,7 @@
           return `
             <div class="rounded-xl p-3 border ${borderCls} smooth-transition flex flex-col gap-2">
               <div class="flex items-start justify-between gap-2">
-                <button type="button" data-watch-fill="${idx}" class="text-left flex-1 min-w-0">
+                <button type="button" data-watch-kline="${idx}" class="text-left flex-1 min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-sm font-bold text-white">${esc(w.ticker)}</span>
                     <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">${esc(w.sector_zh || '')}</span>
@@ -1012,14 +1043,11 @@
                   </div>
                   <span class="text-[10px] ${exp ? 'text-amber-300 font-semibold' : 'text-zinc-500'}">${exp ? `已观察 ${days} 天 · 建议重评` : `已观察 ${days} 个交易日`}</span>
                 </button>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-watch-kline="${idx}" class="px-2 py-0.5 rounded border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 text-[10px] font-semibold">K线</button>
-                  <button type="button" data-watch-del="${esc(w.ticker)}" class="p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-zinc-800" title="删除">
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
+                <button type="button" data-watch-del="${esc(w.ticker)}" class="p-1 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 shrink-0" title="删除">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
               </div>
-              <button type="button" data-watch-fill="${idx}" class="text-left space-y-1.5">
+              <button type="button" data-watch-kline="${idx}" class="text-left space-y-1.5">
                 <div class="flex items-center justify-between text-[11px] tabular-nums">
                   <span class="text-zinc-400">最新价 <strong class="text-white">$${fmtPrice(curPrice)}</strong></span>
                   ${pctDiff !== null ? `<span class="${pctDiff >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${pctDiff >= 0 ? '+' : ''}${pctDiff.toFixed(2)}%</span>` : (poc ? `<span class="text-amber-300">${esc(poc)}</span>` : '')}
@@ -1165,7 +1193,7 @@
             : '';
           return `
             <div class="rounded-xl bg-[#13161E] border border-zinc-800/80 p-3 flex flex-col gap-2 hover:border-zinc-600 smooth-transition">
-              <div class="flex items-start justify-between gap-2">
+              <button type="button" data-pool-kline="${esc(s.ticker)}" class="flex items-start justify-between gap-2 text-left w-full cursor-pointer">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
                     <strong class="text-sm text-white">${esc(s.ticker)}</strong>
@@ -1177,13 +1205,12 @@
                   <strong class="text-sm text-white block">${priceStr}</strong>
                   <span class="text-[10px] ${displayRr >= 1.5 ? 'text-emerald-400 font-semibold' : 'text-zinc-500'}">${rrLabel} ${rrStr}</span>
                 </div>
-              </div>
+              </button>
               ${rejectHtml}
               ${(s.vp_75 || s.vp_250) ? `<div class="flex flex-col gap-0.5 text-[9px] text-zinc-400 tabular-nums">${s.vp_75 ? `<span>75日有量区 $${fmtPrice(s.vp_75.val)}–$${fmtPrice(s.vp_75.vah)} (POC $${fmtPrice(s.vp_75.poc)})</span>` : ''}${s.vp_250 ? `<span>250日有量区 $${fmtPrice(s.vp_250.val)}–$${fmtPrice(s.vp_250.vah)} (POC $${fmtPrice(s.vp_250.poc)})</span>` : ''}</div>` : ''}
               <div class="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums pt-1 border-t border-zinc-800/60">
                 <span>RSI ${rsiStr} · ${s.above_sma200 ? '站稳200日线' : '200日线下'}</span>
                 <div class="flex items-center gap-1">
-                  <button type="button" data-pool-kline="${esc(s.ticker)}" class="px-2 py-0.5 rounded border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 text-[10px] font-semibold">K线</button>
                   <button type="button" data-pool-watch="${esc(s.ticker)}" class="px-2 py-0.5 rounded border text-[10px] ${isWatched ? 'border-amber-600/60 text-amber-300 bg-amber-950/40' : 'border-zinc-700 text-zinc-300 hover:border-amber-500'}">${isWatched ? '已观察' : '+ 观察'}</button>
                   <button type="button" data-pool-calc="${esc(s.ticker)}" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-white text-[10px] font-semibold">计算</button>
                 </div>
@@ -1196,7 +1223,45 @@
         const list = state.cloudSignals || [];
         els.signalsCountBadge.textContent = String(list.length);
         if (list.length === 0) {
-          els.signalsCardsWrap.innerHTML = `<div class="col-span-full rounded-xl bg-[#13161E] border border-zinc-800 p-4 text-xs text-zinc-300"><strong class="text-amber-400">今日空仓：</strong>${esc(state.cloudEmptyReason || '暂无符合条件的标的。')}</div>`;
+          const rawReason = state.cloudEmptyReason || '暂无符合条件的标的。';
+          const parts = rawReason.split('：');
+          const hasDetails = rawReason.includes('盈亏比') && parts.length >= 3;
+          if (hasDetails) {
+            const titlePart = parts[0] + '：' + parts[1];
+            const itemsRaw = parts.slice(2).join('：').replace(/。$/, '');
+            const rows = itemsRaw.split('、').map(seg => {
+              const m = seg.match(/^([A-Z0-9.\-]+)\(盈亏比([\d.\-]+):1,\s*胜率([\d.\-]+)%,\s*EV\s*([\d.\-]+)R\)$/);
+              if (!m) return `<div class="px-2.5 py-1.5 rounded-lg bg-zinc-900/70 border border-zinc-800 text-[11px] text-zinc-300">${esc(seg)}</div>`;
+              const [, tk, rr, wr, ev] = m;
+              const rrOk = parseFloat(rr) >= 1.5;
+              const wrOk = parseFloat(wr) >= 42;
+              const evOk = parseFloat(ev) >= 0.08;
+              return `
+                <button type="button" data-empty-kline="${esc(tk)}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-zinc-900/80 hover:bg-zinc-800/80 border border-zinc-800/90 text-left smooth-transition tabular-nums">
+                  <strong class="text-xs text-white font-bold w-12 shrink-0">${esc(tk)}</strong>
+                  <div class="flex items-center gap-2 text-[10px] sm:text-[11px] flex-1 justify-end flex-wrap">
+                    <span class="${rrOk ? 'text-emerald-400' : 'text-rose-400'}">R/R ${rr}</span>
+                    <span class="text-zinc-600">|</span>
+                    <span class="${wrOk ? 'text-emerald-400' : 'text-rose-400'}">胜率 ${wr}%</span>
+                    <span class="text-zinc-600">|</span>
+                    <span class="${evOk ? 'text-emerald-400' : 'text-rose-400'}">EV ${parseFloat(ev) > 0 ? '+' : ''}${ev}R</span>
+                  </div>
+                </button>`;
+            }).join('');
+            els.signalsCardsWrap.innerHTML = `
+              <div class="col-span-full rounded-xl bg-[#13161E] border border-zinc-800 p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <strong class="text-xs text-amber-400">今日空仓</strong>
+                    <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">${esc(titlePart)}</p>
+                  </div>
+                  <span class="text-[10px] text-zinc-500 shrink-0">点行看图</span>
+                </div>
+                <div class="space-y-1.5">${rows}</div>
+              </div>`;
+          } else {
+            els.signalsCardsWrap.innerHTML = `<div class="col-span-full rounded-xl bg-[#13161E] border border-zinc-800 p-4 text-xs text-zinc-300 leading-relaxed"><strong class="text-amber-400">今日空仓：</strong>${esc(rawReason)}</div>`;
+          }
           return;
         }
         const watchSet = new Set((state.watchlist || []).map(w => w.ticker));
@@ -1209,7 +1274,7 @@
             : (sig.poc_price != null ? `<span class="inline-block px-2 py-0.5 rounded-md bg-amber-950/60 border border-amber-700/50 text-[10px] font-medium text-amber-300 tabular-nums">POC $${fmtPrice(sig.poc_price)}</span>` : '');
           return `
             <div class="card-glow ${isRank1 ? 'card-rank-1' : 'border-zinc-800/90'} rounded-2xl border p-4 flex flex-col justify-between gap-3 smooth-transition hover:border-emerald-500/60">
-              <button type="button" data-open-calc="${idx}" class="text-left space-y-3">
+              <button type="button" data-sig-kline="${idx}" class="text-left space-y-3 w-full cursor-pointer">
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="flex items-center gap-1.5">
@@ -1231,7 +1296,6 @@
                 </div>
               </button>
               <div class="flex items-center gap-1.5 pt-1">
-                <button type="button" data-sig-kline="${idx}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-700/60 text-sky-300 hover:bg-sky-950/60 smooth-transition">K线</button>
                 <button type="button" data-add-watch="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold border smooth-transition ${isWatched ? 'bg-amber-950/60 border-amber-700/60 text-amber-300' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-amber-500 hover:text-amber-300'}">${isWatched ? '已观察' : '+ 观察'}</button>
                 <button type="button" data-open-calc="${idx}" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white smooth-transition">去计算</button>
               </div>
@@ -1587,6 +1651,14 @@
       });
 
       els.signalsCardsWrap.addEventListener('click', e => {
+        const ek = e.target.closest('[data-empty-kline]');
+        if (ek) {
+          const sym = ek.dataset.emptyKline;
+          const s = state.poolMap.get(sym);
+          if (s) openKlineModal(s);
+          else openKlineModal({ ticker: sym });
+          return;
+        }
         const k = e.target.closest('[data-sig-kline]');
         if (k) { const sig = state.cloudSignals[Number(k.dataset.sigKline)]; if (sig) openKlineModal(sig); return; }
         const w = e.target.closest('[data-add-watch]');
@@ -1911,13 +1983,12 @@
         els.klineSubtitle.textContent = `${sig.sector_zh || ''}${sig.setup_reason ? ' · ' + sig.setup_reason : ''}`;
         renderKlineLevelsBar(sig);
         updateKlineWatchBtn(sig.ticker);
-        els.modalKline.classList.remove('hidden');
+        switchTab('kline');
         if (window.lucide) lucide.createIcons();
         await loadKlineForActive('1day');
       }
 
-      els.btnCloseKline.addEventListener('click', () => { els.modalKline.classList.add('hidden'); destroyKlineChart(); state.activeKlineSig = null; });
-      els.modalKline.addEventListener('click', e => { if (e.target === els.modalKline) { els.modalKline.classList.add('hidden'); destroyKlineChart(); state.activeKlineSig = null; } });
+      els.btnCloseKline.addEventListener('click', () => switchTab('pool'));
       document.querySelectorAll('.kl-tf-btn').forEach(b => b.addEventListener('click', () => loadKlineForActive(b.dataset.klTf)));
       els.btnKlineWatch.addEventListener('click', () => {
         if (!state.activeKlineSig) return;
@@ -1927,9 +1998,6 @@
       els.btnKlineCalc.addEventListener('click', () => {
         const sig = state.activeKlineSig;
         if (!sig) return;
-        els.modalKline.classList.add('hidden');
-        destroyKlineChart();
-        state.activeKlineSig = null;
         openSignalInCalculator(sig, true);
       });
       if (els.ruleTdKey) els.ruleTdKey.addEventListener('input', e => setTdKey(e.target.value));
