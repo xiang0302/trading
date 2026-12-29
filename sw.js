@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trading-calc-v41';
+const CACHE_NAME = 'trading-calc-v44';
 const ASSETS = [
   './',
   './index.html',
@@ -34,7 +34,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
-    if (url.pathname.endsWith('signals.json')) return;
+    if (
+      url.pathname.endsWith('signals.json') ||
+      url.pathname.endsWith('pool_snapshot.json') ||
+      url.pathname.endsWith('universe.json')
+    ) return;
     event.respondWith(
       fetch(req)
         .then((resp) => {

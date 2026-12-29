@@ -67,7 +67,7 @@
 
     <!-- ==================== VIEW 1 (HOME): GAME-POOL SCREENER ==================== -->
     <section id="view-pool" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4">
-      <div class="max-w-5xl mx-auto space-y-5 pb-8">
+      <div class="max-w-5xl mx-auto space-y-5 pb-10">
 
         <!-- Market Regime Bar & Always-Visible Mobile Update Time -->
         <div class="space-y-1.5">
@@ -93,13 +93,13 @@
           </div>
         </div>
 
-        <!-- Persistent Watchlist -->
+        <!-- Persistent Watchlist with Dynamic R/R -->
         <div id="watchlist-panel" class="hidden pt-4 border-t border-zinc-800/80 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i data-lucide="bookmark" class="w-3.5 h-3.5 text-amber-400"></i>
               <h2 class="text-xs sm:text-sm font-bold text-zinc-100">我的观察池</h2>
-              <span class="text-[10px] text-zinc-500">待回踩 / POC未达标</span>
+              <span class="text-[10px] text-zinc-500">自动更新最新价与盈亏比</span>
               <span id="watchlist-count-badge" class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300 tabular-nums">0</span>
             </div>
             <button id="btn-clear-watchlist" type="button" class="text-[11px] text-zinc-400 hover:text-rose-400 px-2 py-0.5 rounded hover:bg-zinc-800 smooth-transition">清空</button>
@@ -122,6 +122,35 @@
             <div id="corr-spy-row" class="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400"></div>
           </div>
         </details>
+
+        <!-- Full Universe Pool Viewer (105 US Blue-Chip Stocks) -->
+        <div id="full-pool-panel" class="pt-4 border-t border-zinc-800/80 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-400"></i>
+              <h2 class="text-xs sm:text-sm font-bold text-zinc-100">全部美股观察池</h2>
+              <span id="full-pool-count-badge" class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300 tabular-nums">0</span>
+            </div>
+            <span id="full-pool-source-badge" class="text-[10px] text-zinc-500">读取中...</span>
+          </div>
+
+          <!-- Search + Status filter -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="pool-search-input" type="text" placeholder="搜代码如 AAPL / NVDA..."
+              class="flex-1 min-w-[140px] max-w-[240px] px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-white focus:outline-none focus:border-zinc-500" />
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <button type="button" data-pool-status="all" class="pool-status-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white text-zinc-900">全部</button>
+              <button type="button" data-pool-status="qualified" class="pool-status-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-zinc-900 text-zinc-300 border border-zinc-800">技术达标</button>
+              <button type="button" data-pool-status="above200" class="pool-status-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-zinc-900 text-zinc-300 border border-zinc-800">站稳200日线</button>
+            </div>
+          </div>
+
+          <!-- Sector chips -->
+          <div id="pool-sector-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+          <!-- Pool list table/cards -->
+          <div id="full-pool-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        </div>
       </div>
     </section>
 
@@ -371,7 +400,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: RULES (SIMPLIFIED, NO WHITELIST) ==================== -->
+    <!-- ==================== VIEW 4: RULES ==================== -->
     <section id="view-rules" class="hidden flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4">
       <div class="max-w-3xl mx-auto space-y-5 pb-8">
         <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -546,6 +575,20 @@
       const GH_WORKFLOW = 'daily_scan.yml';
       const GH_TOKEN_KEY = 'trade_rr_gh_token_v1';
 
+      const SECTOR_ZH = {
+        "Information Technology": "信息技术",
+        "Communication Services": "通信服务",
+        "Financials": "金融",
+        "Health Care": "医疗保健",
+        "Consumer Discretionary": "非必需消费",
+        "Consumer Staples": "必需消费品",
+        "Industrials": "工业",
+        "Energy": "能源",
+        "Utilities": "公用事业",
+        "Materials": "原材料",
+        "Real Estate": "房地产"
+      };
+
       const state = {
         activeTab: 'pool',
         filter: 'all',
@@ -558,6 +601,12 @@
         cloudRegimeLabel: '',
         cloudEmptyReason: '',
         cloudCorrMatrix: null,
+        poolStocks: [],
+        poolMap: new Map(),
+        poolUpdatedAt: '',
+        poolSectorFilter: 'ALL',
+        poolStatusFilter: 'all',
+        poolSearch: '',
         corrMode: 'all',
         selectedSignalObj: null,
         qtyManuallyEdited: false,
@@ -582,6 +631,8 @@
         watchlistCardsWrap: $('watchlist-cards-wrap'), btnClearWatchlist: $('btn-clear-watchlist'),
         corrDetails: $('corr-matrix-details'), corrWrap: $('corr-matrix-wrap'), corrSpyRow: $('corr-spy-row'),
         btnCorrAll: $('btn-corr-all'), btnCorrDown: $('btn-corr-down'),
+        fullPoolCountBadge: $('full-pool-count-badge'), fullPoolSourceBadge: $('full-pool-source-badge'),
+        poolSearchInput: $('pool-search-input'), poolSectorChips: $('pool-sector-chips'), fullPoolList: $('full-pool-list'),
         pqBar: $('portfolio-quota-bar'), pqPosCount: $('pq-pos-count'), pqRiskUsed: $('pq-risk-used'), pqRiskCap: $('pq-risk-cap'),
         pqCashLeft: $('pq-cash-left'), pqStatusBadge: $('pq-status-badge'), pqRiskBar: $('pq-risk-bar'),
         ddBar: $('dd-circuit-breaker'), ddText: $('dd-circuit-text'),
@@ -623,6 +674,10 @@
 
       const fmtNum = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '--';
       const fmtPrice = n => !Number.isFinite(n) ? '--' : (Math.abs(n) >= 1000 ? fmtNum(n, 2) : fmtNum(n, 4).replace(/\.?0+$/, ''));
+            function fmtVpBadge(vp, label) {
+        if (!vp || vp.poc == null) return '';
+        return `<span class="inline-block px-1.5 py-0.5 rounded bg-zinc-900/90 border border-zinc-700/60 text-[10px] text-amber-300 tabular-nums">${label}有量区 $${fmtPrice(vp.val)}–$${fmtPrice(vp.vah)} <span class="text-zinc-400">(POC $${fmtPrice(vp.poc)})</span></span>`;
+      }
       const fmtSigned = n => Number.isFinite(n) ? (n > 0 ? '+' : '') + fmtNum(n, 2) : '--';
       const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       function showToast(msg) {
@@ -779,7 +834,7 @@
                     clearInterval(scanPollingTimer); scanPollingTimer = null;
                     if (latest.conclusion === 'success') {
                       setScanUi(false, '云端重扫', '');
-                      await fetchCloudSignals(true);
+                      await refreshAllCloudData(true);
                     } else {
                       setScanUi(false, '云端重扫', `● 扫描结束：${latest.conclusion}`);
                       showToast(`云端扫描异常（${latest.conclusion}）`);
@@ -803,7 +858,7 @@
         }
       }
 
-      // Watchlist
+      // Watchlist with dynamic R/R
       function addToWatchlist(sig) {
         if (!sig || !sig.ticker) return;
         const sym = String(sig.ticker).trim().toUpperCase();
@@ -812,12 +867,12 @@
         const i = state.watchlist.findIndex(w => w.ticker === sym);
         if (i >= 0) { state.watchlist[i] = snap; showToast(`已更新观察池 ${sym}`); }
         else { state.watchlist.unshift(snap); showToast(`已加入观察池 ${sym}`); }
-        saveWatchlist(); renderWatchlist(); renderSignalCards();
+        saveWatchlist(); renderWatchlist(); renderSignalCards(); renderFullPool();
       }
       function removeFromWatchlist(sym) {
         markWatchDeleted(sym);
         state.watchlist = state.watchlist.filter(w => w.ticker !== sym);
-        saveWatchlist(); renderWatchlist(); renderSignalCards();
+        saveWatchlist(); renderWatchlist(); renderSignalCards(); renderFullPool();
         showToast(`已移出 ${sym}`);
       }
       function renderWatchlist() {
@@ -825,17 +880,50 @@
         if (list.length === 0) { els.watchlistPanel.classList.add('hidden'); return; }
         els.watchlistPanel.classList.remove('hidden');
         els.watchlistCountBadge.textContent = String(list.length);
+        const minRR = parseFloat(state.rules.minRR) || 1.5;
+
         els.watchlistCardsWrap.innerHTML = list.map((w, idx) => {
           const days = countTradingDaysSince(w.addedAt);
           const exp = days >= 10;
-          const poc = (w.poc_price != null) ? `POC $${fmtPrice(w.poc_price)}${w.poc_dist_pct != null ? ` (${w.poc_dist_pct >= 0 ? '+' : ''}${Number(w.poc_dist_pct).toFixed(1)}%)` : ''}` : '';
+          const live = state.poolMap.get(w.ticker);
+          const hasPoolLoaded = state.poolMap.size > 0;
+          const hasLivePrice = live && Number.isFinite(live.close) && live.close > 0;
+          const isOutOfPool = hasPoolLoaded && !hasLivePrice;
+          const origEntry = Number(w.entry_price);
+          const sl = Number(w.stop_loss);
+          const tp = Number(w.take_profit);
+          const curPrice = hasLivePrice ? Number(live.close) : origEntry;
+          const pctDiff = (hasLivePrice && origEntry > 0) ? ((curPrice - origEntry) / origEntry) * 100 : null;
+
+          // 动态重算盈亏比与状态标签（显式处理跌破止损、已达止盈、移出股票池）
+          let liveRR = null;
+          let statusBadge = '';
+          let borderCls = exp ? 'border-amber-700/70 bg-amber-950/15' : 'border-zinc-800 bg-[#13161E] hover:border-amber-500/50';
+
+          if (isOutOfPool) {
+            statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700/60">已移出当前池</span>`;
+          } else if (Number.isFinite(sl) && sl > 0 && curPrice <= sl) {
+            statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-600/40">已破止损</span>`;
+            borderCls = 'border-rose-800/70 bg-rose-950/15';
+          } else if (Number.isFinite(tp) && tp > 0 && curPrice >= tp) {
+            statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-600/40">已达止盈</span>`;
+            borderCls = 'border-sky-800/70 bg-sky-950/15';
+          } else if (curPrice > sl && tp > curPrice) {
+            liveRR = (tp - curPrice) / (curPrice - sl);
+            const rrOk = liveRR >= minRR;
+            statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${rrOk ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}">动态 ${liveRR.toFixed(2)}:1</span>`;
+            if (rrOk && !exp) borderCls = 'border-emerald-700/60 bg-emerald-950/15';
+          }
+          const poc = (w.poc_price != null) ? `POC $${fmtPrice(w.poc_price)}` : '';
+
           return `
-            <div class="rounded-xl p-3 border ${exp ? 'border-amber-700/70 bg-amber-950/15' : 'border-zinc-800 bg-[#13161E] hover:border-amber-500/50'} smooth-transition flex flex-col gap-2">
+            <div class="rounded-xl p-3 border ${borderCls} smooth-transition flex flex-col gap-2">
               <div class="flex items-start justify-between gap-2">
                 <button type="button" data-watch-fill="${idx}" class="text-left flex-1 min-w-0">
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-sm font-bold text-white">${esc(w.ticker)}</span>
                     <span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">${esc(w.sector_zh || '')}</span>
+                    ${statusBadge}
                   </div>
                   <span class="text-[10px] ${exp ? 'text-amber-300 font-semibold' : 'text-zinc-500'}">${exp ? `已观察 ${days} 天 · 建议重评` : `已观察 ${days} 个交易日`}</span>
                 </button>
@@ -844,11 +932,14 @@
                 </button>
               </div>
               <button type="button" data-watch-fill="${idx}" class="text-left space-y-1.5">
-                ${poc ? `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-700/40 text-[10px] text-amber-300 tabular-nums">${esc(poc)}</span>` : ''}
+                <div class="flex items-center justify-between text-[11px] tabular-nums">
+                  <span class="text-zinc-400">最新价 <strong class="text-white">$${fmtPrice(curPrice)}</strong></span>
+                  ${pctDiff !== null ? `<span class="${pctDiff >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${pctDiff >= 0 ? '+' : ''}${pctDiff.toFixed(2)}%</span>` : (poc ? `<span class="text-amber-300">${esc(poc)}</span>` : '')}
+                </div>
                 <div class="grid grid-cols-3 gap-1 pt-1.5 border-t border-zinc-800/80 text-[10px] tabular-nums">
-                  <div><span class="text-zinc-500 block">入场</span><strong class="text-zinc-200">${fmtPrice(w.entry_price)}</strong></div>
-                  <div><span class="text-zinc-500 block">止损</span><strong class="text-rose-300">${fmtPrice(w.stop_loss)}</strong></div>
-                  <div><span class="text-zinc-500 block">止盈</span><strong class="text-emerald-300">${fmtPrice(w.take_profit)}</strong></div>
+                  <div><span class="text-zinc-500 block">原入场</span><strong class="text-zinc-300">${fmtPrice(origEntry)}</strong></div>
+                  <div><span class="text-zinc-500 block">止损</span><strong class="text-rose-300">${fmtPrice(sl)}</strong></div>
+                  <div><span class="text-zinc-500 block">止盈</span><strong class="text-emerald-300">${fmtPrice(tp)}</strong></div>
                 </div>
               </button>
             </div>`;
@@ -856,7 +947,15 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      // Signals
+      // Signals & Pool Snapshot Fetching
+      async function refreshAllCloudData(notify = false) {
+        await Promise.all([fetchCloudSignals(false), fetchPoolSnapshot()]);
+        renderWatchlist();
+        renderSignalCards();
+        renderFullPool();
+        if (notify) showToast('已刷新选股池与全部行情');
+      }
+
       async function fetchCloudSignals(notify = false) {
         try {
           const resp = await fetch(`./signals.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -882,6 +981,121 @@
         }
       }
 
+      async function fetchPoolSnapshot() {
+        try {
+          const resp = await fetch(`./pool_snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const data = await resp.json();
+            state.poolStocks = Array.isArray(data.stocks) ? data.stocks : [];
+            state.poolUpdatedAt = data.updated_at || '';
+            state.poolMap = new Map(state.poolStocks.map(s => [s.ticker, s]));
+            els.fullPoolSourceBadge.textContent = `最新快照：${state.poolUpdatedAt || '已加载'}`;
+            renderPoolSectorChips();
+            return;
+          }
+        } catch (e) {}
+
+        // Fallback to universe.json if pool_snapshot.json hasn't been generated yet
+        try {
+          const resp = await fetch(`./universe.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const u = await resp.json();
+            const rows = [];
+            const sectors = u.sectors || {};
+            Object.keys(sectors).forEach(sec => {
+              (sectors[sec] || []).forEach(tk => {
+                rows.push({
+                  ticker: tk,
+                  sector: sec,
+                  sector_zh: SECTOR_ZH[sec] || sec,
+                  close: null,
+                  rsi: null,
+                  above_sma200: false,
+                  tech_score: 0,
+                  status: '观察中',
+                  setup_reason: '待首次云端重扫生成报价快照',
+                  est_sl: 0,
+                  est_tp: 0,
+                  est_rr: 0
+                });
+              });
+            });
+            state.poolStocks = rows;
+            state.poolMap = new Map();
+            els.fullPoolSourceBadge.textContent = `名单来源：universe.json（点云端重扫获取最新价）`;
+            renderPoolSectorChips();
+            return;
+          }
+        } catch (e) {}
+
+        els.fullPoolSourceBadge.textContent = '未读取到股票池文件';
+      }
+
+      function renderPoolSectorChips() {
+        const sectors = Array.from(new Set(state.poolStocks.map(s => s.sector_zh || s.sector).filter(Boolean))).sort();
+        const all = ['ALL', ...sectors];
+        els.poolSectorChips.innerHTML = all.map(sec => {
+          const active = state.poolSectorFilter === sec;
+          const label = sec === 'ALL' ? '全部行业' : sec;
+          return `<button type="button" data-pool-sector="${esc(sec)}" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold smooth-transition ${active ? 'bg-sky-500 text-zinc-950' : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'}">${esc(label)}</button>`;
+        }).join('');
+      }
+
+      function renderFullPool() {
+        const q = (state.poolSearch || '').trim().toUpperCase();
+        const watchSet = new Set((state.watchlist || []).map(w => w.ticker));
+
+        const filtered = state.poolStocks.filter(s => {
+          if (state.poolSectorFilter !== 'ALL' && (s.sector_zh || s.sector) !== state.poolSectorFilter) return false;
+          if (state.poolStatusFilter === 'qualified' && !['MC入选', '技术达标', '技术候选'].includes(s.status)) return false;
+          if (state.poolStatusFilter === 'above200' && !s.above_sma200) return false;
+          if (q && !s.ticker.toUpperCase().includes(q) && !(s.sector_zh || '').includes(q)) return false;
+          return true;
+        });
+
+        els.fullPoolCountBadge.textContent = `${filtered.length} / ${state.poolStocks.length}`;
+        if (filtered.length === 0) {
+          els.fullPoolList.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-zinc-500">当前筛选条件下没有股票</div>`;
+          return;
+        }
+
+        els.fullPoolList.innerHTML = filtered.map(s => {
+          const isWatched = watchSet.has(s.ticker);
+          const statusCls = s.status === 'MC入选'
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-600/40'
+            : (s.status === '技术达标' || s.status === '技术候选')
+              ? 'bg-amber-500/15 text-amber-300 border-amber-600/40'
+              : 'bg-zinc-800/80 text-zinc-400 border-zinc-700/50';
+          const priceStr = s.close != null ? `$${fmtPrice(s.close)}` : '--';
+          const rrStr = s.est_rr > 0 ? `${Number(s.est_rr).toFixed(2)}:1` : '--';
+          const rsiStr = s.rsi != null ? Number(s.rsi).toFixed(1) : '--';
+          return `
+            <div class="rounded-xl bg-[#13161E] border border-zinc-800/80 p-3 flex flex-col gap-2 hover:border-zinc-600 smooth-transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <strong class="text-sm text-white">${esc(s.ticker)}</strong>
+                    <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold ${statusCls}">${esc(s.status)}</span>
+                  </div>
+                  <span class="text-[10px] text-zinc-500">${esc(s.sector_zh || s.sector)} · 评分 ${Number(s.tech_score || 0).toFixed(0)}</span>
+                </div>
+                <div class="text-right tabular-nums shrink-0">
+                  <strong class="text-sm text-white block">${priceStr}</strong>
+                  <span class="text-[10px] ${s.est_rr >= 1.5 ? 'text-emerald-400 font-semibold' : 'text-zinc-500'}">估算R/R ${rrStr}</span>
+                </div>
+              </div>
+              ${(s.vp_75 || s.vp_250) ? `<div class="flex flex-col gap-0.5 text-[9px] text-zinc-400 tabular-nums">${s.vp_75 ? `<span>75日有量区 $${fmtPrice(s.vp_75.val)}–$${fmtPrice(s.vp_75.vah)} (POC $${fmtPrice(s.vp_75.poc)})</span>` : ''}${s.vp_250 ? `<span>250日有量区 $${fmtPrice(s.vp_250.val)}–$${fmtPrice(s.vp_250.vah)} (POC $${fmtPrice(s.vp_250.poc)})</span>` : ''}</div>` : ''}
+              <div class="flex items-center justify-between text-[10px] text-zinc-400 tabular-nums pt-1 border-t border-zinc-800/60">
+                <span>RSI ${rsiStr} · ${s.above_sma200 ? '站稳200日线' : '200日线下'}</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-pool-watch="${esc(s.ticker)}" class="px-2 py-0.5 rounded border text-[10px] ${isWatched ? 'border-amber-600/60 text-amber-300 bg-amber-950/40' : 'border-zinc-700 text-zinc-300 hover:border-amber-500'}">${isWatched ? '已观察' : '+ 观察'}</button>
+                  <button type="button" data-pool-calc="${esc(s.ticker)}" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-white text-[10px] font-semibold">计算</button>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
       function renderSignalCards() {
         const list = state.cloudSignals || [];
         els.signalsCountBadge.textContent = String(list.length);
@@ -894,7 +1108,9 @@
           const isRank1 = idx === 0;
           const isWatched = watchSet.has(sig.ticker);
           const ev = Number(sig.expected_value_r || 0).toFixed(2);
-          const poc = (sig.poc_price != null) ? `POC $${fmtPrice(sig.poc_price)}${sig.poc_dist_pct != null ? ` (${sig.poc_dist_pct >= 0 ? '+' : ''}${Number(sig.poc_dist_pct).toFixed(1)}%)` : ''}` : '';
+          const vpHtml = (sig.vp_75 || sig.vp_250)
+            ? `<div class="flex flex-col gap-1">${fmtVpBadge(sig.vp_75, '75日')}${fmtVpBadge(sig.vp_250, '250日')}</div>`
+            : (sig.poc_price != null ? `<span class="inline-block px-2 py-0.5 rounded-md bg-amber-950/60 border border-amber-700/50 text-[10px] font-medium text-amber-300 tabular-nums">POC $${fmtPrice(sig.poc_price)}</span>` : '');
           return `
             <div class="card-glow ${isRank1 ? 'card-rank-1' : 'border-zinc-800/90'} rounded-2xl border p-4 flex flex-col justify-between gap-3 smooth-transition hover:border-emerald-500/60">
               <button type="button" data-open-calc="${idx}" class="text-left space-y-3">
@@ -911,7 +1127,7 @@
                     <strong class="text-xl font-extrabold tabular-nums text-emerald-400 leading-none">+${ev}R</strong>
                   </div>
                 </div>
-                ${poc ? `<span class="inline-block px-2 py-0.5 rounded-md bg-amber-950/60 border border-amber-700/50 text-[10px] font-medium text-amber-300 tabular-nums">${esc(poc)}</span>` : ''}
+                ${vpHtml}
                 <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-zinc-800/80 text-center tabular-nums">
                   <div><span class="text-[10px] text-zinc-500 block">胜率</span><strong class="text-xs font-bold text-white">${Number(sig.win_rate || 0).toFixed(1)}%</strong></div>
                   <div><span class="text-[10px] text-zinc-500 block">盈亏比</span><strong class="text-xs font-bold text-emerald-400">${Number(sig.reward_risk_ratio || 0).toFixed(2)}:1</strong></div>
@@ -951,17 +1167,23 @@
         }
       }
 
-      function openSignalInCalculator(sig) {
+      function openSignalInCalculator(sig, useLiveEntry = false) {
         if (!sig) return;
         state.selectedSignalObj = sig;
         state.qtyManuallyEdited = false;
+        const live = state.poolMap.get(sig.ticker);
+        const entryVal = (useLiveEntry && live && live.close > 0) ? live.close : (sig.entry_price ?? '');
         els.inputSymbol.value = sig.ticker || '';
-        els.inputEntry.value = sig.entry_price ?? '';
+        els.inputEntry.value = entryVal;
         els.inputSl.value = sig.stop_loss ?? '';
         els.inputTp.value = sig.take_profit ?? '';
         els.inputPlanNote.value = sig.setup_reason || '';
-        els.activeMcBadge.textContent = `胜率 ${Number(sig.win_rate || 0).toFixed(1)}%`;
-        els.activeMcBadge.classList.remove('hidden');
+        if (sig.win_rate != null) {
+          els.activeMcBadge.textContent = `胜率 ${Number(sig.win_rate).toFixed(1)}%`;
+          els.activeMcBadge.classList.remove('hidden');
+        } else {
+          els.activeMcBadge.classList.add('hidden');
+        }
         switchTab('calc');
       }
 
@@ -1107,7 +1329,7 @@
           }
         }
 
-        if (state.selectedSignalObj) {
+        if (state.selectedSignalObj && state.selectedSignalObj.expected_value_r != null) {
           const sig = state.selectedSignalObj;
           els.mcEvCard.classList.remove('hidden');
           const origE = Number(sig.entry_price), origS = Number(sig.stop_loss), origT = Number(sig.take_profit);
@@ -1121,8 +1343,14 @@
           els.mcEvVal.textContent = `${evR >= 0 ? '+' : ''}${evR.toFixed(2)}R`;
           els.mcEvVal.className = `text-lg font-bold tabular-nums ${isStale ? 'text-amber-300 line-through opacity-75' : 'text-emerald-400'}`;
           els.mcEvAmt.textContent = isStale ? '原信号期望（已失效）' : (m.valid ? `单笔期望 ≈ ${fmtSigned(evR * m.netRsk)}` : '填入股数显示金额期望');
-          if (sig.poc_price != null) {
-            els.mcPocPill.innerHTML = `<span class="inline-block px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] text-amber-300 tabular-nums">近40日 POC $${fmtPrice(sig.poc_price)}${sig.poc_dist_pct != null ? `（距入场 ${sig.poc_dist_pct >= 0 ? '+' : ''}${Number(sig.poc_dist_pct).toFixed(1)}%）` : ''}</span>`;
+          if (sig.vp_75 || sig.vp_250 || sig.poc_price != null) {
+            const parts = [];
+            if (sig.vp_75) parts.push(fmtVpBadge(sig.vp_75, '75日'));
+            if (sig.vp_250) parts.push(fmtVpBadge(sig.vp_250, '250日'));
+            if (parts.length === 0 && sig.poc_price != null) {
+              parts.push(`<span class="inline-block px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-[10px] text-amber-300 tabular-nums">近40日 POC $${fmtPrice(sig.poc_price)}</span>`);
+            }
+            els.mcPocPill.innerHTML = `<div class="flex flex-col gap-1">${parts.join('')}</div>`;
             els.mcPocPill.classList.remove('hidden');
           } else els.mcPocPill.classList.add('hidden');
           els.mcWhySelected.textContent = sig.why_selected || sig.setup_reason || '';
@@ -1196,16 +1424,69 @@
       }
 
       // Events
-      els.btnRefreshSignals.addEventListener('click', () => fetchCloudSignals(true));
+      els.btnRefreshSignals.addEventListener('click', () => refreshAllCloudData(true));
       els.btnTriggerScan.addEventListener('click', triggerCloudScan);
       els.btnCorrAll.addEventListener('click', () => { state.corrMode = 'all'; renderCorrelationMatrix(); });
       els.btnCorrDown.addEventListener('click', () => { state.corrMode = 'down'; renderCorrelationMatrix(); });
+
+      els.poolSearchInput.addEventListener('input', e => { state.poolSearch = e.target.value; renderFullPool(); });
+      document.querySelectorAll('.pool-status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.poolStatusFilter = btn.dataset.poolStatus;
+          document.querySelectorAll('.pool-status-btn').forEach(b => {
+            b.className = b === btn
+              ? 'pool-status-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white text-zinc-900'
+              : 'pool-status-btn px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-zinc-900 text-zinc-300 border border-zinc-800';
+          });
+          renderFullPool();
+        });
+      });
+      els.poolSectorChips.addEventListener('click', e => {
+        const b = e.target.closest('[data-pool-sector]');
+        if (!b) return;
+        state.poolSectorFilter = b.dataset.poolSector;
+        renderPoolSectorChips();
+        renderFullPool();
+      });
+      els.fullPoolList.addEventListener('click', e => {
+        const wBtn = e.target.closest('[data-pool-watch]');
+        if (wBtn) {
+          const s = state.poolMap.get(wBtn.dataset.poolWatch);
+          if (!s) return;
+          addToWatchlist({
+            ticker: s.ticker,
+            sector: s.sector,
+            sector_zh: s.sector_zh,
+            entry_price: s.close,
+            stop_loss: s.est_sl,
+            take_profit: s.est_tp,
+            poc_price: s.poc_price,
+            setup_reason: s.setup_reason
+          });
+          return;
+        }
+        const cBtn = e.target.closest('[data-pool-calc]');
+        if (cBtn) {
+          const s = state.poolMap.get(cBtn.dataset.poolCalc);
+          if (!s) return;
+          openSignalInCalculator({
+            ticker: s.ticker,
+            sector: s.sector,
+            sector_zh: s.sector_zh,
+            entry_price: s.close,
+            stop_loss: s.est_sl,
+            take_profit: s.est_tp,
+            poc_price: s.poc_price,
+            setup_reason: s.setup_reason
+          }, true);
+        }
+      });
 
       els.signalsCardsWrap.addEventListener('click', e => {
         const w = e.target.closest('[data-add-watch]');
         if (w) { const sig = state.cloudSignals[Number(w.dataset.addWatch)]; if (sig) addToWatchlist(sig); return; }
         const c = e.target.closest('[data-open-calc]');
-        if (c) { const sig = state.cloudSignals[Number(c.dataset.openCalc)]; if (sig) openSignalInCalculator(sig); }
+        if (c) { const sig = state.cloudSignals[Number(c.dataset.openCalc)]; if (sig) openSignalInCalculator(sig, false); }
       });
 
       els.watchlistCardsWrap.addEventListener('click', e => {
@@ -1218,13 +1499,13 @@
           return;
         }
         const f = e.target.closest('[data-watch-fill]');
-        if (f) { const sig = state.watchlist[Number(f.dataset.watchFill)]; if (sig) openSignalInCalculator(sig); }
+        if (f) { const sig = state.watchlist[Number(f.dataset.watchFill)]; if (sig) openSignalInCalculator(sig, true); }
       });
 
       els.btnClearWatchlist.addEventListener('click', () => {
         if (!state.watchlist.length) return;
         els.confirmTitle.textContent = '清空观察池'; els.confirmMessage.textContent = '确定清空全部观察池股票吗？（不影响历史成交）';
-        state.pendingConfirmAction = () => { state.watchlist.forEach(w => markWatchDeleted(w.ticker)); state.watchlist = []; saveWatchlist(); renderWatchlist(); renderSignalCards(); showToast('已清空观察池'); };
+        state.pendingConfirmAction = () => { state.watchlist.forEach(w => markWatchDeleted(w.ticker)); state.watchlist = []; saveWatchlist(); renderWatchlist(); renderSignalCards(); renderFullPool(); showToast('已清空观察池'); };
         els.modalConfirm.classList.remove('hidden');
       });
 
@@ -1307,7 +1588,7 @@
       els.btnSaveRules.addEventListener('click', () => {
         state.rules = { minRR: els.ruleMinRr.value.trim(), maxRiskPct: els.ruleMaxRiskPct.value.trim(), maxHeatPct: els.ruleMaxHeatPct.value.trim(), defaultFee: els.ruleDefaultFee.value.trim(), fixedCapital: els.ruleFixedCapital.value.trim(), customNote: els.ruleCustomNote.value.trim() };
         if (state.rules.defaultFee) els.inputSellFee.value = state.rules.defaultFee;
-        saveRules(); savePrefs(); renderRulesSummary(); renderCalculation(); showToast('规则已保存');
+        saveRules(); savePrefs(); renderRulesSummary(); renderWatchlist(); renderCalculation(); showToast('规则已保存');
       });
       els.ruleGhToken.addEventListener('input', e => setGhToken(e.target.value));
 
@@ -1379,7 +1660,7 @@
           saveWatchlist(true);
         }
         if (needPush) scheduleCloudPush();
-        renderRulesSummary(); renderWatchlist(); renderSignalCards(); renderCalculation();
+        renderRulesSummary(); renderWatchlist(); renderSignalCards(); renderFullPool(); renderCalculation();
         if (!silent) showToast('已从云端拉取');
       }
       els.btnCloudSync.addEventListener('click', () => els.modalCloud.classList.remove('hidden'));
@@ -1390,7 +1671,7 @@
       els.btnCloudPull.addEventListener('click', () => pullCloud(false));
 
       loadStorage(); updateCloudUI(); initFirebase();
-      renderRulesSummary(); renderWatchlist(); renderPortfolioQuotaBar(); fetchCloudSignals(false);
+      renderRulesSummary(); renderWatchlist(); renderPortfolioQuotaBar(); refreshAllCloudData(false);
       if (window.lucide) lucide.createIcons();
     })();
   </script>

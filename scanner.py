@@ -198,10 +198,6 @@ def assess_market_regime(raw_data: pd.DataFrame, is_multi: bool) -> dict:
 
 
 def calculate_poc(df: pd.DataFrame, lookback: int = POC_LOOKBACK, bins: int = POC_BINS) -> float | None:
-    """
-    计算近 lookback 个交易日的简化成交量分布控制点（POC, Point of Control）。
-    使用典型价 (High + Low + Close) / 3 与成交量加权分桶，仅作入场位置参考，不介入打分以防过拟合。
-    """
     if df is None or len(df) < 10 or "Volume" not in df.columns:
         return None
     sub = df.tail(lookback).dropna(subset=["High", "Low", "Close", "Volume"])
@@ -222,6 +218,63 @@ def calculate_poc(df: pd.DataFrame, lookback: int = POC_LOOKBACK, bins: int = PO
     max_idx = int(np.argmax(hist))
     poc = (edges[max_idx] + edges[max_idx + 1]) / 2.0
     return round(float(poc), 2)
+
+
+
+def calculate_volume_profile(df: pd.DataFrame, lookback: int = 75, bins: int = 24, value_area_pct: float = 0.70) -> dict | None:
+    """
+    计算指定周期的成交量分布（Volume Profile）：
+    - poc: 成交量最大的一档中心价（Point of Control）
+    - val / vah: 从 POC 向两侧扩展至覆盖 value_area_pct（默认 70%）总成交量的有量区域下沿/上沿
+    仅作参考展示，不介入打分、止损止盈与盈亏比公式。
+    """
+    if df is None or len(df) < 10 or "Volume" not in df.columns:
+        return None
+    sub = df.tail(lookback).dropna(subset=["High", "Low", "Close", "Volume"])
+    if len(sub) < 10:
+        return None
+
+    low_min = float(sub["Low"].min())
+    high_max = float(sub["High"].max())
+    if high_max <= low_min or low_min <= 0:
+        return None
+
+    typical_price = ((sub["High"] + sub["Low"] + sub["Close"]) / 3.0).values
+    volumes = sub["Volume"].clip(lower=0).values
+    total_vol = float(np.sum(volumes))
+    if total_vol <= 0:
+        return None
+
+    hist, edges = np.histogram(typical_price, bins=bins, range=(low_min, high_max), weights=volumes)
+    poc_idx = int(np.argmax(hist))
+    poc = (edges[poc_idx] + edges[poc_idx + 1]) / 2.0
+
+    # 从 POC 向两侧扩展至累计成交量 >= 70%
+    low_i = poc_idx
+    high_i = poc_idx
+    cum_vol = float(hist[poc_idx])
+    target_vol = total_vol * value_area_pct
+
+    while cum_vol < target_vol and (low_i > 0 or high_i < bins - 1):
+        vol_down = float(hist[low_i - 1]) if low_i > 0 else -1.0
+        vol_up = float(hist[high_i + 1]) if high_i < bins - 1 else -1.0
+        if vol_up >= vol_down and high_i < bins - 1:
+            high_i += 1
+            cum_vol += float(hist[high_i])
+        elif low_i > 0:
+            low_i -= 1
+            cum_vol += float(hist[low_i])
+        else:
+            break
+
+    val = float(edges[low_i])
+    vah = float(edges[high_i + 1])
+    return {
+        "days": len(sub),
+        "poc": round(float(poc), 2),
+        "val": round(val, 2),
+        "vah": round(vah, 2)
+    }
 
 
 def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
@@ -276,7 +329,6 @@ def evaluate_setup(
     vol_sma20 = float(latest["VolSMA20"]) if "VolSMA20" in df.columns and not pd.isna(latest["VolSMA20"]) else np.nan
     has_vol = not pd.isna(vol) and not pd.isna(vol_sma20) and vol_sma20 > 0
 
-    # 分支 A：极端超卖止跌（增加年线护栏 close > sma200 * 0.92，避免接长期熊股飞刀）
     if rsi < 30.0 and close > float(prev["Close"]):
         if close <= sma200 * 0.92:
             return -1.0, ""
@@ -287,7 +339,6 @@ def evaluate_setup(
             vol_tag = "+放量"
         return round(min(oversold_score, 86.0), 1), f"超卖企稳(RSI {rsi:.1f}{vol_tag})"
 
-    # 分支 B：主路径——顺势回踩蓄力（必须站稳 200 日线，且严禁追高超买）
     if close <= sma200:
         return -1.0, ""
     if rsi > 62.0:
@@ -300,7 +351,6 @@ def evaluate_setup(
     score = 20.0
     tags = ["站稳200日线"]
 
-    # 1. 均线多头排列（最高 +15）
     if sma20 > sma50 and sma50 > sma200:
         score += 15.0
         tags.append("多头排列")
@@ -308,7 +358,6 @@ def evaluate_setup(
         score += 10.0
         tags.append("50>200线")
 
-    # 2. RSI 连续打分（围绕 45 中枢形成梯度，最高 +25）
     if 35.0 <= rsi <= 55.0:
         rsi_pts = 25.0 - abs(rsi - 45.0) * 0.8
         score += rsi_pts
@@ -319,7 +368,6 @@ def evaluate_setup(
     elif 55.0 < rsi <= 62.0:
         score += max(4.0, 10.0 - (rsi - 55.0) * 0.8)
 
-    # 3. 均线回踩贴合度（连续梯度，最高 +15）
     dist_20 = (close - sma20) / sma20
     dist_50 = (close - sma50) / sma50
     if -0.015 <= dist_20 <= 0.025:
@@ -331,7 +379,6 @@ def evaluate_setup(
         score += pb_pts
         tags.append("回踩50日线")
 
-    # 4. 当日 K 线企稳确认（最高 +8）
     up_close = close > float(prev["Close"])
     bull_candle = close > float(latest["Open"])
     if up_close and bull_candle:
@@ -341,7 +388,6 @@ def evaluate_setup(
         score += 4.0
         tags.append("止跌")
 
-    # 5. 量能确认（最高 +7）
     if has_vol:
         vol_ratio = vol / vol_sma20
         if up_close and vol_ratio >= 1.15:
@@ -351,7 +397,6 @@ def evaluate_setup(
             score += 4.0
             tags.append("缩量蓄力")
 
-    # 6. 行业 ETF 与相对强弱 RS 加成（最高 +10）
     ret20 = float(latest["Ret20"]) if "Ret20" in df.columns and not pd.isna(latest["Ret20"]) else np.nan
     if not pd.isna(ret20):
         sec_ret20 = np.nan
@@ -603,13 +648,13 @@ def run_joint_monte_carlo(
         atr = float(latest["ATR"])
         rsi = float(latest["RSI"])
 
-        # 计算 40 日筹码密集区 POC（仅作位置参考展示）
         poc_price = calculate_poc(df, lookback=POC_LOOKBACK, bins=POC_BINS)
         poc_dist_pct = None
         if poc_price is not None and poc_price > 0:
             poc_dist_pct = round(((entry_price - poc_price) / poc_price) * 100.0, 2)
+        vp_75 = calculate_volume_profile(df, lookback=75, bins=24)
+        vp_250 = calculate_volume_profile(df, lookback=250, bins=24)
 
-        # 1. 自然结构止损
         swing_low = float(df["Low"].tail(SL_SWING_LOOKBACK).min())
         struct_sl = swing_low - 0.25 * atr
         sl_floor = entry_price - SL_ATR_MAX_MULT * atr
@@ -635,7 +680,6 @@ def run_joint_monte_carlo(
         path_maxs = intraday_highs.max(axis=1)
         path_ends = price_paths[:, -1]
 
-        # 2. 自然目标止盈
         mc_target_70 = float(np.percentile(path_maxs, 70))
         recent_high = float(df["High"].tail(TP_RESIST_LOOKBACK).max())
         if recent_high > entry_price and recent_high < mc_target_70:
@@ -735,6 +779,8 @@ def run_joint_monte_carlo(
                 "take_profit": take_profit,
                 "poc_price": poc_price,
                 "poc_dist_pct": poc_dist_pct,
+                "vp_75": vp_75,
+                "vp_250": vp_250,
                 "reward_risk_ratio": rr_ratio,
                 "expected_value_r": ev_r,
                 "atr_14": round(atr, 2),
@@ -797,31 +843,70 @@ def main():
     earnings_skipped = []
     near_misses = []
     scanned_count = 0
+    pool_rows = []
 
-    if regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
-        for sector, tickers in universe.items():
-            sector_cands = []
-            sec_etf_df = sector_etf_dfs.get(sector)
+    for sector, tickers in universe.items():
+        sector_cands = []
+        sec_etf_df = sector_etf_dfs.get(sector)
 
-            for sym in tickers:
-                try:
-                    if is_multi:
-                        if sym not in raw_data.columns.get_level_values(0):
-                            continue
-                        df = raw_data[sym].dropna(subset=["Close", "High", "Low"])
-                    else:
-                        if len(all_tickers) != 1 or all_tickers[0] != sym:
-                            continue
-                        df = raw_data.dropna(subset=["Close", "High", "Low"])
-
-                    if len(df) < 220:
+        for sym in tickers:
+            try:
+                if is_multi:
+                    if sym not in raw_data.columns.get_level_values(0):
                         continue
+                    df = raw_data[sym].dropna(subset=["Close", "High", "Low"])
+                else:
+                    if len(all_tickers) != 1 or all_tickers[0] != sym:
+                        continue
+                    df = raw_data.dropna(subset=["Close", "High", "Low"])
 
-                    scanned_count += 1
-                    df = calculate_indicators(df)
-                    processed_dfs[sym] = df
-                    score, reason = evaluate_setup(df, spy_df=spy_df, sector_df=sec_etf_df)
+                if len(df) < 220:
+                    continue
 
+                scanned_count += 1
+                df = calculate_indicators(df)
+                processed_dfs[sym] = df
+                score, reason = evaluate_setup(df, spy_df=spy_df, sector_df=sec_etf_df)
+
+                latest = df.iloc[-1]
+                close_p = round(float(latest["Close"]), 2)
+                atr = float(latest["ATR"]) if not pd.isna(latest["ATR"]) else 0.0
+                rsi_val = round(float(latest["RSI"]), 1) if not pd.isna(latest["RSI"]) else None
+                sma200_val = float(latest["SMA200"]) if not pd.isna(latest["SMA200"]) else np.nan
+                above_sma200 = bool(close_p > sma200_val) if not pd.isna(sma200_val) else False
+
+                swing_low = float(df["Low"].tail(SL_SWING_LOOKBACK).min())
+                if atr > 0:
+                    struct_sl = swing_low - 0.25 * atr
+                    stop_loss = round(max(close_p - SL_ATR_MAX_MULT * atr, min(close_p - SL_ATR_MIN_MULT * atr, struct_sl)), 2)
+                else:
+                    stop_loss = 0.0
+                recent_high = round(float(df["High"].tail(TP_RESIST_LOOKBACK).max()), 2)
+                rr_est = round((recent_high - close_p) / (close_p - stop_loss), 2) if (stop_loss > 0 and close_p > stop_loss and recent_high > close_p) else 0.0
+                poc_p = calculate_poc(df, lookback=POC_LOOKBACK, bins=POC_BINS)
+                vp_75_p = calculate_volume_profile(df, lookback=75, bins=24)
+                vp_250_p = calculate_volume_profile(df, lookback=250, bins=24)
+
+                pool_rows.append({
+                    "ticker": sym,
+                    "sector": sector,
+                    "sector_zh": SECTOR_ZH.get(sector, sector),
+                    "close": close_p,
+                    "rsi": rsi_val,
+                    "atr": round(atr, 2),
+                    "above_sma200": above_sma200,
+                    "tech_score": round(score, 1) if score > 0 else 0.0,
+                    "status": "观察中",
+                    "setup_reason": reason or ("跌破200日线" if not above_sma200 else "未触发回踩形态"),
+                    "est_sl": stop_loss,
+                    "est_tp": recent_high,
+                    "est_rr": rr_est,
+                    "poc_price": poc_p,
+                    "vp_75": vp_75_p,
+                    "vp_250": vp_250_p
+                })
+
+                if regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
                     if score >= min_score:
                         sector_cands.append({
                             "ticker": sym,
@@ -831,9 +916,10 @@ def main():
                         })
                     elif score > 0:
                         near_misses.append((sym, score, reason))
-                except Exception as e:
-                    print(f"[{sym}] 跳过: {e}")
+            except Exception as e:
+                print(f"[{sym}] 跳过: {e}")
 
+        if regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
             sector_cands.sort(key=lambda x: x["tech_score"], reverse=True)
             for cand in sector_cands[:3]:
                 earn_status = check_earnings_status(cand["ticker"])
@@ -845,14 +931,12 @@ def main():
                 sector_winners.append(cand)
                 break
 
-    # 先对全部技术面合格的行业冠军执行联合蒙特卡洛评估，避免先截断为5只而漏掉后6名中的优质标的
     mc_qualified, mc_rejected, _, realized_r_map, sl_hit_map = run_joint_monte_carlo(
         sector_winners, processed_dfs, return_sim_maps=True
     )
     final_signals, corr_dropped = filter_correlated_candidates(
         mc_qualified, processed_dfs, spy_df=spy_df, sort_key="expected_value_r", max_select=TOP_N_SIGNALS
     )
-    # 使用最终入选组合的实际相关性刷新说明文案，并仅基于最终组合计算压力测试
     for sig in final_signals:
         earnings_note = "财报日未确认，下单前请人工核对" if "(财报日未确认)" in sig.get("setup_reason", "") else f"未来{EARNINGS_BLACKOUT_DAYS}个自然日内无财报"
         poc_note = (
@@ -868,7 +952,25 @@ def main():
         [s["ticker"] for s in final_signals], realized_r_map, sl_hit_map
     )
     final_tickers = [s["ticker"] for s in final_signals]
+    final_ticker_set = set(final_tickers)
+    winner_ticker_set = {w["ticker"] for w in sector_winners}
     correlation_matrix = build_correlation_matrix(final_tickers, processed_dfs, spy_df=spy_df)
+
+    # 标记全池状态
+    for row in pool_rows:
+        tk = row["ticker"]
+        if tk in final_ticker_set:
+            row["status"] = "MC入选"
+        elif tk in winner_ticker_set:
+            row["status"] = "技术达标"
+        elif row["tech_score"] >= min_score and regime["status"] not in ("HIGH_RISK", "DATA_ERROR"):
+            row["status"] = "技术候选"
+
+    pool_rows.sort(key=lambda x: (
+        2 if x["status"] == "MC入选" else (1 if x["status"] in ("技术达标", "技术候选") else 0),
+        x["tech_score"],
+        x["est_rr"]
+    ), reverse=True)
 
     regime_label = regime["label"]
     if portfolio_stats.get("evaluated_count", 0) >= 2:
@@ -918,7 +1020,15 @@ def main():
     with open("signals.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    print(f"扫描完成！状态: {regime['status']} | 选中: {len(final_signals)} 只 | 诊断: {empty_reason or '正常出票'}")
+    pool_payload = {
+        "updated_at": now_myt,
+        "total": len(pool_rows),
+        "stocks": pool_rows
+    }
+    with open("pool_snapshot.json", "w", encoding="utf-8") as f:
+        json.dump(pool_payload, f, ensure_ascii=False, indent=2)
+
+    print(f"扫描完成！状态: {regime['status']} | 选中: {len(final_signals)} 只 | 全池快照: {len(pool_rows)} 只 | 诊断: {empty_reason or '正常出票'}")
 
 
 if __name__ == "__main__":
