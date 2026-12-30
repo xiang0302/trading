@@ -108,19 +108,25 @@
           <div id="watchlist-cards-wrap" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
-        <!-- Collapsible Correlation Matrix -->
-        <details id="corr-matrix-details" class="hidden rounded-xl bg-[#13161E] border border-zinc-800/80 p-3">
-          <summary class="cursor-pointer flex items-center justify-between text-xs font-semibold text-zinc-300 list-none">
-            <span class="flex items-center gap-1.5"><i data-lucide="grid-3x3" class="w-3.5 h-3.5 text-zinc-400"></i>候选股联动相关性矩阵</span>
-            <span class="text-[10px] text-zinc-500">点击展开</span>
+        <!-- Collapsible Correlation Risk Card -->
+        <details id="corr-matrix-details" class="hidden group rounded-xl bg-[#13161E] border border-zinc-800/80 p-3">
+          <summary class="cursor-pointer flex items-center justify-between gap-2 text-xs font-semibold text-zinc-200 list-none">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <i data-lucide="git-compare" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+              <span class="truncate">候选股联动风险</span>
+              <span id="corr-summary-tag" class="text-[10px] font-medium text-emerald-400 shrink-0"></span>
+            </span>
+            <span class="flex items-center gap-2 shrink-0">
+              <span class="text-[10px] text-zinc-500 font-normal group-open:hidden">展开</span>
+              <span class="text-[10px] text-zinc-500 font-normal hidden group-open:inline">收起</span>
+              <button id="btn-corr-info" type="button" aria-label="联动风险说明" title="查看说明"
+                class="w-5 h-5 rounded-full border border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-white hover:border-zinc-500 flex items-center justify-center text-[11px] font-serif font-bold leading-none smooth-transition">i</button>
+            </span>
           </summary>
           <div class="pt-3 space-y-2.5">
-            <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-md border border-zinc-800 w-fit">
-              <button id="btn-corr-all" type="button" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white smooth-transition">全天候 (60日)</button>
-              <button id="btn-corr-down" type="button" class="px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400 hover:text-white smooth-transition">下跌共振</button>
-            </div>
-            <div id="corr-matrix-wrap" class="overflow-x-auto no-scrollbar"></div>
-            <div id="corr-spy-row" class="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400"></div>
+            <div id="corr-verdict-box" class="text-[11px] leading-relaxed text-zinc-300"></div>
+            <div id="corr-matrix-wrap" class="space-y-2"></div>
+            <div id="corr-spy-row" class="pt-2 border-t border-zinc-800/70 space-y-1.5"></div>
           </div>
         </details>
 
@@ -678,7 +684,6 @@
         poolSectorFilter: 'ALL',
         poolStatusFilter: 'all',
         poolSearch: '',
-        corrMode: 'all',
         selectedSignalObj: null,
         qtyManuallyEdited: false,
         pendingConfirmAction: null,
@@ -714,7 +719,9 @@
         watchlistPanel: $('watchlist-panel'), watchlistCountBadge: $('watchlist-count-badge'),
         watchlistCardsWrap: $('watchlist-cards-wrap'), btnClearWatchlist: $('btn-clear-watchlist'),
         corrDetails: $('corr-matrix-details'), corrWrap: $('corr-matrix-wrap'), corrSpyRow: $('corr-spy-row'),
-        btnCorrAll: $('btn-corr-all'), btnCorrDown: $('btn-corr-down'),
+        corrSummaryTag: $('corr-summary-tag'), corrVerdictBox: $('corr-verdict-box'),
+        btnCorrInfo: $('btn-corr-info'), corrInfoModal: $('corr-info-modal'),
+        btnCloseCorrInfo: $('btn-close-corr-info'), btnOkCorrInfo: $('btn-ok-corr-info'),
         fullPoolCountBadge: $('full-pool-count-badge'), fullPoolSourceBadge: $('full-pool-source-badge'),
         poolSearchInput: $('pool-search-input'), poolSectorChips: $('pool-sector-chips'), fullPoolList: $('full-pool-list'),
         pqBar: $('portfolio-quota-bar'), pqPosCount: $('pq-pos-count'), pqRiskUsed: $('pq-risk-used'), pqRiskCap: $('pq-risk-cap'),
@@ -1314,26 +1321,95 @@
         }).join('');
       }
 
+      function describeCorrLevel(v) {
+        if (v < -0.15) return { label: '反向走势', textCls: 'text-sky-400', barCls: 'bg-sky-500' };
+        if (v < 0.35) return { label: '独立分散', textCls: 'text-emerald-400', barCls: 'bg-emerald-500' };
+        if (v <= 0.65) return { label: '中度联动', textCls: 'text-amber-400', barCls: 'bg-amber-500' };
+        return { label: '高度联动', textCls: 'text-rose-400', barCls: 'bg-rose-500' };
+      }
+
       function renderCorrelationMatrix() {
         const cm = state.cloudCorrMatrix;
-        if (!cm || !Array.isArray(cm.tickers) || cm.tickers.length < 2) { els.corrDetails.classList.add('hidden'); return; }
+        if (!cm || !Array.isArray(cm.tickers) || cm.tickers.length < 2) {
+          els.corrDetails.classList.add('hidden');
+          return;
+        }
         els.corrDetails.classList.remove('hidden');
-        const isDown = state.corrMode === 'down';
-        els.btnCorrAll.className = !isDown ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white' : 'px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400';
-        els.btnCorrDown.className = isDown ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-700 text-white' : 'px-2 py-0.5 rounded text-[10px] font-semibold text-zinc-400';
-        const tks = cm.tickers, mat = (isDown && Array.isArray(cm.downside)) ? cm.downside : cm.all_weather;
-        const head = tks.map(t => `<th class="px-2 py-1 text-[10px] text-zinc-300">${esc(t)}</th>`).join('');
-        const body = tks.map((r, i) => `<tr><th class="pr-2 py-1 text-[10px] text-zinc-300 text-left">${esc(r)}</th>${tks.map((_, j) => {
-          const v = Number((mat[i] && mat[i][j]) ?? 0);
-          const cls = i === j ? 'bg-zinc-800/70 text-zinc-500' : v > 0.65 ? 'bg-rose-500/40 text-rose-100' : v >= 0.5 ? 'bg-amber-500/35 text-amber-100' : 'bg-emerald-500/25 text-emerald-100';
-          return `<td class="px-2 py-1 text-[10px] tabular-nums text-center rounded ${cls}">${v.toFixed(2)}</td>`;
-        }).join('')}</tr>`).join('');
-        els.corrWrap.innerHTML = `<table class="w-full border-separate border-spacing-1"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+
+        const tks = cm.tickers;
+        const allMat = Array.isArray(cm.all_weather) ? cm.all_weather : [];
+        const downMat = Array.isArray(cm.downside) ? cm.downside : allMat;
+
+        const pairs = [];
+        let maxRisk = -1;
+        for (let i = 0; i < tks.length; i++) {
+          for (let j = i + 1; j < tks.length; j++) {
+            const vAll = Number((allMat[i] && allMat[i][j]) ?? 0);
+            const vDown = Number((downMat[i] && downMat[i][j]) ?? vAll);
+            maxRisk = Math.max(maxRisk, vAll, vDown);
+            pairs.push({ a: tks[i], b: tks[j], vAll, vDown });
+          }
+        }
+        pairs.sort((p1, p2) => Math.max(p2.vAll, p2.vDown) - Math.max(p1.vAll, p1.vDown));
+
+        const overallMeta = describeCorrLevel(maxRisk);
+        const summaryShort = maxRisk < 0.35 ? '分散良好' : maxRisk <= 0.65 ? '适度联动' : '注意共振';
+        const verdictText = maxRisk < 0.35
+          ? '各候选股走势彼此独立，不容易在同一波行情里一起止损。'
+          : maxRisk <= 0.65
+          ? '部分候选股存在一定同步性，建议留意总仓位暴露。'
+          : '候选股之间联动偏高，大盘下跌时可能出现同步回撤。';
+
+        if (els.corrSummaryTag) {
+          els.corrSummaryTag.textContent = `· ${summaryShort}`;
+          els.corrSummaryTag.className = `text-[10px] font-medium shrink-0 ${overallMeta.textCls}`;
+        }
+        if (els.corrVerdictBox) {
+          els.corrVerdictBox.textContent = verdictText;
+        }
+
+        const makeBarRow = (title, val, limit) => {
+          const meta = describeCorrLevel(val);
+          const pct = Math.max(0, Math.min(100, Math.round(val * 100)));
+          const limitPct = Math.round(limit * 100);
+          return `
+            <div class="grid grid-cols-[64px_1fr_54px] items-center gap-2 text-[10px]">
+              <span class="text-zinc-400 truncate">${title}</span>
+              <div class="relative h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                <div class="h-full rounded-full ${meta.barCls} smooth-transition" style="width:${pct}%"></div>
+                <div class="absolute top-0 bottom-0 w-px bg-zinc-400/70" style="left:${limitPct}%" title="拦截红线 ${limit}"></div>
+              </div>
+              <span class="text-right tabular-nums font-semibold ${meta.textCls}">${val.toFixed(2)}</span>
+            </div>`;
+        };
+
+        els.corrWrap.innerHTML = pairs.map(p => {
+          const pairMeta = describeCorrLevel(Math.max(p.vAll, p.vDown));
+          return `
+            <div class="rounded-lg bg-zinc-900/70 border border-zinc-800/80 p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-white tracking-wide">${esc(p.a)} <span class="text-zinc-500 font-normal mx-0.5">↔</span> ${esc(p.b)}</span>
+                <span class="text-[10px] font-semibold ${pairMeta.textCls}">${pairMeta.label}</span>
+              </div>
+              <div class="space-y-1.5">
+                ${makeBarRow('平时 (60日)', p.vAll, 0.72)}
+                ${makeBarRow('大盘下跌日', p.vDown, 0.78)}
+              </div>
+            </div>`;
+        }).join('');
+
         if (cm.spy_corr && Object.keys(cm.spy_corr).length > 0) {
-          els.corrSpyRow.innerHTML = `<span class="text-zinc-500">与 SPY 相关性(60日)：</span>` + tks
-            .filter(t => cm.spy_corr[t] !== undefined)
-            .map(t => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 tabular-nums">${esc(t)} ${Number(cm.spy_corr[t]).toFixed(2)}</span>`)
-            .join('');
+          const spyItems = tks.filter(t => cm.spy_corr[t] !== undefined).map(t => {
+            const v = Number(cm.spy_corr[t]);
+            const hint = v < -0.15 ? '偏反向' : v < 0.25 ? '独立于大盘' : v <= 0.6 ? '适度跟大盘' : '强跟大盘';
+            const cls = v < -0.15 ? 'text-sky-400' : v < 0.25 ? 'text-emerald-400' : v <= 0.6 ? 'text-amber-400' : 'text-rose-400';
+            return `
+              <div class="flex items-center justify-between text-[11px] bg-zinc-900/50 rounded-md px-2.5 py-1.5 border border-zinc-800/60">
+                <span class="font-semibold text-zinc-200">${esc(t)}</span>
+                <span class="tabular-nums"><strong class="${cls}">${v.toFixed(2)}</strong> <span class="text-zinc-500 text-[10px] ml-1">${hint}</span></span>
+              </div>`;
+          }).join('');
+          els.corrSpyRow.innerHTML = `<div class="text-[10px] text-zinc-500">与大盘 SPY 联动（60日）</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${spyItems}</div>`;
         } else {
           els.corrSpyRow.innerHTML = '';
         }
@@ -1598,8 +1674,23 @@
       // Events
       els.btnRefreshSignals.addEventListener('click', () => refreshAllCloudData(true));
       els.btnTriggerScan.addEventListener('click', triggerCloudScan);
-      els.btnCorrAll.addEventListener('click', () => { state.corrMode = 'all'; renderCorrelationMatrix(); });
-      els.btnCorrDown.addEventListener('click', () => { state.corrMode = 'down'; renderCorrelationMatrix(); });
+      const closeCorrInfoModal = () => els.corrInfoModal && els.corrInfoModal.classList.add('hidden');
+      if (els.btnCorrInfo && els.corrInfoModal) {
+        els.btnCorrInfo.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.corrInfoModal.classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+        });
+        if (els.btnCloseCorrInfo) els.btnCloseCorrInfo.addEventListener('click', closeCorrInfoModal);
+        if (els.btnOkCorrInfo) els.btnOkCorrInfo.addEventListener('click', closeCorrInfoModal);
+        els.corrInfoModal.addEventListener('click', (e) => {
+          if (e.target === els.corrInfoModal) closeCorrInfoModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !els.corrInfoModal.classList.contains('hidden')) closeCorrInfoModal();
+        });
+      }
 
       els.poolSearchInput.addEventListener('input', e => { state.poolSearch = e.target.value; renderFullPool(); });
       document.querySelectorAll('.pool-status-btn').forEach(btn => {
@@ -2319,5 +2410,56 @@
     })();
   </script>
   <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+
+  <!-- Correlation Risk Info Modal -->
+  <div id="corr-info-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-labelledby="corr-info-title">
+    <div class="w-full max-w-sm rounded-2xl bg-[#13161E] border border-zinc-700/80 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-800/80">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full border border-zinc-600 bg-zinc-800 text-zinc-200 flex items-center justify-center text-[11px] font-serif font-bold leading-none">i</span>
+          <h3 id="corr-info-title" class="text-sm font-bold text-white">如何看懂候选股联动风险</h3>
+        </div>
+        <button id="btn-close-corr-info" type="button" aria-label="关闭" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 smooth-transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="px-4 py-3.5 space-y-3 text-xs text-zinc-300 leading-relaxed">
+        <p class="text-zinc-400">用来检查选出的几只股票是不是“同涨同跌”。就算分属不同行业，如果走势高度绑定，大盘一跌就容易一起止损。</p>
+        <div class="space-y-2 rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3">
+          <div>
+            <div class="font-semibold text-zinc-100">平时联动（60日）<span class="text-zinc-500 font-normal ml-1">红线 0.72</span></div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">过去 60 个交易日两只股票的同步程度。超过 0.72 会被系统自动过滤。</div>
+          </div>
+          <div class="pt-2 border-t border-zinc-800/80">
+            <div class="font-semibold text-zinc-100">大盘下跌日<span class="text-zinc-500 font-normal ml-1">红线 0.78</span></div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">专门挑过去 252 个交易日中 SPY 跌超 0.5% 的日子，看两只股票会不会“一起摔”。</div>
+          </div>
+          <div class="pt-2 border-t border-zinc-800/80">
+            <div class="font-semibold text-zinc-100">与 SPY 大盘联动</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">看个股受美股大盘影响有多大。接近 0 表示走势独立，负值代表常与大盘反向。</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+          <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/30 py-1.5 px-1">
+            <div class="font-bold text-emerald-400">&lt; 0.35</div>
+            <div class="text-zinc-400 text-[10px]">独立分散</div>
+          </div>
+          <div class="rounded-lg bg-amber-500/10 border border-amber-500/30 py-1.5 px-1">
+            <div class="font-bold text-amber-400">0.35–0.65</div>
+            <div class="text-zinc-400 text-[10px]">中度联动</div>
+          </div>
+          <div class="rounded-lg bg-rose-500/10 border border-rose-500/30 py-1.5 px-1">
+            <div class="font-bold text-rose-400">&gt; 0.65</div>
+            <div class="text-zinc-400 text-[10px]">高度联动</div>
+          </div>
+        </div>
+        <p class="text-[10px] text-zinc-500">进度条中的细竖线代表系统拦截红线（0.72 / 0.78），数值越靠左越安全。</p>
+      </div>
+      <div class="px-4 py-3 border-t border-zinc-800/80">
+        <button id="btn-ok-corr-info" type="button" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white smooth-transition">知道了</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
